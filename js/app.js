@@ -219,7 +219,7 @@
           const desc = $('offlineCacheDesc');
           if (done >= total) {
             desc.textContent = `已完成！全部 ${total} 部法規與核心程式均已離線快取`;
-            showToast('✅ 全部 56 部法規已離線快取完成');
+            showToast(`✅ 全部 ${app.catalog.length} 部法規已離線快取完成`);
           } else {
             desc.textContent = `正在快取法規... (${done} / ${total})`;
           }
@@ -788,7 +788,7 @@
       <div class="article-header">
         <div class="article-id-group">
           <span class="article-no">${Engine.escapeHTML(art.no)}</span>
-          ${!art.d ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : ''}
+          ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
         </div>
         ${!art.d ? `
         <div class="article-actions">
@@ -1649,7 +1649,7 @@
             <button class="search-item" data-search-go="${lid}:${aid}">
               <div class="search-item-head">
                 <span class="search-item-law">${Engine.highlightQueryHTML(ln, parsedQ.includes)} 第 ${Engine.escapeHTML(aid)} 條</span>
-                <span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>
+                ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
               </div>
             </button>
           `;
@@ -1675,7 +1675,7 @@
             <button class="search-item" data-search-go="${app.currentLaw.id}:${aid}">
               <div class="search-item-head">
                 <span class="search-item-law">第 ${Engine.escapeHTML(aid)} 條</span>
-                <span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>
+                ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
               </div>
               <div class="search-item-snippet">${Engine.highlightQueryHTML(snip, parsedQ.includes)}</div>
             </button>
@@ -1686,7 +1686,7 @@
       // 5. Button to run deep multi-keyword full-text search across ALL 56 laws
       sections.push(`
         <div style="padding:8px 12px;text-align:center;background:var(--bg-subtle);">
-          <button class="btn-secondary" id="btnDeepFullText" style="width:100%;">🔎 在全部 56 部法典內文搜尋「${Engine.escapeHTML(q)}」</button>
+          <button class="btn-secondary" id="btnDeepFullText" style="width:100%;">🔎 在全部 ${app.catalog.length} 部法典內文搜尋「${Engine.escapeHTML(q)}」</button>
         </div>
       `);
     }
@@ -1705,7 +1705,7 @@
   async function runGlobalFullTextSearch(q) {
     const parsedQ = Engine.parseMultiQuery(q);
     const primaryTok = parsedQ.includes[0] || q.toLowerCase();
-    elSearchDropdown.innerHTML = '<div class="empty-hint" style="padding:20px;">正在多關鍵字檢索全部 56 部法典全文...</div>';
+    elSearchDropdown.innerHTML = '<div class="empty-hint" style="padding:20px;">正在多關鍵字檢索全部法典全文...</div>';
     const hits = [];
     for (const lawMeta of app.catalog) {
       const law = await Engine.loadLaw(lawMeta.id);
@@ -1723,14 +1723,14 @@
       if (hits.length >= 60) break;
     }
     if (!hits.length) {
-      elSearchDropdown.innerHTML = `<div class="empty-hint" style="padding:20px;">全部 56 部法典內文均無同時符合「${Engine.escapeHTML(q)}」的條文</div>`;
+      elSearchDropdown.innerHTML = `<div class="empty-hint" style="padding:20px;">全部法典內文均無同時符合「${Engine.escapeHTML(q)}」的條文</div>`;
       return;
     }
-    elSearchDropdown.innerHTML = `<div class="search-group-title">🌐 全 56 部法典多關鍵字全文符合（顯示前 ${hits.length} 條）</div>` + hits.map(([lid, ln, aid, ti, snip]) => `
+    elSearchDropdown.innerHTML = `<div class="search-group-title">🌐 全 ${app.catalog.length} 部法典多關鍵字全文符合（顯示前 ${hits.length} 條）</div>` + hits.map(([lid, ln, aid, ti, snip]) => `
       <button class="search-item" data-search-go="${lid}:${aid}">
         <div class="search-item-head">
           <span class="search-item-law">${Engine.escapeHTML(ln)} 第 ${Engine.escapeHTML(aid)} 條</span>
-          <span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>
+          ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
         </div>
         <div class="search-item-snippet">${Engine.highlightQueryHTML(snip, parsedQ.includes)}</div>
       </button>

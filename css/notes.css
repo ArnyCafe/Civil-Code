@@ -230,3 +230,8 @@
   .touch-hl-bar .hl-popover-btn { padding: 7px 10px; font-size: 13px; }
   .text-input, .text-area, .select-input { font-size: 16px; }
 }
+
+/* 尚無題旨之條文：淡色「＋題旨」提示，點擊可自訂 */
+.article-subject.empty { opacity: .45; font-size: 12px; font-weight: 500; border: 1px dashed currentColor; border-radius: 6px; padding: 0 6px; }
+.article-subject.empty:hover { opacity: .85; }
+@media (hover: none) { .article-subject.empty { opacity: .35; } }
