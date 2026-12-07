@@ -625,6 +625,20 @@
       return '<div style="font-size:13px;color:var(--text-muted);">此條文尚無立法院歷史沿革紀錄。</div>';
     }
     return entries.map((e, idx) => {
+      if (e.o) {
+        // 全文修正前之舊法（例如憲法訴訟法之前身司法院大法官審理案件法）對應條文
+        return `
+        <div class="hist-entry hist-old-law">
+          <div class="hist-meta">
+            <span class="hist-badge act-old">舊法</span>
+            <span>${Engine.escapeHTML(e.o)}</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">（${Engine.escapeHTML(e.d || '')} 版）</span>
+          </div>
+          <div class="hist-subhead">舊法條文</div>
+          <div class="hist-old-text">${Engine.escapeHTML(e.c || '')}</div>
+          ${e.r ? `<details class="hist-old-reason"><summary>舊法當時之立法／修正理由</summary><div class="hist-reason">${Engine.escapeHTML(e.r)}</div></details>` : ''}
+        </div>`;
+      }
       const isEnact = e.a === '制定';
       const badgeCls = isEnact ? 'act-enact' : 'act-amend';
       const reasonTitle = isEnact ? '立法理由' : '修正理由';
@@ -640,7 +654,7 @@
           <div class="hist-subhead">修正前舊條文（紅線為修正刪除處）</div>
           <div class="hist-old-text">${diff.oldHTML}</div>
         `;
-      } else if (isLatest && entries.length > 1 && e.c) {
+      } else if (isLatest && entries.length > 1 && e.c && !entries[1].o) {
         const prevOld = entries[1].c || '';
         const diff = Engine.renderSimpleDiff(prevOld, e.c);
         textBlock = `

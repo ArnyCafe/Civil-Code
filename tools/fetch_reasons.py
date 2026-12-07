@@ -131,6 +131,57 @@ def dkey(d):
     return (int(y), int(m), int(dd))
 
 
+def iso(d):
+    y, m, dd = dkey(d)
+    return f"{y + 1911:04d}-{m:02d}-{dd:02d}"
+
+
+def apply_predecessor(lid, arts, out, cutoff):
+    """依 data-src/predecessors.json，在全文修正的理由前註明來自舊法第幾條，並附上舊法條文（o 欄）。"""
+    p = os.path.join(ROOT, "data-src", "predecessors.json")
+    conf = json.load(open(p, encoding="utf-8")).get(lid) if os.path.exists(p) else None
+    if not conf:
+        return
+    old = {}
+    for a, vs in arts.items():
+        before = [v for v in vs if dkey(v["d"]) < dkey(cutoff)]
+        if before:
+            old[a] = before[-1]
+    name = conf["name"]
+    used = set()
+    for a, es in out.items():
+        full = next((e for e in es if e["a"] == "全文修正" and e["d"] == iso(cutoff)), None)
+        if not full:
+            continue
+        src, ref = conf.get("src", {}).get(a), conf.get("ref", {}).get(a)
+        if src:
+            note = f"【舊法對照】本條由{name}{'、'.join(src)}修正移列。"
+        elif ref:
+            note = f"【舊法對照】本條新增，參照{name}{'、'.join(ref)}。"
+        else:
+            if "條次變更" in full["r"][:12]:
+                print(f"  警告：第{a}條理由為條次變更，但 predecessors.json 未列舊法條號")
+            note = f"【舊法對照】本條新增，{name}無相當條文。"
+        full["r"] = note + "\n" + full["r"]
+        nums = []
+        for s in (src or ref or []):
+            m = re.match(r"第(\d+(?:-\d+)?)條", s)
+            if m and m.group(1) not in nums:
+                nums.append(m.group(1))
+        for n in nums:
+            v = old.get(n)
+            if not v:
+                print(f"  警告：舊法無第{n}條")
+                continue
+            used.add(n)
+            parts = [s[len(f"第{n}條"):] for s in (src or ref) if re.match(rf"第{n}條(?!\d)", s)]
+            parts = [x for x in parts if x]
+            es.append({"d": iso(v["d"]), "a": "舊法", "o": f"{name}第{n}條" + (f"（{'、'.join(parts)}）" if parts else ""),
+                       "c": "\n".join(v["c"]), "r": "\n".join(v["r"])})
+    gone = sorted((n for n in old if n not in used), key=lambda x: [int(p) for p in x.split("-")])
+    print(f"  {name}未移列至新法之條文：第{'、'.join(gone)}條")
+
+
 def fetch(lid):
     law = json.load(open(os.path.join(D, "laws", lid + ".json"), encoding="utf-8"))
     single = search(law["name"])
@@ -151,6 +202,8 @@ def fetch(lid):
             keep.append({"d": f"{y + 1911:04d}-{m:02d}-{dd:02d}", "a": v["k"], "c": "\n".join(v["c"]), "r": "\n".join(v["r"])})
         if keep:
             out[a] = keep[::-1]
+    if cutoff:
+        apply_predecessor(lid, arts, out, cutoff)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from build_study import jsave
     jsave(os.path.join(D, "history", lid + ".json"), out, "__LAW_HISTORY__", lid)

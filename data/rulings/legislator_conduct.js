@@ -1,0 +1,1 @@
+window.__RULINGS__=window.__RULINGS__||{};window.__RULINGS__["legislator_conduct"]={"28":[{"ty":"C","no":"釋字第 656 號","url":"https://law.moj.gov.tw/LawClass/ExContent.aspx?ty=C&CC=D&CNO=656","date":"98 年 04 月 03 日","parts":[["解釋文","民法第一百九十五條第一項後段規定：「其名譽被侵害者，並得請求回復名譽之適當處分。」所謂回復名譽之適當處分，如屬以判決命加害人公開道歉，而未涉及加害人自我羞辱等損及人性尊嚴之情事者，即未違背憲法第二十三條比例原則，而不牴觸憲法對不表意自由之保障。"]],"imp":1}]};
