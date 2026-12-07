@@ -7,7 +7,7 @@
   python3 tools/import_laws.py <清單.tsv> <pcodes.json> <LawAll HTML 資料夾>
 
 清單.tsv 每行：法規名稱<TAB>id<TAB>分類<TAB>簡稱1,簡稱2
-pcodes.json：{ 法規名稱: pcode }
+pcodes.json：{ 法規名稱: pcode }（非全國法規資料庫之規範寫成「代碼|原始網址」，HTML 須先轉成同格式）
 HTML 資料夾內為 <pcode>.html（curl https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=<pcode>）
 之後請執行 tools/fetch_rulings_all.py 與 tools/build_study.py。
 """
@@ -24,6 +24,8 @@ D = os.path.join(ROOT, "data")
 NOTES = {
     "勞動契約法": "民國25年公布，施行日期以命令定之，迄今尚未施行；現行勞動契約規範請參勞動基準法及民法僱傭。",
     "職業災害勞工保護法": "勞工職業災害保險及保護法自111年5月1日施行後，職災保險與保護事項請併參該法。",
+    "律師倫理規範": "全國律師聯合會訂定（律師法第68條第2項），非全國法規資料庫收錄之法規命令。前言：律師以保障人權、實現社會正義及促進民主法治為使命，並應基於倫理自覺，實踐律師自治，維護律師職業尊嚴與榮譽。",
+    "檢察官倫理規範": "法務部依法官法第89條第6項訂定，取自法務部主管法規查詢系統。",
 }
 
 CN = {"零": 0, "〇": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
@@ -182,7 +184,7 @@ def main():
         if not line.strip():
             continue
         name, lid, cat, shorts = (line.rstrip("\n").split("\t") + [""])[:4]
-        pcode = pcodes[name]
+        pcode, _, url = pcodes[name].partition("|")  # 非全國法規資料庫者以「代碼|原始網址」表示
         t = open(os.path.join(src, pcode + ".html"), encoding="utf-8").read()
         mod, items = parse_lawall(t)
         arts = [it for it in items if it["t"] == "A"]
@@ -199,7 +201,7 @@ def main():
         sh = [x for x in shorts.split(",") if x] + [name]
         law = {
             "id": lid, "name": name, "category": cat, "shorts": sh, "note": NOTES.get(name, ""),
-            "url": f"https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={pcode}",
+            "url": url or f"https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode={pcode}",
             "modifiedDate": mod, "effectiveDate": "",
             "activeCount": sum(1 for a in arts if not a.get("d")), "totalCount": len(arts),
             "hasHistory": False, "chapters": chapters, "items": items,
