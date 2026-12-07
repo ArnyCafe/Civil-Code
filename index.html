@@ -1,126 +1,377 @@
-<!doctype html>
-<html lang="zh-Hant-TW">
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>民法註記本</title>
-<meta name="description" content="中華民國民法全文，可註記、手寫、收錄重要判解與函釋，並提供新舊條文對照。">
-<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="民法註記本">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="css/app.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="六法全書">
+  <title>六法全書｜互動學習法典（Mac / iPad）</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png">
+  <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
-<!--APP-START-->
-<div id="app" class="app">
+  <!-- Top Bar -->
   <header class="topbar">
-    <button class="icon-btn" id="btn-nav" aria-label="目錄" title="目錄">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    <button class="icon-btn" id="btnToggleSidebar" title="切換側邊欄 (法典/目錄/筆記)" aria-label="切換側邊欄">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
     </button>
+
     <div class="brand">
-      <span class="brand-mark">民</span>
-      <span class="brand-name">民法註記本</span>
+      <span class="brand-badge">六法</span>
+      <span class="brand-text">互動法典</span>
     </div>
-    <form class="searchbox" id="search-form" role="search" autocomplete="off">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <input type="search" id="q" placeholder="搜尋條文、判解、註記，或輸入條號 184-1" enterkeyhint="search">
-    </form>
-    <button class="icon-btn" id="btn-ink" aria-pressed="false" title="手寫模式（Apple Pencil）" aria-label="手寫模式">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.4L15.6 5.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8z"/><path d="M13.5 7.3l3.2 3.2"/></svg>
-    </button>
-    <button class="icon-btn" id="btn-settings" aria-label="設定" title="設定與備份">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/></svg>
-    </button>
+
+    <!-- Omni Search -->
+    <div class="omni-search-wrap">
+      <span class="omni-search-icon">🔍</span>
+      <input
+        type="search"
+        id="omniSearch"
+        class="omni-search"
+        placeholder="速查：民184、多關鍵字(空白分隔如: 侵權 過失) (⌘K)"
+        autocomplete="off"
+        spellcheck="false"
+      >
+      <button class="omni-search-clear" id="btnClearSearch" aria-label="清除搜尋">✕</button>
+      <div class="search-dropdown" id="searchDropdown"></div>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
+        <span>🧠</span><span class="btn-lbl">背誦</span>
+      </button>
+
+      <div class="hl-mode-pill" id="hlModePill" title="開啟螢光筆模式：選取文字即自動畫上選定顏色">
+        <button class="icon-btn" id="btnHlMode" style="height:28px;padding:0 6px;font-size:13px;">
+          <span>🖍</span><span class="btn-lbl">螢光筆</span>
+        </button>
+        <button class="color-dot c-yellow selected" data-hl-preset="yellow" title="黃色：重點" aria-label="黃色"></button>
+        <button class="color-dot c-pink" data-hl-preset="pink" title="粉色：爭點" aria-label="粉色"></button>
+        <button class="color-dot c-green" data-hl-preset="green" title="綠色：要件" aria-label="綠色"></button>
+        <button class="color-dot c-blue" data-hl-preset="blue" title="藍色：實務" aria-label="藍色"></button>
+        <button class="color-dot c-orange" data-hl-preset="orange" title="橘色：例外" aria-label="橘色"></button>
+      </div>
+
+      <button class="icon-btn" id="btnSyncModal" title="同步、備份與 iPad 連線">
+        <span>☁️</span><span class="btn-lbl">同步備份</span>
+      </button>
+
+      <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
+        <span>Aa</span><span class="btn-lbl">設定</span>
+      </button>
+
+      <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉右側對照與筆記欄">
+        <span>◫</span><span class="btn-lbl">對照欄</span>
+      </button>
+    </div>
   </header>
 
-  <aside class="sidebar" id="sidebar" aria-label="導覽">
-    <nav class="seg" role="tablist">
-      <button role="tab" data-side="toc" aria-selected="true">目錄</button>
-      <button role="tab" data-side="search" aria-selected="false">搜尋</button>
-      <button role="tab" data-side="mine" aria-selected="false">我的註記</button>
-    </nav>
-    <div class="side-body" id="side-toc"></div>
-    <div class="side-body" id="side-search" hidden></div>
-    <div class="side-body" id="side-mine" hidden></div>
-  </aside>
-  <div class="scrim" id="scrim" hidden></div>
+  <!-- Main 3-Pane Shell -->
+  <div class="app-shell">
+    <!-- Mobile / iPad Overlay Backdrop (shares stacking context with sidebar & right-drawer) -->
+    <div class="mobile-backdrop" id="mobileBackdrop"></div>
 
-  <main class="reader" id="reader" tabindex="-1">
-    <div class="reader-inner" id="reader-inner">
-      <div class="loading" id="loading">載入條文中…</div>
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-stab="laws">法典 (56)</button>
+        <button class="sidebar-tab" data-stab="toc">編章目錄</button>
+        <button class="sidebar-tab" data-stab="study">重點筆記</button>
+      </div>
+      <div class="sidebar-filter" id="sidebarFilterWrap">
+        <input type="search" id="sidebarLawFilter" placeholder="篩選法規名稱或簡稱（如：勞安、民訴）...">
+      </div>
+      <div class="sidebar-body" id="sidebarBody"></div>
+    </aside>
+
+    <!-- Center Reading Pane -->
+    <main class="main-pane" id="mainPane">
+      <div class="law-subbar">
+        <div class="law-title-block">
+          <h1 id="currentLawName">載入中...</h1>
+          <span class="law-meta-pill" id="currentLawMeta"></span>
+          <span class="law-alias-note" id="currentLawNote" style="display:none;"></span>
+        </div>
+        <div class="law-controls">
+          <input type="text" id="jumpArtInput" class="jump-input" placeholder="跳條號 (如 184)">
+          <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
+          <button class="toggle-pill active" id="btnToggleDeleted" title="顯示或隱藏已刪除條文">隱藏刪除</button>
+        </div>
+      </div>
+
+      <!-- Article Filter Bar -->
+      <div class="law-filter-bar" id="lawFilterBar">
+        <button class="filter-chip active" data-art-filter="all">全部條文</button>
+        <button class="filter-chip" data-art-filter="bookmarks">★ 書籤</button>
+        <button class="filter-chip" data-art-filter="highlights">🖍 有畫重點</button>
+        <button class="filter-chip" data-art-filter="notes">📝 有註解</button>
+        <button class="filter-chip" data-art-filter="history" id="btnFilterHistory" style="display:none;">📜 有修法／理由</button>
+        <button class="filter-chip" data-art-filter="links">🔗 有自訂連結</button>
+        <input type="search" id="inLawFilterInput" class="law-filter-input" placeholder="本法篩選（多關鍵字用空白分隔）">
+        <span class="filter-count-badge" id="filterCountBadge"></span>
+      </div>
+
+      <!-- Recitation & Cloze Mode Bar -->
+      <div class="recite-bar" id="reciteBar">
+        <span style="font-weight:700;color:var(--gold);">🧠 背誦模式</span>
+        <div class="seg-group" id="segReciteMode">
+          <button class="seg-btn active" data-rmode="smart">智慧填空</button>
+          <button class="seg-btn" data-rmode="highlights">重點畫線填空</button>
+          <button class="seg-btn" data-rmode="full">全文遮罩</button>
+        </div>
+        <button class="toggle-pill" id="btnReciteTyping" title="切換為直接打字填入答案並即時批改">✍️ 打字作答</button>
+        <button class="toggle-pill" id="btnReciteRevealAll">👁 全部顯示</button>
+        <button class="toggle-pill" id="btnReciteReset">↻ 重新遮罩</button>
+        <span class="recite-stat" id="reciteStat"></span>
+      </div>
+
+      <div class="reading-scroll" id="readingScroll">
+        <div class="reading-container" id="readingContainer"></div>
+      </div>
+    </main>
+
+    <!-- Right Split-View (Mac / iPad Landscape) & Bottom Preview Sheet (Mobile) -->
+    <aside class="right-drawer closed" id="rightDrawer">
+      <div class="drawer-sheet-handle" id="drawerSheetHandle" title="點擊展開或縮小底部預覽">
+        <span class="drawer-sheet-pill"></span>
+      </div>
+      <div class="drawer-header">
+        <div class="drawer-tabs">
+          <button class="drawer-tab active" data-dtab="peek">對照條文</button>
+          <button class="drawer-tab" data-dtab="note">註解重點</button>
+          <button class="drawer-tab" data-dtab="links">互連關聯</button>
+          <button class="drawer-tab" data-dtab="history" id="tabDrawerHistory">修法理由</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button class="icon-btn btn-expand-sheet" id="btnExpandSheet" title="展開/縮小底部預覽" aria-label="展開或縮小">⤢</button>
+          <button class="icon-btn" id="btnCloseDrawer" title="關閉側欄" aria-label="關閉側欄">✕</button>
+        </div>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- Desktop Floating Highlight Popover -->
+  <div class="hl-popover" id="hlPopover">
+    <button class="color-dot c-yellow" data-pick-color="yellow" title="黃色：重點"></button>
+    <button class="color-dot c-pink" data-pick-color="pink" title="粉色：爭點"></button>
+    <button class="color-dot c-green" data-pick-color="green" title="綠色：要件"></button>
+    <button class="color-dot c-blue" data-pick-color="blue" title="藍色：實務"></button>
+    <button class="color-dot c-orange" data-pick-color="orange" title="橘色：例外"></button>
+    <button class="hl-popover-btn" id="btnHlAndNote">📝 加註解</button>
+    <button class="hl-popover-btn" id="btnHlCopy">複製</button>
+  </div>
+
+  <!-- iPad / Touch Fixed Bottom Highlight Bar -->
+  <div class="touch-hl-bar" id="touchHlBar">
+    <span style="font-size:13px;font-weight:700;color:var(--text-secondary);">畫重點：</span>
+    <button class="color-dot c-yellow" data-pick-color="yellow" title="黃色"></button>
+    <button class="color-dot c-pink" data-pick-color="pink" title="粉色"></button>
+    <button class="color-dot c-green" data-pick-color="green" title="綠色"></button>
+    <button class="color-dot c-blue" data-pick-color="blue" title="藍色"></button>
+    <button class="color-dot c-orange" data-pick-color="orange" title="橘色"></button>
+    <button class="hl-popover-btn" id="btnTouchHlNote">📝 畫線＋註解</button>
+    <button class="hl-popover-btn" id="btnTouchHlCancel">取消</button>
+  </div>
+
+  <!-- Existing Highlight Action Popover -->
+  <div class="hl-popover" id="hlEditPopover">
+    <button class="color-dot c-yellow" data-edit-color="yellow" title="改黃色"></button>
+    <button class="color-dot c-pink" data-edit-color="pink" title="改粉色"></button>
+    <button class="color-dot c-green" data-edit-color="green" title="改綠色"></button>
+    <button class="color-dot c-blue" data-edit-color="blue" title="改藍色"></button>
+    <button class="color-dot c-orange" data-edit-color="orange" title="改橘色"></button>
+    <button class="hl-popover-btn" id="btnEditHlMemo">💬 註解</button>
+    <button class="hl-popover-btn danger" id="btnDeleteHl">刪除</button>
+  </div>
+
+  <!-- Cross-reference Hover Tooltip (Mac) -->
+  <div class="xref-tooltip" id="xrefTooltip"></div>
+
+  <!-- Modal: Display Settings & Offline Cache -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>閱讀設定與離線快取</h2>
+        <button class="icon-btn" data-close-modal="settingsModal">✕</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">外觀主題</div>
+          <div class="setting-desc">紙張模式最適合長時間閱讀法條</div>
+        </div>
+        <div class="seg-group" id="segTheme">
+          <button class="seg-btn" data-val="paper">紙張</button>
+          <button class="seg-btn" data-val="light">明亮</button>
+          <button class="seg-btn" data-val="dark">深色</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">條文字體</div>
+          <div class="setting-desc">黑體清晰俐落、明體貼近紙本小六法</div>
+        </div>
+        <div class="seg-group" id="segFont">
+          <button class="seg-btn" data-val="sans">黑體</button>
+          <button class="seg-btn" data-val="serif">明體</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">字體大小（<span id="fontSizeVal">17</span> px）</div>
+        </div>
+        <input type="range" id="fontSizeSlider" min="14" max="24" step="1" value="17" style="width:160px;">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">顯示項次標號（① ② ③）</div>
+          <div class="setting-desc">多項條文自動標示項次，方便記憶與作答引用</div>
+        </div>
+        <input type="checkbox" id="chkParaNums" checked style="width:20px;height:20px;">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">iPad / 瀏覽器全法典離線快取</div>
+          <div class="setting-desc" id="offlineCacheDesc">將 56 部法規完整快取於本機，無網路也能閱讀</div>
+        </div>
+        <button class="btn-primary" id="btnCacheAllOffline">📥 全部快取</button>
+      </div>
     </div>
-  </main>
-
-  <section class="detail" id="detail" aria-label="條文詳細" hidden>
-    <header class="detail-head">
-      <button class="icon-btn" id="d-close" aria-label="關閉">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-      <div class="d-title"><span id="d-no"></span><small id="d-path"></small></div>
-      <button class="icon-btn" id="d-prev" aria-label="上一條"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button class="icon-btn" id="d-next" aria-label="下一條"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      <button class="icon-btn star-btn" id="d-star" aria-pressed="false" aria-label="加入書籤">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/></svg>
-      </button>
-    </header>
-    <div class="d-text" id="d-text"></div>
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="rulings" aria-selected="true">判解・函釋 <b id="t-rulings"></b></button>
-      <button role="tab" data-tab="history" aria-selected="false">新舊對照 <b id="t-history"></b></button>
-      <button role="tab" data-tab="notes" aria-selected="false">我的註記 <b id="t-notes"></b></button>
-    </nav>
-    <div class="d-body" id="d-body"></div>
-  </section>
-</div>
-
-<div class="inkbar" id="inkbar" hidden>
-  <div class="ink-tools" role="toolbar" aria-label="手寫工具">
-    <button data-tool="pen" data-color="ink" class="sw sw-ink" aria-pressed="true" title="藍黑筆"></button>
-    <button data-tool="pen" data-color="red" class="sw sw-red" aria-pressed="false" title="紅筆"></button>
-    <button data-tool="pen" data-color="green" class="sw sw-green" aria-pressed="false" title="綠筆"></button>
-    <button data-tool="marker" data-color="mark" class="sw sw-mark" aria-pressed="false" title="螢光筆"></button>
-    <button data-tool="eraser" class="tool-txt" aria-pressed="false" title="橡皮擦">擦</button>
-    <span class="ink-sep"></span>
-    <button data-act="width" class="tool-txt" title="筆粗">中</button>
-    <button data-act="undo" class="tool-txt" title="復原">復原</button>
-    <button data-act="finger" class="tool-txt" aria-pressed="false" title="允許手指書寫">手指</button>
-    <button data-act="done" class="tool-txt primary">完成</button>
   </div>
-  <p class="ink-hint">用 Apple Pencil 直接在條文上書寫；手指仍可捲動。</p>
-</div>
 
-<div class="popover" id="hl-pop" hidden role="dialog" aria-label="劃線與註記">
-  <div class="pop-note" id="pop-note" hidden></div>
-  <div class="pop-row">
-    <button data-hl="y" class="hl-sw hl-y" title="黃色螢光"></button>
-    <button data-hl="g" class="hl-sw hl-g" title="綠色螢光"></button>
-    <button data-hl="b" class="hl-sw hl-b" title="藍色螢光"></button>
-    <button data-hl="p" class="hl-sw hl-p" title="粉色螢光"></button>
-    <button data-hl="u" class="hl-sw hl-u" title="紅色底線">U</button>
-    <button data-hl="note" class="pop-txt">加註</button>
-    <button data-hl="del" class="pop-txt danger" hidden>刪除</button>
+  <!-- Modal: Sync, Backup & iPad QR Code -->
+  <div class="modal-backdrop" id="syncModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>同步、備份與 iPad 使用</h2>
+        <button class="icon-btn" data-close-modal="syncModal">✕</button>
+      </div>
+
+      <div id="localServerBox" style="display:none;padding:12px;border-radius:10px;background:var(--accent-light);margin-bottom:14px;">
+        <div style="font-weight:700;color:var(--accent);margin-bottom:6px;">📡 已連線至 Mac 本機伺服器</div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;" id="localServerUrl"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn-primary" id="btnLocalSyncNow">🔄 與 Mac 立即雙向同步</button>
+        </div>
+        <div id="ipadQrWrap" style="margin-top:12px;text-align:center;"></div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">匯出筆記與畫線備份（JSON）</div>
+          <div class="setting-desc">存至 iCloud Drive 即可在 Mac 與 iPad 間跨裝置匯入合併</div>
+        </div>
+        <button class="btn-primary" id="btnExportJSON">匯出 JSON</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">匯入並智慧合併備份（JSON）</div>
+          <div class="setting-desc">保留兩邊最新畫線、註解與自訂連結，不會覆蓋遺失</div>
+        </div>
+        <div>
+          <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;">
+          <button class="btn-secondary" id="btnImportJSON">選擇檔案匯入</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">匯出筆記範圍</div>
+          <div class="setting-desc">可匯出全部 56 部法典或僅目前閱讀法典</div>
+        </div>
+        <div class="seg-group" id="segExportScope">
+          <button class="seg-btn active" data-escope="all">全部法典</button>
+          <button class="seg-btn" data-escope="current">僅目前法典</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">匯出學習筆記（Markdown）</div>
+          <div class="setting-desc">依法律整理畫線重點、條文註解與互連清單</div>
+        </div>
+        <button class="btn-secondary" id="btnExportMD">匯出 .md</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">匯出可列印複習講義（HTML / PDF）</div>
+          <div class="setting-desc">排版精美的彩色重點講義，可直接列印或存成 PDF 匯入 iPad</div>
+        </div>
+        <button class="btn-secondary" id="btnExportHTML">匯出講義</button>
+      </div>
+
+      <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-subtle);font-size:12.5px;line-height:1.7;color:var(--text-secondary);">
+        <strong>📱 iPad 離線安裝教學：</strong><br>
+        1. 在 Mac 雙擊 <code>啟動六法全書.command</code>，iPad 連同一 Wi-Fi 並用 Safari 開啟上方網址（或掃描 QR Code）。<br>
+        2. 點擊 Safari 右上角「分享」→「<strong>加入主畫面</strong>」。<br>
+        3. 從主畫面打開「六法全書」，點右上角「設定」→「<strong>全部快取</strong>」，即可永久離線使用！
+      </div>
+    </div>
   </div>
-</div>
 
-<dialog class="modal" id="modal">
-  <form method="dialog" class="modal-card" id="modal-form">
-    <header class="modal-head"><h2 id="modal-title"></h2><button class="icon-btn" value="cancel" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-    <div class="modal-body" id="modal-body"></div>
-    <footer class="modal-foot" id="modal-foot"></footer>
-  </form>
-</dialog>
+  <!-- Modal: Highlight Memo Editor -->
+  <div class="modal-backdrop" id="hlMemoModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>畫線重點註解</h2>
+        <button class="icon-btn" data-close-modal="hlMemoModal">✕</button>
+      </div>
+      <div id="hlMemoQuote" style="padding:10px 12px;border-radius:8px;background:var(--bg-subtle);font-size:14px;margin-bottom:10px;border-left:3px solid var(--gold);"></div>
+      <div class="note-color-picker" id="hlMemoColorPicker">
+        <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">方塊與畫線顏色：</span>
+        <button type="button" class="color-dot c-yellow" data-memo-color="yellow" title="黃色：重點"></button>
+        <button type="button" class="color-dot c-pink" data-memo-color="pink" title="粉色：爭點"></button>
+        <button type="button" class="color-dot c-green" data-memo-color="green" title="綠色：要件"></button>
+        <button type="button" class="color-dot c-blue" data-memo-color="blue" title="藍色：實務"></button>
+        <button type="button" class="color-dot c-orange" data-memo-color="orange" title="橘色：例外"></button>
+      </div>
+      <label class="form-label" for="hlMemoTextarea">重點說明 / 爭點筆記（留空則僅保留畫線重點，支援 [[民法:184]] 法條連結）：</label>
+      <textarea id="hlMemoTextarea" class="text-area" placeholder="輸入此畫線處的補充說明、要件記憶或實務見解..."></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button class="btn-secondary" data-close-modal="hlMemoModal">取消</button>
+        <button class="btn-primary" id="btnSaveHlMemo">儲存註解</button>
+      </div>
+    </div>
+  </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<!--APP-END-->
-<script type="module" src="js/app.js"></script>
+  <!-- Modal: Edit Custom 條文主旨 -->
+  <div class="modal-backdrop" id="titleEditModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>編輯條文主旨</h2>
+        <button class="icon-btn" data-close-modal="titleEditModal">✕</button>
+      </div>
+      <div id="titleEditArtLabel" style="font-size:13.5px;color:var(--text-secondary);margin-bottom:10px;"></div>
+      <label class="form-label" for="titleEditInput">條文主旨：</label>
+      <input type="text" id="titleEditInput" class="text-input" placeholder="輸入自訂條文主旨">
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;">
+        <button class="btn-secondary" id="btnResetTitle">恢復預設主旨</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" data-close-modal="titleEditModal">取消</button>
+          <button class="btn-primary" id="btnSaveTitle">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="./js/storage.js"></script>
+  <script src="./js/crossref.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>

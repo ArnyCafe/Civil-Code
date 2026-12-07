@@ -1,27 +1,91 @@
-// 離線快取：程式檔採「先網路後快取」，確保更新；離線時使用快取
-const CACHE = 'civil-code-v1';
-const CORE = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/diff.js', 'js/ink.js',
-  'data/civil.json', 'data/rulings.json', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
+const CACHE_NAME = 'six-laws-v5';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.json',
+  './css/app.css',
+  './js/storage.js',
+  './js/crossref.js',
+  './js/app.js',
+  './data/index.json',
+  './data/search-index.json',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
+  );
+  self.skipWaiting();
 });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
 });
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const sameOrigin = url.origin === location.origin;
-  const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
-  if (!sameOrigin && !isFont) return;
-  e.respondWith(
-    fetch(req).then((res) => {
-      if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-      return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())))
+  // Never cache local sync API
+  if (url.pathname.startsWith('/api/')) return;
+
+  const isAppCode = url.pathname.endsWith('/') || /\.(html|css|js)$/i.test(url.pathname);
+
+  if (isAppCode) {
+    // Network-first for HTML/CSS/JS so updates apply immediately, fallback to cache offline
+    event.respondWith(
+      fetch(req).then((resp) => {
+        if (resp && resp.status === 200 && url.origin === self.location.origin) {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return resp;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((resp) => {
+        if (resp && resp.status === 200 && url.origin === self.location.origin) {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return resp;
+      }).catch(() => cached);
+    })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CACHE_ALL_LAWS' && Array.isArray(event.data.urls)) {
+    const urls = event.data.urls;
+    event.waitUntil(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        let done = 0;
+        const batchSize = 8;
+        for (let i = 0; i < urls.length; i += batchSize) {
+          const slice = urls.slice(i, i + batchSize);
+          await Promise.all(
+            slice.map((u) =>
+              cache.match(u).then((hit) => (hit ? null : cache.add(u).catch(() => null)))
+            )
+          );
+          done = Math.min(urls.length, i + batchSize);
+          const clients = await self.clients.matchAll();
+          clients.forEach((c) => c.postMessage({ type: 'CACHE_PROGRESS', done, total: urls.length }));
+        }
+      })
+    );
+  }
 });
