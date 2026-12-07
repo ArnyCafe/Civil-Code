@@ -1,7 +1,7 @@
 {
   "name": "六法全書｜互動學習法典",
   "short_name": "六法全書",
-  "description": "支援畫重點、加註解、條文主旨、法條自動互連與雙向連結的跨平台台灣六法全書（Mac / iPad 離線可用）",
+  "description": "條號題旨、重要判解與大法庭裁定、問題意識、名詞解釋；十色螢光筆、便利貼、手繪圖與心智圖筆記的台灣六法全書（Mac / iPhone / iPad 離線可用）",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""抓取全國法規資料庫「相關判解」（憲法法庭判決 CJ、大法官解釋 C、判例 J）。
+用法：python3 tools/fetch_rulings_all.py <網頁根目錄> <輸出資料夾> <快取資料夾> [略過法規id,...]
+可用環境變數 PRI=const,crim,... 指定優先順序。完成後複製到 data/rulings/ 並執行 tools/build_study.py。"""
+import html, json, os, re, subprocess, sys, threading, time, glob
+from concurrent.futures import ThreadPoolExecutor, as_completed
+WEB = sys.argv[1]; OUTDIR = sys.argv[2]; CACHE = sys.argv[3]
+SKIP = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else set()
+BASE = "https://law.moj.gov.tw"
+SINGLE = BASE + "/LawClass/LawSingle.aspx?pcode={p}&flno={a}"
+RELA = BASE + "/LawClass/LawSingleRela.aspx?PCODE={p}&FLNO={a}&ty={t}"
+TYPES = ["CJ", "C", "J"]
+os.makedirs(CACHE, exist_ok=True); os.makedirs(OUTDIR, exist_ok=True)
+
+def get(url, path):
+    if os.path.exists(path) and os.path.getsize(path) > 3000:
+        return open(path, encoding="utf-8", errors="ignore").read()
+    for i in range(6):
+        r = subprocess.run(["curl", "-sS", "-m", "60", "-o", path, url], stderr=subprocess.DEVNULL)
+        if r.returncode == 0 and os.path.exists(path) and os.path.getsize(path) > 3000:
+            time.sleep(0.2)
+            return open(path, encoding="utf-8", errors="ignore").read()
+        time.sleep(2 + 3 * i)
+    raise RuntimeError(url)
+
+def clean(s):
+    s = re.sub(r"<br\s*/?>", "\n", s)
+    s = html.unescape(re.sub(r"<[^>]+>", "", s))
+    out = "".join(l.strip() for l in s.replace("\r", "").split("\n") if l.strip())
+    return re.sub(r"\s{2,}", " ", out).strip()
+
+def parse(t, ty):
+    out = []
+    m = re.search(r'<div id="pnJudge">(.*?)(?:<!-- 主要內容結束|<footer)', t, re.S)
+    if not m: return out
+    for tr in re.findall(r"<tr>(.*?)</tr>", m.group(1), re.S):
+        rows = re.findall(r'<div class="col-th">\s*(.*?)</div>\s*<div class="col-td[^"]*">(.*?)</div>\s*</div>', tr, re.S)
+        if not rows: continue
+        item = {"ty": ty}
+        for th, td in rows:
+            th = clean(th).rstrip("：:")
+            if "字號" in th:
+                a = re.search(r'href="([^"]+)"', td)
+                item["no"] = clean(td)
+                if a: item["url"] = BASE + html.unescape(a.group(1))
+            elif "日期" in th:
+                item["date"] = clean(td).replace("民國", "").strip()
+            else:
+                item.setdefault("parts", []).append([th, clean(td)])
+        if item.get("no"): out.append(item)
+    return out
+
+def work(pcode, lid, aid):
+    safe = f"{lid}_{aid}"
+    t = get(SINGLE.format(p=pcode, a=aid), os.path.join(CACHE, f"s_{safe}.html")).replace("&amp;", "&")
+    res = []
+    for ty in TYPES:
+        if f"ty={ty}\"" in t:
+            rt = get(RELA.format(p=pcode, a=aid, t=ty), os.path.join(CACHE, f"r_{safe}_{ty}.html"))
+            res.extend(parse(rt, ty))
+    return res
+
+PRI = os.environ.get("PRI", "").split(",")
+def _k(f):
+    b = os.path.basename(f)[:-5]
+    return (PRI.index(b) if b in PRI else 999, b)
+for f in sorted(glob.glob(os.path.join(WEB, "data/laws/*.json")), key=_k):
+    law = json.load(open(f, encoding="utf-8"))
+    lid = law["id"]
+    out = os.path.join(OUTDIR, lid + ".json")
+    if lid in SKIP or os.path.exists(out): continue
+    pcode = re.search(r"pcode=(\w+)", law["url"]).group(1)
+    ids = [it["id"] for it in law["items"] if it.get("t") == "A"]
+    result, failed = {}, []
+    with ThreadPoolExecutor(10) as ex:
+        futs = {ex.submit(work, pcode, lid, a): a for a in ids}
+        for fu in as_completed(futs):
+            a = futs[fu]
+            try:
+                r = fu.result()
+                if r: result[a] = r
+            except Exception:
+                failed.append(a)
+    json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(f"{lid} {law['name']}: {len(ids)} 條, 有判解 {len(result)} 條, 共 {sum(len(v) for v in result.values())} 筆, 失敗 {failed[:10]}", flush=True)
+print("ALL DONE", flush=True)

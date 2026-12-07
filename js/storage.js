@@ -17,7 +17,11 @@
     showParaNums: true,
     hideDeleted: true,
     lastLawId: 'civil',
-    lastArtId: null
+    lastArtId: null,
+    colorLabels: {},     // 自訂十色螢光筆代表意義 { colorId: '標籤' }
+    showStickies: true,  // 顯示便利貼
+    showTerms: true,     // 條文中標示名詞解釋
+    showStudyChips: true // 顯示判解／問題意識／名詞按鈕列
   };
 
   function createEmptyData() {
@@ -29,9 +33,17 @@
       bookmarks: {},      // { "lawId:artId": { updatedAt } }
       customLinks: [],    // [ { id, from, to, label, updatedAt } ]
       customTitles: {},   // { "lawId:artId": { title, updatedAt } }
+      stickies: {},       // { "lawId:artId": [ { id, text, color, x, y, w, collapsed, updatedAt } ] }
+      attachments: {},    // { "lawId:artId": [ { id, type: 'drawing'|'mindmap'|'image', title, updatedAt } ] }
+      userIssues: {},     // { "lawId:artId": [ { id, text, answer, updatedAt } ] } 自訂問題意識
+      rulingMarks: {},    // { "判解字號": { star, note, updatedAt } }
+      userTerms: {},      // { "名詞": { def, updatedAt } } 自訂名詞解釋
+      tombstones: {},     // { itemId: deletedAt } 讓刪除也能跨裝置同步
       settings: { ...DEFAULT_SETTINGS }
     };
   }
+
+  function isObj(v) { return Boolean(v) && typeof v === 'object' && !Array.isArray(v); }
 
   function normalizeData(raw) {
     const base = createEmptyData();
@@ -44,6 +56,12 @@
       bookmarks: (raw.bookmarks && typeof raw.bookmarks === 'object') ? raw.bookmarks : {},
       customLinks: Array.isArray(raw.customLinks) ? raw.customLinks : [],
       customTitles: (raw.customTitles && typeof raw.customTitles === 'object') ? raw.customTitles : {},
+      stickies: isObj(raw.stickies) ? raw.stickies : {},
+      attachments: isObj(raw.attachments) ? raw.attachments : {},
+      userIssues: isObj(raw.userIssues) ? raw.userIssues : {},
+      rulingMarks: isObj(raw.rulingMarks) ? raw.rulingMarks : {},
+      userTerms: isObj(raw.userTerms) ? raw.userTerms : {},
+      tombstones: isObj(raw.tombstones) ? raw.tombstones : {},
       settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) }
     };
   }
@@ -176,6 +194,7 @@
     if (!arr) return;
     state.highlights[artKey] = arr.filter((h) => h.id !== hlId);
     if (state.highlights[artKey].length === 0) delete state.highlights[artKey];
+    state.tombstones[hlId] = Date.now();
     persistNow();
   }
 
@@ -241,6 +260,63 @@
 
   function deleteCustomLink(linkId) {
     state.customLinks = state.customLinks.filter((l) => l.id !== linkId);
+    state.tombstones[linkId] = Date.now();
+    persistNow();
+  }
+
+  // ---- Generic per-article lists (stickies / attachments / userIssues) ----
+  function listFor(bucket, artKey) {
+    return state[bucket][artKey] || [];
+  }
+  function addTo(bucket, artKey, item) {
+    if (!state[bucket][artKey]) state[bucket][artKey] = [];
+    const rec = { id: uid(), ...item, updatedAt: Date.now() };
+    state[bucket][artKey].push(rec);
+    persistNow();
+    return rec;
+  }
+  function updateIn(bucket, artKey, id, patch, silent) {
+    const arr = state[bucket][artKey];
+    if (!arr) return null;
+    const it = arr.find((x) => x.id === id);
+    if (!it) return null;
+    Object.assign(it, patch, { updatedAt: Date.now() });
+    if (silent) scheduleSave(); else persistNow();
+    return it;
+  }
+  function removeFrom(bucket, artKey, id) {
+    const arr = state[bucket][artKey];
+    if (!arr) return;
+    state[bucket][artKey] = arr.filter((x) => x.id !== id);
+    if (!state[bucket][artKey].length) delete state[bucket][artKey];
+    state.tombstones[id] = Date.now();
+    persistNow();
+  }
+
+  // ---- Ruling marks (★重要 + 判解筆記) ----
+  function getRulingMark(no) { return state.rulingMarks[no] || null; }
+  function setRulingMark(no, patch) {
+    const cur = state.rulingMarks[no] || {};
+    const next = { ...cur, ...patch, updatedAt: Date.now() };
+    if (!next.star && !(next.note || '').trim()) {
+      delete state.rulingMarks[no];
+      state.tombstones['rm:' + no] = Date.now();
+    } else {
+      state.rulingMarks[no] = next;
+    }
+    persistNow();
+  }
+
+  // ---- User glossary terms ----
+  function setUserTerm(term, def) {
+    const t = (term || '').trim();
+    if (!t) return;
+    if (!(def || '').trim()) {
+      delete state.userTerms[t];
+      state.tombstones['ut:' + t] = Date.now();
+    } else {
+      state.userTerms[t] = { def: def.trim(), updatedAt: Date.now() };
+    }
     persistNow();
   }
 
@@ -276,6 +352,9 @@
     for (const k of Object.keys(state.highlights)) if (k.startsWith(prefix)) keys.add(k);
     for (const k of Object.keys(state.notes)) if (k.startsWith(prefix)) keys.add(k);
     for (const k of Object.keys(state.bookmarks)) if (k.startsWith(prefix)) keys.add(k);
+    for (const b of ['stickies', 'attachments', 'userIssues']) {
+      for (const k of Object.keys(state[b])) if (k.startsWith(prefix)) keys.add(k);
+    }
     for (const l of state.customLinks) {
       if (l.from.startsWith(prefix)) keys.add(l.from);
       if (l.to.startsWith(prefix)) keys.add(l.to);
@@ -296,6 +375,43 @@
       return state;
     }
 
+    // Merge tombstones first so deletions propagate across devices
+    for (const [id, ts] of Object.entries(inc.tombstones)) {
+      if (!state.tombstones[id] || ts > state.tombstones[id]) state.tombstones[id] = ts;
+    }
+    const tomb = state.tombstones;
+    const alive = (it) => !(tomb[it.id] && tomb[it.id] >= (it.updatedAt || 0));
+
+    // Merge per-article lists (stickies / attachments / userIssues)
+    for (const bucket of ['stickies', 'attachments', 'userIssues']) {
+      const keys = new Set([...Object.keys(state[bucket]), ...Object.keys(inc[bucket])]);
+      for (const k of keys) {
+        const byId = new Map((state[bucket][k] || []).map((x) => [x.id, x]));
+        for (const x of (inc[bucket][k] || [])) {
+          const ex = byId.get(x.id);
+          if (!ex || (x.updatedAt || 0) > (ex.updatedAt || 0)) byId.set(x.id, x);
+        }
+        const list = Array.from(byId.values()).filter(alive);
+        if (list.length) state[bucket][k] = list; else delete state[bucket][k];
+      }
+    }
+    for (const [no, v] of Object.entries(inc.rulingMarks)) {
+      const ex = state.rulingMarks[no];
+      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.rulingMarks[no] = v;
+    }
+    for (const no of Object.keys(state.rulingMarks)) {
+      const t = tomb['rm:' + no];
+      if (t && t >= (state.rulingMarks[no].updatedAt || 0)) delete state.rulingMarks[no];
+    }
+    for (const [term, v] of Object.entries(inc.userTerms)) {
+      const ex = state.userTerms[term];
+      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.userTerms[term] = v;
+    }
+    for (const term of Object.keys(state.userTerms)) {
+      const t = tomb['ut:' + term];
+      if (t && t >= (state.userTerms[term].updatedAt || 0)) delete state.userTerms[term];
+    }
+
     // Merge highlights
     for (const [k, list] of Object.entries(inc.highlights)) {
       if (!Array.isArray(list)) continue;
@@ -307,7 +423,8 @@
           byId.set(h.id, h);
         }
       }
-      state.highlights[k] = Array.from(byId.values()).sort((a, b) => a.start - b.start);
+      state.highlights[k] = Array.from(byId.values()).filter(alive).sort((a, b) => a.start - b.start);
+      if (!state.highlights[k].length) delete state.highlights[k];
     }
 
     // Merge notes
@@ -334,7 +451,7 @@
       const ex = linkById.get(l.id);
       if (!ex || (l.updatedAt || 0) > (ex.updatedAt || 0)) linkById.set(l.id, l);
     }
-    state.customLinks = Array.from(linkById.values());
+    state.customLinks = Array.from(linkById.values()).filter(alive);
 
     persistNow();
     return state;
@@ -354,18 +471,43 @@
     }, 100);
   }
 
-  function exportJSON() {
+  function allAttachmentIds() {
+    const ids = [];
+    for (const list of Object.values(state.attachments)) for (const a of list) ids.push(a.id);
+    return ids;
+  }
+
+  async function getFullSnapshot() {
+    const snap = getSnapshot();
+    if (global.SixLawsAttach) {
+      snap.attachmentsData = await global.SixLawsAttach.getMany(allAttachmentIds());
+    }
+    return snap;
+  }
+
+  async function importAttachments(raw) {
+    if (raw && raw.attachmentsData && global.SixLawsAttach) {
+      await global.SixLawsAttach.mergeMany(raw.attachmentsData);
+    }
+  }
+
+  async function exportJSON() {
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    downloadFile(`六法全書_筆記備份_${stamp}.json`, JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
+    const snap = await getFullSnapshot();
+    downloadFile(`六法全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
   }
 
   function exportMarkdown(lawMap, titleLookup, onlyLawId = null) {
-    const colorName = { yellow: '重點(黃)', pink: '爭點(粉)', green: '要件(綠)', blue: '實務(藍)', orange: '例外(橘)' };
+    const P = global.SixLawsPalette;
+    const colorName = new Proxy({}, { get: (_, c) => (P ? `${P.label(c)}(${P.get(c).name})` : c) });
     const allKeys = new Set([
       ...Object.keys(state.highlights),
       ...Object.keys(state.notes),
-      ...Object.keys(state.bookmarks)
+      ...Object.keys(state.bookmarks),
+      ...Object.keys(state.stickies),
+      ...Object.keys(state.userIssues),
+      ...Object.keys(state.attachments)
     ]);
     for (const l of state.customLinks) {
       allKeys.add(l.from);
@@ -406,6 +548,20 @@
           lines.push('**條文註解：**');
           lines.push(n.content);
         }
+        const sts = listFor('stickies', key);
+        if (sts.length) {
+          lines.push('**便利貼：**');
+          for (const st of sts) lines.push(`- 📌 ${String(st.text || '').replace(/\n/g, ' ')}`);
+        }
+        const uis = listFor('userIssues', key);
+        if (uis.length) {
+          lines.push('**問題意識（自訂）：**');
+          for (const q of uis) lines.push(`- ❓ ${q.text}${q.answer ? `\n  - 解答：${q.answer}` : ''}`);
+        }
+        const ats = listFor('attachments', key);
+        if (ats.length) {
+          lines.push('**附件：** ' + ats.map((a) => `${{ drawing: '🎨手繪圖', mindmap: '🧠心智圖', image: '🖼圖片' }[a.type] || a.type}「${a.title || ''}」`).join('、'));
+        }
         const cl = getCustomLinksFor(key);
         if (cl.length) {
           lines.push('**自訂連結：** ' + cl.map((x) => {
@@ -426,21 +582,31 @@
     downloadFile(fname, lines.join('\n'), 'text/markdown;charset=utf-8');
   }
 
-  function exportPrintableHTML(lawMap, titleLookup, onlyLawId = null) {
-    const colorMap = {
-      yellow: { bg: '#fff3a8', bd: '#d6a400', name: '重點' },
-      pink:   { bg: '#ffd1df', bd: '#d14d72', name: '爭點' },
-      green:  { bg: '#ccf2d4', bd: '#2e8b57', name: '要件' },
-      blue:   { bg: '#cce6ff', bd: '#2374ab', name: '實務' },
-      orange: { bg: '#ffdec0', bd: '#d46b1a', name: '例外' }
-    };
+  async function exportPrintableHTML(lawMap, titleLookup, onlyLawId = null, renderAttachment = null) {
+    const P = global.SixLawsPalette;
+    const colorMap = new Proxy({}, { get: (_, c) => { const x = P.get(c); return { bg: x.bg, bd: x.bd, name: P.label(c) }; } });
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const allKeys = new Set([
       ...Object.keys(state.highlights),
       ...Object.keys(state.notes),
-      ...Object.keys(state.bookmarks)
+      ...Object.keys(state.bookmarks),
+      ...Object.keys(state.stickies),
+      ...Object.keys(state.userIssues),
+      ...Object.keys(state.attachments)
     ]);
     for (const l of state.customLinks) { allKeys.add(l.from); allKeys.add(l.to); }
+    const attHTML = {};
+    if (renderAttachment && global.SixLawsAttach) {
+      for (const [k, list] of Object.entries(state.attachments)) {
+        if (onlyLawId && !k.startsWith(onlyLawId + ':')) continue;
+        for (const a of list) {
+          try {
+            const rec = await global.SixLawsAttach.get(a.id);
+            if (rec) attHTML[a.id] = await renderAttachment(a, rec);
+          } catch (_) {}
+        }
+      }
+    }
     const byLaw = new Map();
     for (const key of allKeys) {
       const [lid, aid] = key.split(':');
@@ -469,6 +635,9 @@
               return `<div class="hl-row"><span class="hl-chip" style="background:${cm.bg};border-bottom:2px solid ${cm.bd};">[${cm.name}] ${esc(h.text)}</span>${h.note ? `<div class="hl-memo">💬 ${esc(h.note)}</div>` : ''}</div>`;
             }).join('')}</div>` : ''}
             ${note && note.content ? `<div class="note"><strong>📝 筆記：</strong><br>${esc(note.content).replace(/\n/g, '<br>')}</div>` : ''}
+            ${listFor('stickies', key).map((st) => { const c = P.get(st.color); return `<div class="sticky" style="background:${c.hex};border-color:${c.bd}">📌 ${esc(st.text).replace(/\n/g, '<br>')}</div>`; }).join('')}
+            ${listFor('userIssues', key).length ? `<div class="issues"><strong>❓ 問題意識：</strong><ul>${listFor('userIssues', key).map((q) => `<li>${esc(q.text)}${q.answer ? `<div class="ans">${esc(q.answer)}</div>` : ''}</li>`).join('')}</ul></div>` : ''}
+            ${listFor('attachments', key).map((a) => attHTML[a.id] ? `<figure class="att">${attHTML[a.id]}<figcaption>${esc(a.title || '')}</figcaption></figure>` : '').join('')}
             ${cl.length ? `<div class="links">🔗 ${cl.map((x) => {
               const [pl, pa] = x.peer.split(':');
               const pn = (lawMap.get(pl) && lawMap.get(pl).name) || pl;
@@ -495,6 +664,9 @@
   .hl-memo{font-size:13px;color:#555;margin:2px 0 0 10px;}
   .note{margin-top:8px;padding:8px 10px;background:#f4f0e6;border-left:3px solid #1e3a5f;font-size:14px;}
   .links{margin-top:7px;font-size:12.5px;color:#1c5a8a;}
+  .sticky{display:inline-block;margin:8px 8px 0 0;padding:8px 10px;border-left:4px solid;border-radius:3px;font-size:13.5px;max-width:320px;box-shadow:0 2px 4px rgba(0,0,0,.12);}
+  .issues{margin-top:8px;font-size:14px;} .issues ul{margin:4px 0 0 18px;padding:0;} .ans{color:#555;font-size:13px;}
+  .att{margin:10px 0 0;} .att img,.att svg{max-width:100%;border:1px solid #ddd4c3;border-radius:6px;background:#fff;} figcaption{font-size:12px;color:#777;}
   @media print{body{background:#fff;padding:0;} .no-print{display:none;}}
 </style></head><body>
   <div class="no-print" style="margin-bottom:14px;text-align:right;"><button onclick="window.print()" style="padding:7px 14px;border-radius:6px;background:#1e3a5f;color:#fff;border:none;cursor:pointer;font-size:14px;">🖨 列印 / 儲存為 PDF</button></div>
@@ -531,13 +703,14 @@
       const remote = await r1.json();
       if (remote && remote.data) {
         mergeIncoming(remote.data, 'merge');
+        await importAttachments(remote.data);
       }
     }
     // 2. Push merged snapshot back to Mac
     const r2 = await fetch('./api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state)
+      body: JSON.stringify(await getFullSnapshot())
     });
     if (!r2.ok) throw new Error('寫入伺服器失敗');
     return state;
@@ -564,7 +737,17 @@
     updateSettings,
     getLawStudyCount,
     getSnapshot,
+    getFullSnapshot,
+    importAttachments,
     mergeIncoming,
+    listFor,
+    addTo,
+    updateIn,
+    removeFrom,
+    getRulingMark,
+    setRulingMark,
+    setUserTerm,
+    uid,
     exportJSON,
     exportMarkdown,
     exportPrintableHTML,

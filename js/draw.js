@@ -1,0 +1,409 @@
+/* ==========================================================================
+   SixLawsDraw - 手繪圖編輯器（支援 Apple Pencil 壓力感應、觸控、滑鼠）
+   資料格式：{ w, h, bg: 'blank'|'grid'|'lined'|'dots'|'article', bgText, strokes: [...] }
+   ========================================================================== */
+(function (global) {
+  const W = 1200;
+  const H = 800;
+  const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#7e57c2', '#e65100', '#00897b', '#6b7280'];
+  const TOOLS = [
+    ['pen', '✒️', '原子筆'],
+    ['hl', '🖍', '螢光筆'],
+    ['line', '╱', '直線'],
+    ['arrow', '➜', '箭頭'],
+    ['rect', '▭', '方框'],
+    ['ellipse', '◯', '圓圈'],
+    ['text', 'T', '文字'],
+    ['eraser', '🧽', '橡皮擦']
+  ];
+
+  function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function wrapText(ctx, text, maxW) {
+    const out = [];
+    for (const para of String(text || '').split('\n')) {
+      let line = '';
+      for (const ch of para) {
+        if (ctx.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; } else line += ch;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
+  const imgCache = new Map();
+  function getImg(src) {
+    if (!imgCache.has(src)) {
+      const im = new Image();
+      im.src = src;
+      imgCache.set(src, im);
+    }
+    return imgCache.get(src);
+  }
+  function preload(data) {
+    if (!data || !data.img) return Promise.resolve();
+    const im = getImg(data.img);
+    if (im.complete && im.naturalWidth) return Promise.resolve();
+    return new Promise((res) => { im.addEventListener('load', res, { once: true }); im.addEventListener('error', res, { once: true }); });
+  }
+
+  function drawBackground(ctx, data) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    const bg = data.bg || 'blank';
+    if (data.img) {
+      const im = getImg(data.img);
+      if (im.complete && im.naturalWidth) {
+        const sc = Math.min(W / im.naturalWidth, H / im.naturalHeight);
+        const iw = im.naturalWidth * sc, ih = im.naturalHeight * sc;
+        ctx.drawImage(im, (W - iw) / 2, (H - ih) / 2, iw, ih);
+      }
+    }
+    ctx.save();
+    if (bg === 'grid' || bg === 'lined' || bg === 'dots') {
+      ctx.strokeStyle = '#dfe6ee';
+      ctx.fillStyle = '#c5ced8';
+      ctx.lineWidth = 1;
+      const step = 40;
+      if (bg === 'dots') {
+        for (let x = step; x < W; x += step) for (let y = step; y < H; y += step) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); }
+      } else {
+        for (let y = step; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        if (bg === 'grid') for (let x = step; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      }
+    } else if (bg === 'article' && data.bgText) {
+      ctx.fillStyle = '#3a3f47';
+      ctx.font = '30px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+      const lines = wrapText(ctx, data.bgText, W - 120);
+      let y = 70;
+      for (const l of lines) { ctx.fillText(l, 60, y); y += 56; if (y > H - 20) break; }
+    }
+    ctx.restore();
+  }
+
+  function drawStroke(ctx, s) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = s.c;
+    ctx.fillStyle = s.c;
+    if (s.t === 'hl') { ctx.globalAlpha = 0.35; ctx.lineCap = 'butt'; }
+    const p = s.p || [];
+    if (s.t === 'pen' || s.t === 'hl') {
+      if (p.length === 3) {
+        ctx.beginPath(); ctx.arc(p[0], p[1], s.w * 0.6, 0, Math.PI * 2); ctx.fill();
+      } else if (s.t === 'hl') {
+        ctx.lineWidth = s.w;
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+        for (let i = 3; i < p.length; i += 3) ctx.lineTo(p[i], p[i + 1]);
+        ctx.stroke();
+      } else {
+        for (let i = 3; i < p.length; i += 3) {
+          const pr = (p[i + 2] || 0.5);
+          ctx.lineWidth = Math.max(0.6, s.w * (0.35 + pr * 1.1));
+          ctx.beginPath();
+          ctx.moveTo(p[i - 3], p[i - 2]);
+          ctx.lineTo(p[i], p[i + 1]);
+          ctx.stroke();
+        }
+      }
+    } else if (s.t === 'line' || s.t === 'arrow') {
+      ctx.lineWidth = s.w;
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[3], p[4]); ctx.stroke();
+      if (s.t === 'arrow') {
+        const ang = Math.atan2(p[4] - p[1], p[3] - p[0]);
+        const len = 14 + s.w * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(p[3], p[4]);
+        ctx.lineTo(p[3] - len * Math.cos(ang - 0.45), p[4] - len * Math.sin(ang - 0.45));
+        ctx.lineTo(p[3] - len * Math.cos(ang + 0.45), p[4] - len * Math.sin(ang + 0.45));
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (s.t === 'rect') {
+      ctx.lineWidth = s.w;
+      ctx.strokeRect(Math.min(p[0], p[3]), Math.min(p[1], p[4]), Math.abs(p[3] - p[0]), Math.abs(p[4] - p[1]));
+    } else if (s.t === 'ellipse') {
+      ctx.lineWidth = s.w;
+      ctx.beginPath();
+      ctx.ellipse((p[0] + p[3]) / 2, (p[1] + p[4]) / 2, Math.abs(p[3] - p[0]) / 2 || 1, Math.abs(p[4] - p[1]) / 2 || 1, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (s.t === 'text') {
+      ctx.font = `${s.w}px "PingFang TC","Noto Sans TC",sans-serif`;
+      ctx.textBaseline = 'top';
+      String(s.s || '').split('\n').forEach((l, i) => ctx.fillText(l, s.x, s.y + i * s.w * 1.3));
+    }
+    ctx.restore();
+  }
+
+  function render(data, canvas) {
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx, data);
+    for (const s of (data.strokes || [])) drawStroke(ctx, s);
+  }
+
+  function toPNG(data) {
+    const c = document.createElement('canvas');
+    render(data, c);
+    return c.toDataURL('image/png');
+  }
+
+  function strokeHit(s, x, y, r) {
+    const p = s.p || [];
+    if (s.t === 'text') {
+      const lines = String(s.s || '').split('\n');
+      const w = Math.max(...lines.map((l) => l.length)) * s.w;
+      return x >= s.x - r && x <= s.x + w + r && y >= s.y - r && y <= s.y + lines.length * s.w * 1.3 + r;
+    }
+    if (s.t === 'rect' || s.t === 'ellipse') {
+      const x0 = Math.min(p[0], p[3]), x1 = Math.max(p[0], p[3]), y0 = Math.min(p[1], p[4]), y1 = Math.max(p[1], p[4]);
+      const inside = x >= x0 - r && x <= x1 + r && y >= y0 - r && y <= y1 + r;
+      const deep = x > x0 + r && x < x1 - r && y > y0 + r && y < y1 - r;
+      return inside && !deep;
+    }
+    const segDist = (ax, ay, bx, by) => {
+      const dx = bx - ax, dy = by - ay;
+      const l2 = dx * dx + dy * dy || 1;
+      let t = ((x - ax) * dx + (y - ay) * dy) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+    };
+    if (p.length === 3) return Math.hypot(x - p[0], y - p[1]) < r + s.w;
+    for (let i = 3; i < p.length; i += 3) {
+      if (segDist(p[i - 3], p[i - 2], p[i], p[i + 1]) < r + s.w / 2) return true;
+    }
+    return false;
+  }
+
+  let modal = null;
+
+  function buildModal() {
+    modal = document.createElement('div');
+    modal.className = 'editor-modal';
+    modal.id = 'drawModal';
+    modal.innerHTML = `
+      <div class="editor-shell">
+        <div class="editor-top">
+          <input type="text" class="text-input editor-title" id="drawTitle" placeholder="手繪圖標題（例：侵權行為要件圖）">
+          <div class="editor-top-actions">
+            <button class="btn-secondary" id="drawCancel">取消</button>
+            <button class="btn-danger" id="drawDelete" style="display:none;">刪除</button>
+            <button class="btn-primary" id="drawSave">儲存並插入</button>
+          </div>
+        </div>
+        <div class="editor-toolbar" id="drawToolbar">
+          <div class="tb-group" id="drawTools">${TOOLS.map(([id, ic, nm]) => `<button class="tb-btn" data-tool="${id}" title="${nm}">${ic}<span class="tb-lbl">${nm}</span></button>`).join('')}</div>
+          <div class="tb-group" id="drawColors"></div>
+          <div class="tb-group" id="drawWidths">
+            <button class="tb-btn" data-width="2" title="細">●<span class="tb-lbl">細</span></button>
+            <button class="tb-btn" data-width="4" title="中">⬤<span class="tb-lbl">中</span></button>
+            <button class="tb-btn" data-width="9" title="粗"><span style="font-size:20px">⬤</span><span class="tb-lbl">粗</span></button>
+          </div>
+          <div class="tb-group">
+            <select class="select-input" id="drawBg" title="背景">
+              <option value="blank">空白</option>
+              <option value="grid">方格</option>
+              <option value="lined">橫線</option>
+              <option value="dots">點陣</option>
+              <option value="article">以本條條文為底</option>
+            </select>
+            <button class="tb-btn" id="drawUndo" title="復原 (⌘Z)">↶</button>
+            <button class="tb-btn" id="drawRedo" title="重做 (⇧⌘Z)">↷</button>
+            <button class="tb-btn" id="drawClear" title="清除全部">🗑</button>
+          </div>
+        </div>
+        <div class="editor-stage" id="drawStage">
+          <canvas id="drawCanvas" width="${W}" height="${H}"></canvas>
+          <textarea id="drawTextInput" class="draw-text-input" placeholder="輸入文字，點畫布其他處完成"></textarea>
+        </div>
+        <div class="editor-hint">提示：Apple Pencil 有壓力感應；使用 Pencil 時手掌觸碰不會畫線。「以本條條文為底」可直接在條文上圈畫。</div>
+      </div>`;
+    document.body.appendChild(modal);
+  }
+
+  /**
+   * open({ data, title, bgText, onSave(data, title), onDelete() })
+   */
+  function open(opts) {
+    if (!modal) buildModal();
+    const P = global.SixLawsPalette;
+    const data = JSON.parse(JSON.stringify(opts.data || { w: W, h: H, bg: 'grid', strokes: [] }));
+    if (opts.bgText) data.bgText = opts.bgText;
+    let tool = 'pen';
+    let color = INKS[0];
+    let width = 4;
+    const undoStack = [];
+    let redoStack = [];
+    let cur = null;
+    let penSeen = false;
+    const canvas = modal.querySelector('#drawCanvas');
+    const ctx = canvas.getContext('2d');
+    const textInp = modal.querySelector('#drawTextInput');
+    let pendingText = null;
+
+    const colorList = [...INKS, ...P.COLORS.map((c) => c.hex)];
+    modal.querySelector('#drawColors').innerHTML = colorList.map((c) =>
+      `<button class="ink-dot" data-ink="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    modal.querySelector('#drawTitle').value = opts.title || '';
+    modal.querySelector('#drawBg').value = data.bg || 'blank';
+    modal.querySelector('#drawBg').querySelector('option[value="article"]').disabled = !data.bgText;
+    modal.querySelector('#drawDelete').style.display = opts.onDelete ? '' : 'none';
+
+    const syncUI = () => {
+      modal.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
+      modal.querySelectorAll('[data-ink]').forEach((b) => b.classList.toggle('active', b.dataset.ink === color));
+      modal.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === width));
+    };
+    const redraw = () => {
+      drawBackground(ctx, data);
+      for (const s of data.strokes) drawStroke(ctx, s);
+      if (cur) drawStroke(ctx, cur);
+    };
+    const pushUndo = () => { undoStack.push(JSON.stringify(data.strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
+
+    const toLogical = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+    };
+
+    const commitText = () => {
+      if (pendingText && textInp.value.trim()) {
+        pushUndo();
+        data.strokes.push({ t: 'text', c: color, w: 16 + width * 4, x: pendingText[0], y: pendingText[1], s: textInp.value });
+      }
+      pendingText = null;
+      textInp.style.display = 'none';
+      textInp.value = '';
+      redraw();
+    };
+
+    const onDown = (e) => {
+      if (e.pointerType === 'pen') penSeen = true;
+      if (penSeen && e.pointerType === 'touch') return; // palm rejection
+      e.preventDefault();
+      if (pendingText) { commitText(); return; }
+      canvas.setPointerCapture(e.pointerId);
+      const [x, y] = toLogical(e);
+      const pr = e.pressure || 0.5;
+      if (tool === 'text') {
+        pendingText = [x, y];
+        const r = canvas.getBoundingClientRect();
+        const stage = modal.querySelector('#drawStage').getBoundingClientRect();
+        textInp.style.left = `${e.clientX - stage.left}px`;
+        textInp.style.top = `${e.clientY - stage.top}px`;
+        textInp.style.display = 'block';
+        textInp.style.color = color;
+        textInp.style.fontSize = `${(16 + width * 4) * r.width / W}px`;
+        setTimeout(() => textInp.focus(), 10);
+        return;
+      }
+      if (tool === 'eraser') {
+        pushUndo();
+        cur = { t: 'eraser' };
+        const before = data.strokes.length;
+        data.strokes = data.strokes.filter((s) => !strokeHit(s, x, y, 14));
+        if (data.strokes.length === before) undoStack.pop();
+        redraw();
+        return;
+      }
+      const t = tool;
+      const w = t === 'hl' ? width * 5 + 6 : width;
+      const c = t === 'hl' && INKS.includes(color) ? '#ffd400' : color;
+      cur = { t, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
+      redraw();
+    };
+    const onMove = (e) => {
+      if (!cur) return;
+      if (penSeen && e.pointerType === 'touch') return;
+      e.preventDefault();
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      if (cur.t === 'eraser') {
+        const [x, y] = toLogical(e);
+        const before = data.strokes.length;
+        data.strokes = data.strokes.filter((s) => !strokeHit(s, x, y, 14));
+        if (before !== data.strokes.length) redraw();
+        return;
+      }
+      if (cur.t === 'pen' || cur.t === 'hl') {
+        for (const ev of evs) {
+          const [x, y] = toLogical(ev);
+          const lx = cur.p[cur.p.length - 3], ly = cur.p[cur.p.length - 2];
+          if (Math.hypot(x - lx, y - ly) < 1.2) continue;
+          cur.p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round((ev.pressure || 0.5) * 100) / 100);
+        }
+      } else {
+        const [x, y] = toLogical(e);
+        cur.p[3] = x; cur.p[4] = y;
+      }
+      redraw();
+    };
+    const onUp = () => {
+      if (!cur) return;
+      if (cur.t !== 'eraser') {
+        pushUndo();
+        data.strokes.push(cur);
+      }
+      cur = null;
+      redraw();
+    };
+
+    canvas.onpointerdown = onDown;
+    canvas.onpointermove = onMove;
+    canvas.onpointerup = onUp;
+    canvas.onpointercancel = onUp;
+    canvas.style.touchAction = 'none';
+
+    modal.querySelector('#drawTools').onclick = (e) => {
+      const b = e.target.closest('[data-tool]'); if (!b) return;
+      commitText(); tool = b.dataset.tool; syncUI();
+    };
+    modal.querySelector('#drawColors').onclick = (e) => {
+      const b = e.target.closest('[data-ink]'); if (!b) return;
+      color = b.dataset.ink; syncUI();
+    };
+    modal.querySelector('#drawWidths').onclick = (e) => {
+      const b = e.target.closest('[data-width]'); if (!b) return;
+      width = Number(b.dataset.width); syncUI();
+    };
+    modal.querySelector('#drawBg').onchange = (e) => { data.bg = e.target.value; redraw(); };
+    const undo = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(undoStack.pop()); redraw(); };
+    const redo = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(redoStack.pop()); redraw(); };
+    modal.querySelector('#drawUndo').onclick = undo;
+    modal.querySelector('#drawRedo').onclick = redo;
+    modal.querySelector('#drawClear').onclick = () => { if (!data.strokes.length) return; if (!confirm('確定清除整張圖？')) return; pushUndo(); data.strokes = []; redraw(); };
+
+    const keyHandler = (e) => {
+      if (document.activeElement === textInp || document.activeElement === modal.querySelector('#drawTitle')) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+    };
+    document.addEventListener('keydown', keyHandler);
+
+    const close = () => {
+      modal.classList.remove('open');
+      document.removeEventListener('keydown', keyHandler);
+      document.documentElement.classList.remove('editor-open');
+    };
+    modal.querySelector('#drawCancel').onclick = () => {
+      if (undoStack.length && !confirm('放棄未儲存的修改？')) return;
+      close();
+    };
+    modal.querySelector('#drawSave').onclick = () => {
+      commitText();
+      close();
+      opts.onSave && opts.onSave({ w: W, h: H, bg: data.bg, bgText: data.bgText || '', img: data.img || undefined, strokes: data.strokes }, modal.querySelector('#drawTitle').value.trim());
+    };
+    modal.querySelector('#drawDelete').onclick = () => {
+      if (!confirm('確定刪除這張手繪圖？')) return;
+      close();
+      opts.onDelete && opts.onDelete();
+    };
+
+    syncUI();
+    redraw();
+    preload(data).then(redraw);
+    modal.classList.add('open');
+    document.documentElement.classList.add('editor-open');
+  }
+
+  global.SixLawsDraw = { open, render, toPNG, preload, W, H, esc };
+})(window);

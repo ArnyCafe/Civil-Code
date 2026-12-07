@@ -2,7 +2,7 @@
 """
 六法全書 本機與 iPad 連線伺服器（純 Python 3 標準函式庫，免安裝任何套件）
 - Mac 本機瀏覽器：http://localhost:8640
-- iPad 同 Wi-Fi 瀏覽器：http://<Mac區網IP>:8640（可加入主畫面並完整離線快取）
+- iPhone／iPad 同 Wi-Fi 瀏覽器：http://<Mac區網IP>:8640（可加入主畫面並完整離線快取）
 - 內建 /api/sync 支援 Mac 與 iPad 一鍵雙向同步畫線、註解與自訂連結
 """
 
@@ -338,7 +338,7 @@ def main():
     print("  📚 六法全書｜互動學習法典（Mac / iPad 伺服器已啟動）")
     print("=" * 58)
     print(f"  💻 Mac 開啟網址 ： {local_url}")
-    print(f"  📱 iPad 同 Wi-Fi： {lan_url}")
+    print(f"  📱 iPhone／iPad 同 Wi-Fi： {lan_url}")
     print("-" * 58)
     print("  iPad 相機掃描下方 QR Code → Safari「分享 → 加入主畫面」")
     print("  接著點「設定 → 全部快取」，之後沒網路也能 100% 離線使用！")

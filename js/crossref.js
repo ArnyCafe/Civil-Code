@@ -449,7 +449,7 @@
    * Uses exact boundary partitioning so overlapping highlights & cross-refs render cleanly
    * and preserve 100% exact character offsets relative to `content`.
    */
-  function renderArticleBodyHTML(content, refs = [], highlights = [], showParaNums = true) {
+  function renderArticleBodyHTML(content, refs = [], highlights = [], showParaNums = true, terms = []) {
     const paragraphs = content.split('\n');
     const isMultiPara = paragraphs.filter((p) => p.trim().length > 0).length > 1;
     let cursor = 0;
@@ -484,6 +484,14 @@
           pRefs.push([rs, re, r[2], r[3]]);
         }
       }
+      const pTerms = [];
+      for (const t of terms || []) {
+        if (t[0] >= pStart && t[1] <= pEnd) {
+          pts.add(t[0]);
+          pts.add(t[1]);
+          pTerms.push(t);
+        }
+      }
       const pHls = [];
       for (const h of highlights) {
         if (h.end > pStart && h.start < pEnd) {
@@ -508,6 +516,14 @@
         let refMatch = null;
         for (const r of pRefs) {
           if (r[0] <= s && r[1] >= e) { refMatch = r; break; }
+        }
+        if (!refMatch) {
+          for (const t of pTerms) {
+            if (t[0] <= s && t[1] >= e) {
+              chunk = `<span class="gl-term" data-term="${escapeHTML(t[2])}">${chunk}</span>`;
+              break;
+            }
+          }
         }
         if (refMatch) {
           chunk = `<a class="xref-link" data-law="${refMatch[2]}" data-art="${refMatch[3]}" href="#${refMatch[2]}:${refMatch[3]}">${chunk}</a>`;

@@ -6,13 +6,18 @@
   const Storage = window.SixLawsStorage;
   const Engine = window.SixLawsEngine;
 
-  const COLOR_META = {
-    yellow: { name: '重點', hex: '#ffe052' },
-    pink:   { name: '爭點', hex: '#ffa0b8' },
-    green:  { name: '要件', hex: '#8ce09e' },
-    blue:   { name: '實務', hex: '#8ac8ff' },
-    orange: { name: '例外', hex: '#ffba76' }
-  };
+  const Palette = window.SixLawsPalette;
+  const Study = window.SixLawsStudy;
+  const Attach = window.SixLawsAttach;
+  const Draw = window.SixLawsDraw;
+  const MindMap = window.SixLawsMindMap;
+
+  // 十色螢光筆：名稱（代表意義）可於設定中自訂
+  const COLOR_META = new Proxy({}, {
+    get: (_, c) => (typeof c === 'string' && Palette.has(c))
+      ? { name: Palette.label(c), hex: Palette.get(c).hex }
+      : undefined
+  });
 
   const CATEGORY_ORDER = [
     '憲法及基本法',
@@ -69,6 +74,14 @@
     memoEditingHl: null,    // { lawId, artId, hlId } for #hlMemoModal
     editingTitleTarget: null,
 
+    // Study panels (判解 / 問題意識 / 名詞)
+    openStudy: new Map(),   // artKey -> 'rulings' | 'issues' | 'terms'
+    rulingFilter: new Map(),
+    hideAbolished: true,
+    insertTarget: null,     // artKey for insert menu
+    formHandler: null,
+    imageEditing: null,
+
     // Local Server info
     serverInfo: null,
     isCoarsePointer: window.matchMedia && window.matchMedia('(pointer: coarse)').matches
@@ -122,6 +135,9 @@
   // =========================================================================
   async function init() {
     await Storage.init();
+    Palette.setLabels(Storage.getSettings().colorLabels);
+    Palette.injectStyles();
+    renderColorDots();
     applySettingsToDOM();
 
     // Auto-collapse sidebar on narrow portrait screens at launch
@@ -133,6 +149,11 @@
       Engine.loadIndex(),
       Engine.loadSearchIndex()
     ]);
+
+    try {
+      await Study.loadStudyBase();
+      Study.rebuildTermIndex(Storage.state.userTerms);
+    } catch (_) {}
 
     app.catalog = indexData.laws || [];
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
@@ -172,6 +193,11 @@
 
     $('btnToggleTitles').classList.toggle('active', !!s.showTitles);
     $('btnToggleDeleted').classList.toggle('active', !!s.hideDeleted);
+    $('btnToggleStickies').classList.toggle('active', s.showStickies !== false);
+    $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
+    elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
+    elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
+    $('chkShowTerms').checked = s.showTerms !== false;
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
     $('chkParaNums').checked = !!s.showParaNums;
@@ -231,6 +257,7 @@
 
     if (app.sidebarTab === 'laws') renderLawsList();
     else if (app.sidebarTab === 'toc') renderLawTOC();
+    else if (app.sidebarTab === 'rulings') renderRulingsSidebar();
     else renderStudyDashboard();
   }
 
@@ -303,12 +330,11 @@
       ['all', '全部'],
       ['bookmarks', '★ 書籤'],
       ['notes', '📝 註解'],
+      ['stickies', '📌 便利貼'],
+      ['attachments', '🎨 手繪／心智圖'],
+      ['issues', '💡 問題意識'],
       ['links', '🔗 自訂連結'],
-      ['yellow', '🟡 重點'],
-      ['pink', '🩷 爭點'],
-      ['green', '🟢 要件'],
-      ['blue', '🔵 實務'],
-      ['orange', '🟠 例外']
+      ...Palette.COLORS.map((c) => [c.id, `<span class="color-dot mini c-${c.id}"></span>${Engine.escapeHTML(Palette.label(c.id))}`])
     ];
 
     const st = Storage.state;
@@ -323,6 +349,11 @@
     }
     if (f === 'all' || f === 'links') {
       for (const l of st.customLinks) { keys.add(l.from); keys.add(l.to); }
+    }
+    for (const b of ['stickies', 'attachments', 'userIssues']) {
+      if (f === 'all' || f === b || (b === 'userIssues' && f === 'issues')) {
+        for (const k of Object.keys(st[b])) keys.add(k);
+      }
     }
     if (f === 'all' || COLOR_META[f]) {
       for (const [k, list] of Object.entries(st.highlights)) {
@@ -352,16 +383,25 @@
       const star = Storage.isBookmarked(key) ? ' ★' : '';
       const clinks = Storage.getCustomLinksFor(key);
 
+      const sts = Storage.listFor('stickies', key);
+      const ats = Storage.listFor('attachments', key);
+      const uis = Storage.listFor('userIssues', key);
       let preview = '';
-      if (note && note.content) preview = `📝 ${note.content}`;
+      if (f === 'stickies' && sts.length) preview = `📌 ${sts[0].text || ''}`;
+      else if (f === 'attachments' && ats.length) preview = ats.map((a) => `${ATT_ICON[a.type] || '📎'} ${a.title || ''}`).join('　');
+      else if (f === 'issues' && uis.length) preview = `💡 ${uis[0].text}`;
+      else if (note && note.content) preview = `📝 ${note.content}`;
       else if (hls.length) preview = `🖍 「${hls[0].text}」${hls[0].note ? ' — ' + hls[0].note : ''}`;
       else if (clinks.length) preview = `🔗 已連結 ${clinks.length} 條相關法條`;
+      else if (sts.length) preview = `📌 ${sts[0].text || ''}`;
+      else if (ats.length) preview = ats.map((a) => `${ATT_ICON[a.type] || '📎'} ${a.title || ''}`).join('　');
+      else if (uis.length) preview = `💡 ${uis[0].text}`;
 
       return `
         <button class="study-card" data-jump-key="${key}">
           <div class="study-card-head">
             <span>${Engine.escapeHTML(lawName)} 第 ${Engine.escapeHTML(aid)} 條${star}</span>
-            <span style="font-size:11px;color:var(--text-muted);">${hls.length ? `🖍${hls.length}` : ''}</span>
+            <span style="font-size:11px;color:var(--text-muted);">${hls.length ? `🖍${hls.length}` : ''}${sts.length ? ` 📌${sts.length}` : ''}${ats.length ? ` 🎨${ats.length}` : ''}</span>
           </div>
           ${ti ? `<div class="study-card-title">【${Engine.escapeHTML(ti)}】</div>` : ''}
           ${preview ? `<div class="study-card-text">${Engine.escapeHTML(preview)}</div>` : ''}
@@ -453,6 +493,11 @@
       if (f === 'notes' && !Storage.getNote(key)) continue;
       if (f === 'history' && !it.hr && !it.ho) continue;
       if (f === 'links' && Storage.getCustomLinksFor(key).length === 0) continue;
+      if (f === 'stickies' && !Storage.listFor('stickies', key).length) continue;
+      if (f === 'attachments' && !Storage.listFor('attachments', key).length) continue;
+      if (f === 'rulings' && !it.rc) continue;
+      if (f === 'grand' && !it.rg) continue;
+      if (f === 'issues' && !Study.getIssues(key).length && !Storage.listFor('userIssues', key).length) continue;
 
       if (parsedQ.includes.length || parsedQ.excludes.length) {
         const ti = getDisplayTitle(law.id, it.id, it.ti);
@@ -644,11 +689,14 @@
         artKey: key
       });
     } else {
-      bodyHTML = Engine.renderArticleBodyHTML(art.c, art.r || [], highlights, s.showParaNums);
+      const terms = s.showTerms !== false ? Study.findTerms(art.c) : [];
+      bodyHTML = Engine.renderArticleBodyHTML(art.c, art.r || [], highlights, s.showParaNums, terms);
     }
 
+    const attachments = Storage.listFor('attachments', key);
+    const stickies = Storage.listFor('stickies', key);
     let extrasHTML = '';
-    if (!art.d && (note || hlMemos.length || customLinks.length)) {
+    if (!art.d && (note || hlMemos.length || customLinks.length || attachments.length)) {
       const blocks = [];
       const tiles = [];
 
@@ -684,6 +732,13 @@
       if (tiles.length) {
         blocks.push(`<div class="note-cards-grid">${tiles.join('')}</div>`);
       }
+      if (attachments.length) {
+        blocks.push(`<div class="att-grid">${attachments.map((a) => `
+          <button class="att-tile" data-open-att="${a.id}" data-art-key="${key}" data-att-type="${a.type}">
+            <div class="att-thumb" data-att-thumb="${a.id}"><span class="att-loading">${ATT_ICON[a.type] || '📎'}</span></div>
+            <div class="att-cap">${ATT_ICON[a.type] || '📎'} ${Engine.escapeHTML(a.title || ATT_NAME[a.type] || '附件')}</div>
+          </button>`).join('')}</div>`);
+      }
 
       if (customLinks.length) {
         blocks.push('<div class="custom-links-row">' + customLinks.map((cl) => {
@@ -717,6 +772,13 @@
       `;
     }
 
+    const studyRowHTML = art.d ? '' : buildStudyRowHTML(lawId, art, key);
+    const openPanel = app.openStudy.get(key);
+    const studyPanelHTML = (!art.d && openPanel)
+      ? `<div class="study-panel" data-study-panel="${key}"><div class="study-panel-body"><div class="empty-hint" style="padding:10px;">載入中...</div></div></div>`
+      : '';
+    const stickyHTML = (!art.d && stickies.length) ? `<div class="sticky-layer">${stickies.map((st) => stickyHTML1(st, key)).join('')}</div>` : '';
+
     const reciteBtns = app.reciteMode ? `
       <button class="art-btn${isArtRevealed ? ' has-data' : ''}" data-action="recite-reveal" data-art-key="${key}" title="顯示/遮罩本條全文">👁</button>
       <button class="art-btn${isMastered ? ' has-data' : ''}" data-action="recite-master" data-art-key="${key}" title="標記本條已熟記">✓</button>
@@ -736,12 +798,18 @@
           <button class="art-btn${bookmarked ? ' bookmarked' : ''}" data-action="bookmark" data-art-key="${key}" title="加入/取消重點書籤">★</button>
           <button class="art-btn${(note || highlights.length) ? ' has-data' : ''}" data-action="note" data-art-key="${key}" title="編輯條文註解與畫線清單">📝${(note || highlights.length) ? ` ${highlights.length + (note ? 1 : 0)}` : ''}</button>
           <button class="art-btn${totalLinks ? ' has-data' : ''}" data-action="links" data-art-key="${key}" title="檢視引用、被引用與新增自訂互連">🔗${totalLinks ? ` ${totalLinks}` : ''}</button>
+          <button class="art-btn art-btn-insert" data-action="insert" data-art-key="${key}" title="插入便利貼、手繪圖、心智圖、圖片、問題意識">＋</button>
         </div>` : ''}
       </div>
+      ${studyRowHTML}
       <div class="article-body" data-art-key="${key}">${bodyHTML}</div>
+      ${studyPanelHTML}
       ${histInlineHTML}
       ${extrasHTML}
+      ${stickyHTML}
     `;
+    if (openPanel) fillStudyPanel(card, lawId, art, key, openPanel);
+    if (attachments.length) hydrateAttachmentThumbs(card);
     return card;
   }
 
@@ -1008,6 +1076,8 @@
       await renderLinksTab();
     } else if (app.drawerTab === 'history') {
       await renderHistoryTab();
+    } else if (app.drawerTab === 'study') {
+      await renderStudyTab();
     }
   }
 
@@ -1236,11 +1306,7 @@
       <div class="note-color-picker" id="drawerNoteColorPicker">
         <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">註解方塊顏色：</span>
         <button type="button" class="color-dot c-indigo${curNoteColor === 'indigo' ? ' selected' : ''}" data-note-color="indigo" title="預設藍"></button>
-        <button type="button" class="color-dot c-yellow${curNoteColor === 'yellow' ? ' selected' : ''}" data-note-color="yellow" title="黃色：重點"></button>
-        <button type="button" class="color-dot c-pink${curNoteColor === 'pink' ? ' selected' : ''}" data-note-color="pink" title="粉色：爭點"></button>
-        <button type="button" class="color-dot c-green${curNoteColor === 'green' ? ' selected' : ''}" data-note-color="green" title="綠色：要件"></button>
-        <button type="button" class="color-dot c-blue${curNoteColor === 'blue' ? ' selected' : ''}" data-note-color="blue" title="藍色：實務"></button>
-        <button type="button" class="color-dot c-orange${curNoteColor === 'orange' ? ' selected' : ''}" data-note-color="orange" title="橘色：例外"></button>
+        ${Palette.dotsHTML('data-note-color', curNoteColor)}
       </div>
       <div class="snippet-bar">
         <button class="snippet-btn" data-insert="【爭點】">+爭點</button>
@@ -1254,6 +1320,23 @@
         <span style="font-size:12px;color:var(--text-muted);" id="noteSaveStatus">自動儲存或按按鈕儲存</span>
         <button class="btn-primary" id="btnSaveDrawerNote">儲存註解</button>
       </div>
+
+      <div class="section-heading"><span>插入</span></div>
+      <div class="snippet-bar drawer-insert-bar">
+        <button class="snippet-btn" data-drawer-insert="sticky">📌 便利貼</button>
+        <button class="snippet-btn" data-drawer-insert="drawing">✏️ 手繪圖</button>
+        <button class="snippet-btn" data-drawer-insert="drawing-article">🖊 條文上手寫</button>
+        <button class="snippet-btn" data-drawer-insert="mindmap">🧠 心智圖</button>
+        <button class="snippet-btn" data-drawer-insert="mindmap-skel">🌳 本條心智圖</button>
+        <button class="snippet-btn" data-drawer-insert="image">🖼 圖片</button>
+        <button class="snippet-btn" data-drawer-insert="issue">💡 問題意識</button>
+      </div>
+      ${Storage.listFor('attachments', key).length ? `<div class="att-grid" id="drawerAttGrid">${Storage.listFor('attachments', key).map((a) => `
+        <button class="att-tile" data-open-att="${a.id}" data-art-key="${key}" data-att-type="${a.type}">
+          <div class="att-thumb" data-att-thumb="${a.id}"><span class="att-loading">${ATT_ICON[a.type] || '📎'}</span></div>
+          <div class="att-cap">${ATT_ICON[a.type] || '📎'} ${Engine.escapeHTML(a.title || ATT_NAME[a.type] || '')}</div>
+        </button>`).join('')}</div>` : ''}
+      ${Storage.listFor('stickies', key).length ? `<div class="section-heading"><span>📌 便利貼 (${Storage.listFor('stickies', key).length})</span></div>${Storage.listFor('stickies', key).map((st) => `<div class="sticky-flat sn-${Palette.has(st.color) ? st.color : 'yellow'}">${Engine.renderNoteHTML(st.text || '', app.catalog).replace(/\n/g, '<br>')}</div>`).join('')}` : ''}
 
       <div class="section-heading">
         <span>本條畫線重點 (${highlights.length})</span>
@@ -1279,6 +1362,7 @@
       }
     `;
 
+    hydrateAttachmentThumbs(elDrawerBody);
     const area = $('drawerNoteArea');
     let selectedColor = curNoteColor;
     const saveNoteNow = (silent = false) => {
@@ -1499,6 +1583,35 @@
           </div>
         </button>
       `);
+    }
+
+    // 1b. 名詞解釋
+    if (q.length >= 2) {
+      const tHits = Study.allTerms().filter((g) => g.t.includes(q) || (g.al || []).some((a) => a.includes(q))).slice(0, 5);
+      const uHits = Object.keys(Storage.state.userTerms).filter((t) => t.includes(q) && !tHits.some((g) => g.t === t)).slice(0, 3);
+      if (tHits.length || uHits.length) {
+        sections.push('<div class="search-group-title">📖 名詞解釋</div>' + [...tHits.map((g) => [g.t, g.d]), ...uHits.map((t) => [t, Storage.state.userTerms[t].def])].map(([t, d]) => `
+          <button class="search-item" data-search-term="${Engine.escapeHTML(t)}" data-term="${Engine.escapeHTML(t)}">
+            <div class="search-item-head"><span class="search-item-law">${Engine.highlightQueryHTML(t, [q.toLowerCase()])}</span></div>
+            <div class="search-item-snippet">${Engine.escapeHTML((d || '').slice(0, 70))}${(d || '').length > 70 ? '…' : ''}</div>
+          </button>`).join(''));
+      }
+    }
+    if (/釋|憲判|字第|大字|判例|號|台上|台抗|台非/.test(q)) {
+      sections.push('<div id="rulingSearchSlot"><div class="search-group-title">⚖️ 判解字號（搜尋中…）</div></div>');
+      Study.loadRulingIndex().then((idx) => {
+        const slot = $('rulingSearchSlot');
+        if (!slot || elOmniSearch.value.trim() !== q) return;
+        const nq = q.replace(/\s/g, '').replace(/^釋字?/, '釋字第').replace(/第第/, '第');
+        const hits = idx.filter((r) => r[0].replace(/\s/g, '').includes(nq) || r[0].replace(/\s/g, '').includes(q.replace(/\s/g, ''))).slice(0, 12);
+        slot.innerHTML = hits.length ? '<div class="search-group-title">⚖️ 判解字號（相關條文）</div>' + hits.map((r) => {
+          const law = app.lawMap.get(r[2]);
+          const tm = Study.TYPE_META[r[1]] || {};
+          return `<button class="search-item" data-search-go="${r[2]}:${r[3]}" data-search-study="${r[1] === 'G' ? 'grand' : 'rulings'}">
+            <div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(r[0])}</span><span class="rbadge ${tm.cls || ''}">${tm.short || ''}</span></div>
+            <div class="search-item-snippet">${Engine.escapeHTML(law ? law.name : r[2])} 第 ${Engine.escapeHTML(r[3])} 條${r[4] ? '｜' + Engine.escapeHTML(r[4]) : ''}</div></button>`;
+        }).join('') : '';
+      });
     }
 
     // 2. Law name / alias matches
@@ -1725,6 +1838,7 @@
       const jumpKeyBtn = e.target.closest('[data-jump-key]');
       if (jumpKeyBtn) {
         const [lid, aid] = jumpKeyBtn.dataset.jumpKey.split(':');
+        if (jumpKeyBtn.dataset.openStudy) app.openStudy.set(jumpKeyBtn.dataset.jumpKey, jumpKeyBtn.dataset.openStudy);
         openLaw(lid, aid);
       }
     });
@@ -1864,19 +1978,6 @@
       showToast(app.hlMode ? `螢光筆模式已開啟（選字即畫${COLOR_META[app.hlPresetColor].name}色）` : '已關閉自動螢光筆模式');
     });
 
-    document.querySelectorAll('[data-hl-preset]').forEach((dot) => {
-      dot.addEventListener('click', () => {
-        app.hlPresetColor = dot.dataset.hlPreset;
-        document.querySelectorAll('[data-hl-preset]').forEach((d) =>
-          d.classList.toggle('selected', d === dot)
-        );
-        if (!app.hlMode) {
-          app.hlMode = true;
-          $('hlModePill').classList.add('active');
-        }
-        showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`);
-      });
-    });
 
     // Omni-Search Events
     elOmniSearch.addEventListener('input', () => {
@@ -1902,9 +2003,16 @@
       elOmniSearch.focus();
     });
     elSearchDropdown.addEventListener('click', (e) => {
+      const termItem = e.target.closest('[data-search-term]');
+      if (termItem) {
+        showTermPopover(termItem);
+        elSearchDropdown.classList.remove('open');
+        return;
+      }
       const go = e.target.closest('[data-search-go]');
       if (go) {
         const [lid, aid] = go.dataset.searchGo.split(':');
+        if (go.dataset.searchStudy) app.openStudy.set(go.dataset.searchGo, go.dataset.searchStudy);
         elSearchDropdown.classList.remove('open');
         openLaw(lid, aid);
         return;
@@ -1926,12 +2034,32 @@
         elSearchDropdown.classList.remove('open');
         hideSelectionUI();
         hideEditHighlightPopover();
+        $('insertMenu').classList.remove('open');
+        $('termPopover').classList.remove('open');
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
       }
     });
 
     // Reading Pane Click Delegation
     elReadingContainer.addEventListener('click', (e) => {
+      // Sticky notes (edit / fold / color / delete)
+      if (e.target.closest('.sticky')) { handleStickyClick(e); return; }
+
+      // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
+      const sChip = e.target.closest('[data-study-toggle]');
+      if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
+      if (e.target.closest('.study-panel') && !e.target.closest('a.xref-link')) {
+        if (handleStudyClick(e)) return;
+      }
+
+      // Attachments (手繪圖 / 心智圖 / 圖片)
+      const attTile = e.target.closest('[data-open-att]');
+      if (attTile) { openAttachment(attTile.dataset.artKey, attTile.dataset.openAtt, attTile.dataset.attType); return; }
+
+      // Glossary term
+      const term = e.target.closest('.gl-term');
+      if (term && window.getSelection().isCollapsed && !e.target.closest('mark.hl')) { showTermPopover(term); return; }
+
       // Cross-reference link click -> Open Split Peek Drawer
       const xref = e.target.closest('a.xref-link');
       if (xref) {
@@ -2019,6 +2147,8 @@
           openInspector(key, 'note');
         } else if (act === 'links') {
           openInspector(key, 'links');
+        } else if (act === 'insert') {
+          openInsertMenu(actBtn, key);
         } else if (act === 'copy') {
           copyArticleText(lid, aid, e.shiftKey);
         } else if (act === 'history') {
@@ -2293,11 +2423,13 @@
       const urls = app.catalog.map((l) => `./data/laws/${l.id}.json`);
       app.catalog.forEach((l) => {
         if (l.hasHistory) urls.push(`./data/history/${l.id}.json`);
+        if (l.rulingCount) urls.push(`./data/rulings/${l.id}.json`);
       });
+      urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json');
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
-        $('offlineCacheDesc').textContent = '開始離線快取全部 56 部法規與修法理由...';
-        showToast('開始快取全部 56 部法規與修法理由...');
+        $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
+        showToast('開始快取全部法規、判解與修法理由...');
       }
     });
 
@@ -2313,18 +2445,21 @@
 
     // Backup, Import & Sync
     $('btnExportJSON').addEventListener('click', () => {
-      Storage.exportJSON();
-      showToast('已匯出 JSON 備份檔');
+      Storage.exportJSON().then(() => showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片）'));
     });
     $('btnImportJSON').addEventListener('click', () => $('importFileInput').click());
     $('importFileInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const parsed = JSON.parse(reader.result);
           Storage.mergeIncoming(parsed, 'merge');
+          await Storage.importAttachments(parsed);
+          Study.rebuildTermIndex(Storage.state.userTerms);
+          Palette.setLabels(Storage.getSettings().colorLabels);
+          renderColorDots();
           applySettingsToDOM();
           if (app.currentLaw) openLaw(app.currentLaw.id);
           renderSidebar();
@@ -2344,13 +2479,17 @@
     });
     $('btnExportHTML')?.addEventListener('click', () => {
       const onlyLaw = app.exportScope === 'current' && app.currentLaw ? app.currentLaw.id : null;
-      Storage.exportPrintableHTML(app.lawMap, (lid, aid) => app.titleMap.get(`${lid}:${aid}`) || '', onlyLaw);
-      showToast('已匯出可列印複習講義（HTML）');
+      showToast('正在產生複習講義…');
+      Storage.exportPrintableHTML(app.lawMap, (lid, aid) => app.titleMap.get(`${lid}:${aid}`) || '', onlyLaw, renderAttachmentForExport)
+        .then(() => showToast('已匯出可列印複習講義（含手繪圖、心智圖）'));
     });
 
     $('btnLocalSyncNow').addEventListener('click', async () => {
       try {
         await Storage.syncWithLocalServer();
+        Study.rebuildTermIndex(Storage.state.userTerms);
+        Palette.setLabels(Storage.getSettings().colorLabels);
+        renderColorDots();
         applySettingsToDOM();
         if (app.currentLaw) openLaw(app.currentLaw.id);
         renderSidebar();
@@ -2361,6 +2500,745 @@
     });
 
     window.addEventListener('resize', updateBackdrop);
+    bindNewFeatureEvents();
+  }
+
+  // =========================================================================
+  // 十色螢光筆色票
+  // =========================================================================
+  const ATT_ICON = { drawing: '✏️', mindmap: '🧠', image: '🖼' };
+  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片' };
+
+  function renderColorDots() {
+    const fill = (id, attr, sel) => { const el = $(id); if (el) el.innerHTML = Palette.dotsHTML(attr, sel); };
+    fill('hlPresetDots', 'data-hl-preset', app.hlPresetColor);
+    fill('hlPopoverDots', 'data-pick-color', null);
+    fill('touchHlDots', 'data-pick-color', null);
+    fill('hlEditDots', 'data-edit-color', null);
+    fill('hlMemoDots', 'data-memo-color', app.memoEditingHl ? app.memoEditingHl.color : null);
+  }
+
+  function renderColorLabelGrid() {
+    const labels = Storage.getSettings().colorLabels || {};
+    $('colorLabelGrid').innerHTML = Palette.COLORS.map((c) => `
+      <label class="color-label-item">
+        <span class="color-dot c-${c.id}" style="cursor:default;"></span>
+        <span class="color-label-name">${c.name}</span>
+        <input type="text" class="text-input" data-color-label="${c.id}" value="${Engine.escapeHTML(labels[c.id] || '')}" placeholder="${Engine.escapeHTML(c.label)}" maxlength="8">
+      </label>`).join('');
+  }
+
+  function applyColorLabels(labels) {
+    Storage.updateSettings({ colorLabels: labels });
+    Palette.setLabels(labels);
+    renderColorDots();
+    if (app.sidebarTab === 'study') renderStudyDashboard();
+  }
+
+  // =========================================================================
+  // 判解 / 大法庭 / 問題意識 / 名詞解釋
+  // =========================================================================
+  function buildStudyRowHTML(lawId, art, key) {
+    const rc = art.rc || 0;
+    const rg = art.rg || 0;
+    const ri = art.ri || 0;
+    const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
+    const tc = Study.termsForArticle(art.c, key).length;
+    const open = app.openStudy.get(key);
+    const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
+    if (!rc && !iq && !tc) return '';
+    return `<div class="study-row">
+      ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
+      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${iq ? chip('issues', '💡 問題意識', iq) : ''}
+      ${tc ? chip('terms', '📖 名詞', tc) : ''}
+    </div>`;
+  }
+
+  function toggleStudyPanel(key, panel) {
+    if (app.openStudy.get(key) === panel) app.openStudy.delete(key);
+    else app.openStudy.set(key, panel);
+    const [lid, aid] = key.split(':');
+    rerenderArticleCard(lid, aid);
+  }
+
+  async function studyPanelInner(lawId, art, key, panel) {
+    if (panel === 'rulings' || panel === 'grand') {
+      const all = await Study.loadRulings(lawId);
+      let list = all[art.id] || [];
+      const filter = panel === 'grand' ? 'G' : (app.rulingFilter.get(key) || 'all');
+      if (!list.length) return '<div class="empty-hint" style="padding:10px;">全國法規資料庫未登載本條之相關判解。</div>';
+      return Study.renderRulingsHTML(list, {
+        filter,
+        hideAbolished: app.hideAbolished,
+        marks: (no) => Storage.getRulingMark(no)
+      });
+    }
+    if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
+    if (panel === 'terms') return Study.renderTermsHTML(art.c, keyLabel, key);
+    return '';
+  }
+
+  function keyLabel(k) {
+    const [l, a] = k.split(':');
+    const law = app.lawMap.get(l);
+    const short = law ? ((law.shorts && law.shorts[0]) || law.name) : l;
+    return `${short}§${a}`;
+  }
+
+  async function fillStudyPanel(card, lawId, art, key, panel) {
+    const html = await studyPanelInner(lawId, art, key, panel);
+    const box = card.querySelector('.study-panel-body');
+    if (box) box.innerHTML = html;
+  }
+
+  async function renderStudyTab() {
+    const key = app.activeInspectorKey;
+    if (!key) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">點條文下方的「⚖️ 判解」「💡 問題意識」「📖 名詞」，或任一條文右上角按鈕，即可在此詳細閱讀。</div>';
+      return;
+    }
+    const [lawId, artId] = key.split(':');
+    const law = await Engine.loadLaw(lawId);
+    const art = law._artMap.get(artId);
+    if (!art) return;
+    const title = getDisplayTitle(lawId, artId, art.ti);
+    const [r, i, t] = await Promise.all([
+      studyPanelInner(lawId, art, key, 'rulings'),
+      studyPanelInner(lawId, art, key, 'issues'),
+      studyPanelInner(lawId, art, key, 'terms')
+    ]);
+    elDrawerBody.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12.5px;color:var(--text-muted);">${Engine.escapeHTML(law.name)}</div>
+        <div style="font-size:16px;font-weight:700;color:var(--accent);">${Engine.escapeHTML(art.no)} ${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+      </div>
+      <div class="section-heading"><span>💡 問題意識</span></div>
+      <div class="study-panel-body" data-panel-kind="issues" data-art-key="${key}">${i}</div>
+      <div class="section-heading"><span>⚖️ 判解（憲法法庭・釋字・大法庭・判例）</span></div>
+      <div class="study-panel-body" data-panel-kind="rulings" data-art-key="${key}">${r}</div>
+      <div class="section-heading"><span>📖 名詞解釋</span></div>
+      <div class="study-panel-body" data-panel-kind="terms" data-art-key="${key}">${t}</div>`;
+  }
+
+  /** Shared click handling inside study panels (inline cards and drawer). */
+  function handleStudyClick(e) {
+    const panelEl = e.target.closest('.study-panel, .study-panel-body');
+    if (!panelEl) return false;
+    const card = e.target.closest('.article-card');
+    const key = card ? card.dataset.artKey : (e.target.closest('[data-art-key]') || {}).dataset?.artKey || app.activeInspectorKey;
+    const refresh = () => {
+      if (!key) return;
+      const [lid, aid] = key.split(':');
+      rerenderArticleCard(lid, aid);
+      if (app.drawerOpen && app.drawerTab === 'study' && app.activeInspectorKey === key) renderStudyTab();
+    };
+    const fBtn = e.target.closest('[data-rfilter]');
+    if (fBtn) { app.rulingFilter.set(key, fBtn.dataset.rfilter); if (app.openStudy.get(key) === 'grand') app.openStudy.set(key, 'rulings'); refresh(); return true; }
+    const hideAb = e.target.closest('[data-rhideab]');
+    if (hideAb) { app.hideAbolished = hideAb.checked; refresh(); return true; }
+    const star = e.target.closest('[data-rstar]');
+    if (star) {
+      const no = star.dataset.rstar;
+      const cur = Storage.getRulingMark(no) || {};
+      Storage.setRulingMark(no, { star: !cur.star });
+      showToast(!cur.star ? '★ 已標為我的重要判解' : '已取消標記');
+      refresh();
+      return true;
+    }
+    const rnote = e.target.closest('[data-rnote]');
+    if (rnote) {
+      const no = rnote.dataset.rnote;
+      const cur = Storage.getRulingMark(no) || {};
+      openForm({
+        title: '判解筆記', sub: no, l1: '我的筆記（爭點、考點、與他號判解比較…）', v1: cur.note || '', single: true,
+        onSave: (v1) => { Storage.setRulingMark(no, { note: v1 }); refresh(); showToast('已儲存判解筆記'); }
+      });
+      return true;
+    }
+    const exp = e.target.closest('[data-rexpand]');
+    if (exp && !e.target.closest('a')) { exp.classList.toggle('clamp'); return true; }
+    const addIssue = e.target.closest('[data-uissue-add]');
+    if (addIssue && key) { openIssueForm(key); return true; }
+    const edIssue = e.target.closest('[data-uissue-edit]');
+    if (edIssue && key) { openIssueForm(key, edIssue.dataset.uissueEdit); return true; }
+    const delIssue = e.target.closest('[data-uissue-del]');
+    if (delIssue && key) {
+      if (confirm('刪除這則問題意識？')) { Storage.removeFrom('userIssues', key, delIssue.dataset.uissueDel); refresh(); }
+      return true;
+    }
+    const termEd = e.target.closest('[data-term-edit]');
+    if (termEd) { openTermForm(termEd.dataset.termEdit); return true; }
+    return false;
+  }
+
+  function openIssueForm(key, id = null) {
+    const cur = id ? Storage.listFor('userIssues', key).find((x) => x.id === id) : null;
+    const [lid, aid] = key.split(':');
+    const law = app.lawMap.get(lid);
+    openForm({
+      title: id ? '編輯問題意識' : '新增問題意識',
+      sub: `${law ? law.name : lid} 第 ${aid} 條`,
+      l1: '問題（例：本條「權利」是否包含純粹經濟上損失？）', v1: cur ? cur.text : '',
+      l2: '我的解答／思考方向（可留白，支援 [[民184]] 連結）', v2: cur ? (cur.answer || '') : '',
+      onSave: (v1, v2) => {
+        if (!v1.trim()) return;
+        if (cur) Storage.updateIn('userIssues', key, id, { text: v1.trim(), answer: v2.trim() });
+        else Storage.addTo('userIssues', key, { text: v1.trim(), answer: v2.trim() });
+        app.openStudy.set(key, 'issues');
+        rerenderArticleCard(lid, aid);
+        showToast('已儲存問題意識');
+      }
+    });
+  }
+
+  function openTermForm(term, presetDef = '') {
+    const g = Study.getTerm(term);
+    openForm({
+      title: '名詞解釋', sub: g && g.d ? `收錄解釋：${g.d}` : '自訂名詞（會在所有條文中以虛線標示）',
+      l1: '名詞', v1: term, l2: '我的解釋（留空即刪除自訂解釋）', v2: (Storage.state.userTerms[term] && Storage.state.userTerms[term].def) || presetDef,
+      onSave: (v1, v2) => {
+        const t = v1.trim();
+        if (!t) return;
+        Storage.setUserTerm(t, v2);
+        Study.rebuildTermIndex(Storage.state.userTerms);
+        rerenderVisibleCards();
+        showToast(v2.trim() ? `已儲存名詞「${t}」` : `已移除自訂名詞「${t}」`);
+      }
+    });
+  }
+
+  function openForm({ title, sub = '', l1 = '', v1 = '', l2 = '', v2 = '', single = false, onSave }) {
+    $('formModalTitle').textContent = title;
+    $('formModalSub').textContent = sub;
+    $('formLabel1').textContent = l1;
+    $('formInput1').value = v1;
+    $('formLabel2').textContent = l2;
+    $('formInput2').value = v2;
+    $('formLabel2').style.display = single ? 'none' : '';
+    $('formInput2').style.display = single ? 'none' : '';
+    app.formHandler = onSave;
+    openModal('formModal');
+    setTimeout(() => $('formInput1').focus(), 60);
+  }
+
+  function rerenderVisibleCards() {
+    elReadingContainer.querySelectorAll('.article-card').forEach((c) => rerenderArticleCard(c.dataset.lawId, c.dataset.artId));
+  }
+
+  function showTermPopover(el) {
+    const term = el.dataset.term;
+    const g = Study.getTerm(term);
+    const pop = $('termPopover');
+    const refs = g && g.a && g.a.length ? `<div class="term-refs">${g.a.map((k) => `<a class="xref-link" data-law="${k.split(':')[0]}" data-art="${k.split(':')[1]}" href="#${k}">${Engine.escapeHTML(keyLabel(k))}</a>`).join(' ')}</div>` : '';
+    pop.innerHTML = `
+      <div class="term-h">📖 ${Engine.escapeHTML(g ? g.t : term)}</div>
+      ${g && g.d ? `<div class="term-d">${Engine.escapeHTML(g.d)}</div>` : ''}
+      ${g && g.ud ? `<div class="term-d mine">✍️ ${Engine.escapeHTML(g.ud)}</div>` : ''}
+      ${refs}
+      <div style="text-align:right;margin-top:6px;"><button class="hl-popover-btn" data-term-edit="${Engine.escapeHTML(g ? g.t : term)}">✎ 我的解釋</button></div>`;
+    const r = el.getBoundingClientRect();
+    pop.classList.add('open');
+    const w = pop.offsetWidth || 300;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
+    let top = r.bottom + 8;
+    if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(60, r.top - pop.offsetHeight - 8);
+    pop.style.top = `${top}px`;
+  }
+
+  // ---- Sidebar: 判解索引（大法庭裁定＋判解字號搜尋） ----
+  async function renderRulingsSidebar() {
+    elSidebarBody.innerHTML = '<div class="empty-hint">載入判解索引中...</div>';
+    const grand = await Study.loadGrand();
+    const marks = Storage.state.rulingMarks;
+    const starred = Object.entries(marks).filter(([, v]) => v.star || v.note);
+    const q = (app.rulingSideQuery || '').trim();
+    let searchHTML = '';
+    if (q) {
+      const idx = await Study.loadRulingIndex();
+      const nq = q.replace(/\s/g, '');
+      const hits = idx.filter((r) => r[0].replace(/\s/g, '').includes(nq) || (r[4] && r[4].includes(nq))).slice(0, 80);
+      searchHTML = `<div class="search-group-title">🔎 「${Engine.escapeHTML(q)}」符合 ${hits.length} 筆</div>` + hits.map((r) => {
+        const law = app.lawMap.get(r[2]);
+        return `<button class="study-card" data-jump-key="${r[2]}:${r[3]}" data-open-study="rulings">
+          <div class="study-card-head"><span>${Engine.escapeHTML(r[0])}</span><span class="rbadge ${(Study.TYPE_META[r[1]] || {}).cls}">${(Study.TYPE_META[r[1]] || {}).short || r[1]}</span></div>
+          <div class="study-card-text">${Engine.escapeHTML(law ? law.name : r[2])} 第 ${Engine.escapeHTML(r[3])} 條</div></button>`;
+      }).join('');
+    }
+    const gHTML = grand.map((g) => {
+      const arts = (g.arts || []).slice(0, 4).map((k) => `<span class="mini-ref" data-jump-key="${k}" data-open-study="grand">${Engine.escapeHTML(keyLabel(k))}</span>`).join('');
+      return `<div class="grand-card">
+        <div class="study-card-head"><span>${Engine.escapeHTML(g.sys)}｜${Engine.escapeHTML(g.short)}</span><span style="font-size:11px;color:var(--text-muted);">${Engine.escapeHTML(g.date)}</span></div>
+        <div class="study-card-text clamp3">${Engine.escapeHTML(g.main)}</div>
+        <div class="grand-refs">${arts}<a href="${Engine.escapeHTML(g.url)}" target="_blank" rel="noopener" class="mini-ref ext">全文 ↗</a></div>
+      </div>`;
+    }).join('');
+    elSidebarBody.innerHTML = `
+      <div class="sidebar-filter" style="padding:8px 4px;"><input type="search" id="rulingSideSearch" placeholder="判解字號：釋字748、台上大、憲判字…" value="${Engine.escapeHTML(q)}"></div>
+      ${searchHTML}
+      ${starred.length ? `<div class="search-group-title">★ 我標記的判解 (${starred.length})</div>` + starred.map(([no, v]) => `<div class="grand-card"><div class="study-card-head"><span>${v.star ? '★ ' : ''}${Engine.escapeHTML(no)}</span></div>${v.note ? `<div class="study-card-text">💬 ${Engine.escapeHTML(v.note)}</div>` : ''}</div>`).join('') : ''}
+      <div class="search-group-title">🏛 最高法院大法庭裁定（${grand.length} 則）</div>
+      ${gHTML || '<div class="empty-hint">尚無資料</div>'}`;
+    const inp = $('rulingSideSearch');
+    if (inp) {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { app.rulingSideQuery = inp.value; renderRulingsSidebar(); } });
+      inp.addEventListener('search', () => { app.rulingSideQuery = inp.value; renderRulingsSidebar(); });
+    }
+  }
+
+  // =========================================================================
+  // 便利貼 Sticky Notes
+  // =========================================================================
+  function stickyHTML1(st, key) {
+    const c = Palette.has(st.color) ? st.color : 'yellow';
+    const txt = Engine.escapeHTML(st.text || '');
+    return `<div class="sticky sn-${c}${st.collapsed ? ' collapsed' : ''}" data-sticky-id="${st.id}" data-art-key="${key}"
+        style="left:${Math.max(0, Math.min(92, st.x ?? 62))}%;top:${Math.max(0, st.y ?? 8)}px;width:${st.w || 200}px;">
+      <div class="sticky-head" data-sticky-drag="1">
+        <span class="sticky-pin">📌</span>
+        <span class="sticky-peek">${st.collapsed ? txt.slice(0, 10) || '便利貼' : ''}</span>
+        <span class="sticky-tools">
+          <button data-sticky-color="1" title="換顏色">🎨</button>
+          <button data-sticky-fold="1" title="${st.collapsed ? '展開' : '收合'}">${st.collapsed ? '▢' : '—'}</button>
+          <button data-sticky-del="1" title="刪除">✕</button>
+        </span>
+      </div>
+      <div class="sticky-body" contenteditable="true" spellcheck="false" data-placeholder="寫點什麼…">${txt}</div>
+      <div class="sticky-colors">${Palette.dotsHTML('data-sticky-set-color', c)}</div>
+      <div class="sticky-resize" data-sticky-resize="1"></div>
+    </div>`;
+  }
+
+  function addSticky(key, text = '') {
+    const card = elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
+    const existing = Storage.listFor('stickies', key).length;
+    const narrow = window.innerWidth <= 600;
+    const st = Storage.addTo('stickies', key, {
+      text,
+      color: ['yellow', 'pink', 'cyan', 'lime', 'orange', 'purple'][existing % 6],
+      x: narrow ? 30 : 60 - (existing % 3) * 6,
+      y: ((card && card.querySelector('.article-body')) ? card.querySelector('.article-body').offsetTop : 70) + existing * 24,
+      w: narrow ? 180 : 210,
+      collapsed: false
+    });
+    if (Storage.getSettings().showStickies === false) {
+      Storage.updateSettings({ showStickies: true });
+      applySettingsToDOM();
+    }
+    const [lid, aid] = key.split(':');
+    rerenderArticleCard(lid, aid);
+    setTimeout(() => {
+      const el = elReadingContainer.querySelector(`.sticky[data-sticky-id="${st.id}"] .sticky-body`);
+      if (el) { el.focus(); placeCaretEnd(el); }
+    }, 60);
+    if (!card) openLaw(lid, aid);
+    showToast('📌 已新增便利貼（拖曳標題列可移動）');
+  }
+
+  function placeCaretEnd(el) {
+    try {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+      const s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    } catch (_) {}
+  }
+
+  function bindStickyEvents() {
+    let drag = null;
+    elReadingContainer.addEventListener('pointerdown', (e) => {
+      const sticky = e.target.closest('.sticky');
+      if (!sticky) return;
+      const isHandle = e.target.closest('[data-sticky-drag]') && !e.target.closest('button');
+      const isResize = e.target.closest('[data-sticky-resize]');
+      if (!isHandle && !isResize) return;
+      e.preventDefault();
+      const card = sticky.closest('.article-card');
+      const cr = card.getBoundingClientRect();
+      drag = {
+        sticky, card, cr, resize: !!isResize, id: sticky.dataset.stickyId, key: sticky.dataset.artKey,
+        sx: e.clientX, sy: e.clientY, ox: sticky.offsetLeft, oy: sticky.offsetTop, ow: sticky.offsetWidth, moved: false
+      };
+      sticky.setPointerCapture(e.pointerId);
+      sticky.classList.add('dragging');
+    });
+    elReadingContainer.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (drag.resize) {
+        drag.sticky.style.width = `${Math.max(130, Math.min(drag.cr.width, drag.ow + dx))}px`;
+      } else {
+        const nx = Math.max(-20, Math.min(drag.cr.width - 60, drag.ox + dx));
+        const ny = Math.max(-10, drag.oy + dy);
+        drag.sticky.style.left = `${(nx / drag.cr.width) * 100}%`;
+        drag.sticky.style.top = `${ny}px`;
+      }
+    });
+    const end = () => {
+      if (!drag) return;
+      drag.sticky.classList.remove('dragging');
+      if (drag.moved) {
+        const patch = drag.resize
+          ? { w: drag.sticky.offsetWidth }
+          : { x: Math.round((drag.sticky.offsetLeft / drag.cr.width) * 1000) / 10, y: drag.sticky.offsetTop };
+        Storage.updateIn('stickies', drag.key, drag.id, patch, true);
+      }
+      drag = null;
+    };
+    elReadingContainer.addEventListener('pointerup', end);
+    elReadingContainer.addEventListener('pointercancel', end);
+
+    let typeTimer = null;
+    elReadingContainer.addEventListener('input', (e) => {
+      const body = e.target.closest('.sticky-body');
+      if (!body) return;
+      const st = body.closest('.sticky');
+      clearTimeout(typeTimer);
+      typeTimer = setTimeout(() => {
+        Storage.updateIn('stickies', st.dataset.artKey, st.dataset.stickyId, { text: body.innerText.replace(/\n$/, '') }, true);
+      }, 400);
+    });
+    elReadingContainer.addEventListener('focusout', (e) => {
+      const body = e.target.closest && e.target.closest('.sticky-body');
+      if (!body) return;
+      const st = body.closest('.sticky');
+      clearTimeout(typeTimer);
+      Storage.updateIn('stickies', st.dataset.artKey, st.dataset.stickyId, { text: body.innerText.replace(/\n$/, '') });
+    });
+  }
+
+  function handleStickyClick(e) {
+    const st = e.target.closest('.sticky');
+    if (!st) return false;
+    const key = st.dataset.artKey;
+    const id = st.dataset.stickyId;
+    const [lid, aid] = key.split(':');
+    if (e.target.closest('[data-sticky-del]')) {
+      const item = Storage.listFor('stickies', key).find((x) => x.id === id);
+      if (item && item.text && !confirm('刪除這張便利貼？')) return true;
+      Storage.removeFrom('stickies', key, id);
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    if (e.target.closest('[data-sticky-fold]')) {
+      const item = Storage.listFor('stickies', key).find((x) => x.id === id);
+      Storage.updateIn('stickies', key, id, { collapsed: !(item && item.collapsed) });
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    if (e.target.closest('[data-sticky-color]')) { st.classList.toggle('show-colors'); return true; }
+    const setC = e.target.closest('[data-sticky-set-color]');
+    if (setC) {
+      Storage.updateIn('stickies', key, id, { color: setC.dataset.stickySetColor });
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    if (st.classList.contains('collapsed') && e.target.closest('.sticky-head')) {
+      Storage.updateIn('stickies', key, id, { collapsed: false });
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    return true; // swallow clicks inside sticky (editing)
+  }
+
+  // =========================================================================
+  // 附件：手繪圖 / 心智圖 / 圖片
+  // =========================================================================
+  async function hydrateAttachmentThumbs(root) {
+    const slots = root.querySelectorAll('[data-att-thumb]');
+    for (const slot of slots) {
+      const id = slot.dataset.attThumb;
+      const tile = slot.closest('[data-att-type]');
+      const type = tile ? tile.dataset.attType : '';
+      const rec = await Attach.get(id);
+      if (!rec) { slot.innerHTML = '<span class="att-loading">（此裝置尚無附件內容，請同步）</span>'; continue; }
+      if (type === 'drawing') {
+        const cv = document.createElement('canvas');
+        await Draw.preload(rec.data);
+        Draw.render(rec.data, cv);
+        slot.innerHTML = '';
+        slot.appendChild(cv);
+      } else if (type === 'mindmap') {
+        slot.innerHTML = MindMap.toSVG(rec.data, { fit: true, height: 170 }).svg;
+      } else if (type === 'image') {
+        slot.innerHTML = `<img src="${rec.data}" alt="">`;
+      }
+    }
+  }
+
+  function articleText(key) {
+    const [lid, aid] = key.split(':');
+    const law = app.currentLaw && app.currentLaw.id === lid ? app.currentLaw : null;
+    const art = law ? law._artMap.get(aid) : Engine.getCachedArticle(lid, aid);
+    if (!art) return '';
+    const title = getDisplayTitle(lid, aid, art.ti);
+    return `${(app.lawMap.get(lid) || {}).name || ''} ${art.no}${title ? `【${title}】` : ''}\n${art.c}`;
+  }
+
+  async function saveAttachment(key, type, data, title, existingId) {
+    const [lid, aid] = key.split(':');
+    let id = existingId;
+    if (existingId) {
+      Storage.updateIn('attachments', key, existingId, { title });
+    } else {
+      const meta = Storage.addTo('attachments', key, { type, title });
+      id = meta.id;
+    }
+    await Attach.put(id, { type, data, updatedAt: Date.now() });
+    rerenderArticleCard(lid, aid);
+    if (app.drawerOpen && app.drawerTab === 'note' && app.activeInspectorKey === key) renderNoteTab();
+    showToast(`已儲存${ATT_NAME[type] || '附件'}`);
+  }
+
+  async function deleteAttachment(key, id) {
+    const [lid, aid] = key.split(':');
+    Storage.removeFrom('attachments', key, id);
+    await Attach.del(id);
+    rerenderArticleCard(lid, aid);
+    if (app.drawerOpen && app.drawerTab === 'note' && app.activeInspectorKey === key) renderNoteTab();
+    showToast('已刪除附件');
+  }
+
+  function openDrawingEditor(key, id = null, preset = null) {
+    const meta = id ? Storage.listFor('attachments', key).find((a) => a.id === id) : null;
+    const go = (rec) => Draw.open({
+      data: rec ? rec.data : preset,
+      title: meta ? meta.title : (preset && preset.bg === 'article' ? '條文手寫筆記' : ''),
+      bgText: articleText(key),
+      onSave: (data, title) => saveAttachment(key, 'drawing', data, title || '手繪圖', id),
+      onDelete: id ? () => deleteAttachment(key, id) : null
+    });
+    if (id) Attach.get(id).then(go); else go(null);
+  }
+
+  function openMindMapEditor(key, id = null, preset = null) {
+    const meta = id ? Storage.listFor('attachments', key).find((a) => a.id === id) : null;
+    const go = (rec) => MindMap.open({
+      data: rec ? rec.data : preset,
+      title: meta ? meta.title : '',
+      onSave: (data, title) => saveAttachment(key, 'mindmap', data, title || (data.root.text || '心智圖').split('\n')[0], id),
+      onDelete: id ? () => deleteAttachment(key, id) : null,
+      onOpenLink: (link) => {
+        const sh = link.includes(':') ? { lawId: link.split(':')[0], artId: link.split(':')[1] } : Engine.parseShorthand(link, app.catalog);
+        if (sh && app.lawMap.has(sh.lawId)) peekArticle(sh.lawId, sh.artId);
+        else showToast('無法辨識的法條連結：' + link);
+      }
+    });
+    if (id) Attach.get(id).then(go); else go(null);
+  }
+
+  function openImageViewer(key, id) {
+    const meta = Storage.listFor('attachments', key).find((a) => a.id === id);
+    Attach.get(id).then((rec) => {
+      if (!rec) { showToast('此裝置尚無圖片內容'); return; }
+      app.imageEditing = { key, id, rec };
+      $('imageModalImg').src = rec.data;
+      $('imageTitleInput').value = meta ? meta.title || '' : '';
+      openModal('imageModal');
+    });
+  }
+
+  function openAttachment(key, id, type) {
+    if (type === 'drawing') openDrawingEditor(key, id);
+    else if (type === 'mindmap') openMindMapEditor(key, id);
+    else if (type === 'image') openImageViewer(key, id);
+  }
+
+  function readImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 1600;
+          const sc = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc);
+          c.height = Math.round(img.height * sc);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = reject;
+        img.src = fr.result;
+      };
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function openInsertMenu(btn, key) {
+    app.insertTarget = key;
+    const m = $('insertMenu');
+    m.classList.add('open');
+    const r = btn.getBoundingClientRect();
+    const w = m.offsetWidth || 200;
+    m.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+    let top = r.bottom + 6;
+    if (top + m.offsetHeight > window.innerHeight - 8) top = Math.max(60, r.top - m.offsetHeight - 6);
+    m.style.top = `${top}px`;
+  }
+
+  async function doInsert(kind, key) {
+    $('insertMenu').classList.remove('open');
+    if (!key) return;
+    const [lid, aid] = key.split(':');
+    if (kind === 'sticky') addSticky(key);
+    else if (kind === 'drawing') openDrawingEditor(key, null, null);
+    else if (kind === 'drawing-article') openDrawingEditor(key, null, { w: Draw.W, h: Draw.H, bg: 'article', strokes: [] });
+    else if (kind === 'mindmap') openMindMapEditor(key, null, null);
+    else if (kind === 'mindmap-skel') {
+      const law = await Engine.loadLaw(lid);
+      const art = law._artMap.get(aid);
+      if (art) openMindMapEditor(key, null, MindMap.skeletonFromArticle(law.name, art, getDisplayTitle(lid, aid, art.ti)));
+    } else if (kind === 'image') { app.insertTarget = key; $('imageFileInput').click(); }
+    else if (kind === 'issue') openIssueForm(key);
+    else if (kind === 'note') openInspector(key, 'note');
+  }
+
+  async function renderAttachmentForExport(meta, rec) {
+    if (meta.type === 'drawing') { await Draw.preload(rec.data); return `<img src="${Draw.toPNG(rec.data)}" alt="">`; }
+    if (meta.type === 'image') return `<img src="${rec.data}" alt="">`;
+    if (meta.type === 'mindmap') return MindMap.toSVG(rec.data).svg;
+    return '';
+  }
+
+  function bindNewFeatureEvents() {
+    // Topbar highlighter preset (delegated so dots can be re-rendered)
+    $('hlPresetDots').addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-hl-preset]');
+      if (!dot) return;
+      app.hlPresetColor = dot.dataset.hlPreset;
+      document.querySelectorAll('[data-hl-preset]').forEach((d) => d.classList.toggle('selected', d === dot));
+      if (!app.hlMode) { app.hlMode = true; $('hlModePill').classList.add('active'); }
+      showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`);
+    });
+
+    bindStickyEvents();
+
+    $('btnToggleStickies').addEventListener('click', () => {
+      Storage.updateSettings({ showStickies: Storage.getSettings().showStickies === false });
+      applySettingsToDOM();
+    });
+    $('btnToggleStudy').addEventListener('click', () => {
+      Storage.updateSettings({ showStudyChips: Storage.getSettings().showStudyChips === false });
+      applySettingsToDOM();
+    });
+    $('chkShowTerms').addEventListener('change', (e) => {
+      Storage.updateSettings({ showTerms: e.target.checked });
+      rerenderVisibleCards();
+    });
+
+    // Color label editor
+    $('btnSettingsModal').addEventListener('click', renderColorLabelGrid);
+    $('colorLabelGrid').addEventListener('input', () => {
+      const labels = {};
+      $('colorLabelGrid').querySelectorAll('[data-color-label]').forEach((inp) => {
+        if (inp.value.trim()) labels[inp.dataset.colorLabel] = inp.value.trim();
+      });
+      applyColorLabels(labels);
+    });
+    $('btnResetColorLabels').addEventListener('click', () => { applyColorLabels({}); renderColorLabelGrid(); showToast('已恢復預設顏色意義'); });
+
+    // Insert menu
+    $('insertMenu').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-insert-kind]');
+      if (b) doInsert(b.dataset.insertKind, app.insertTarget);
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('#insertMenu') && !e.target.closest('[data-action="insert"]') && !e.target.closest('[data-drawer-insert]')) $('insertMenu').classList.remove('open');
+      if (!e.target.closest('#termPopover') && !e.target.closest('.gl-term')) $('termPopover').classList.remove('open');
+    });
+    $('termPopover').addEventListener('click', (e) => {
+      const x = e.target.closest('a.xref-link');
+      if (x) { e.preventDefault(); $('termPopover').classList.remove('open'); peekArticle(x.dataset.law, x.dataset.art); return; }
+      const ed = e.target.closest('[data-term-edit]');
+      if (ed) { $('termPopover').classList.remove('open'); openTermForm(ed.dataset.termEdit); }
+    });
+
+    $('imageFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !app.insertTarget) return;
+      try {
+        const data = await readImageFile(file);
+        await saveAttachment(app.insertTarget, 'image', data, file.name.replace(/\.[^.]+$/, ''), null);
+      } catch (_) {
+        showToast('無法讀取圖片');
+      }
+    });
+    $('btnImageSave').addEventListener('click', () => {
+      const ie = app.imageEditing; if (!ie) return;
+      Storage.updateIn('attachments', ie.key, ie.id, { title: $('imageTitleInput').value.trim() });
+      const [lid, aid] = ie.key.split(':');
+      rerenderArticleCard(lid, aid);
+      closeModal('imageModal');
+    });
+    $('btnImageDelete').addEventListener('click', () => {
+      const ie = app.imageEditing; if (!ie) return;
+      if (!confirm('刪除這張圖片？')) return;
+      closeModal('imageModal');
+      deleteAttachment(ie.key, ie.id);
+    });
+    $('btnImageAnnotate').addEventListener('click', () => {
+      const ie = app.imageEditing; if (!ie) return;
+      closeModal('imageModal');
+      const img = new Image();
+      img.onload = () => {
+        // Convert the photo into a drawing background by embedding it as the first stroke layer
+        Draw.open({
+          data: { w: Draw.W, h: Draw.H, bg: 'blank', strokes: [], img: ie.rec.data },
+          title: ($('imageTitleInput').value || '圖片') + '（手繪註記）',
+          onSave: (data, title) => saveAttachment(ie.key, 'drawing', data, title, null)
+        });
+      };
+      img.src = ie.rec.data;
+    });
+
+    $('btnFormSave').addEventListener('click', () => {
+      const h = app.formHandler;
+      closeModal('formModal');
+      app.formHandler = null;
+      if (h) h($('formInput1').value, $('formInput2').value);
+    });
+
+    // Selection → sticky / glossary term
+    const selToSticky = () => {
+      if (!app.pendingSel) return;
+      const { lawId, artId, text } = app.pendingSel;
+      window.getSelection().removeAllRanges();
+      hideSelectionUI();
+      addSticky(`${lawId}:${artId}`, `「${text}」\n`);
+    };
+    const selToTerm = () => {
+      if (!app.pendingSel) return;
+      const t = app.pendingSel.text.trim().slice(0, 20);
+      window.getSelection().removeAllRanges();
+      hideSelectionUI();
+      openTermForm(t);
+    };
+    $('btnHlSticky').addEventListener('click', selToSticky);
+    $('btnTouchHlSticky').addEventListener('click', selToSticky);
+    $('btnHlTerm').addEventListener('click', selToTerm);
+    $('btnTouchHlTerm').addEventListener('click', selToTerm);
+
+    // Drawer: study tab clicks
+    elDrawerBody.addEventListener('click', (e) => {
+      if (e.target.closest('.study-panel-body')) {
+        const kind = e.target.closest('[data-art-key]');
+        if (kind && !app.activeInspectorKey) app.activeInspectorKey = kind.dataset.artKey;
+        handleStudyClick(e);
+      }
+      const ins = e.target.closest('[data-drawer-insert]');
+      if (ins) doInsert(ins.dataset.drawerInsert, app.activeInspectorKey);
+      const att = e.target.closest('[data-open-att]');
+      if (att) openAttachment(att.dataset.artKey, att.dataset.openAtt, att.dataset.attType);
+    }, true);
   }
 
   init();
