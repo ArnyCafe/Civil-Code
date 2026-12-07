@@ -2403,7 +2403,12 @@
     });
 
     // Settings Modal
-    $('btnSettingsModal').addEventListener('click', () => openModal('settingsModal'));
+    $('btnSettingsModal').addEventListener('click', () => {
+      const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
+      const info = $('appVersionInfo');
+      if (info) info.textContent = `目前版本：${build}・收錄 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      openModal('settingsModal');
+    });
     $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {

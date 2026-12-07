@@ -279,6 +279,7 @@ class SixLawsHandler(http.server.SimpleHTTPRequestHandler):
                 "lanUrl": lan_url,
                 "localUrl": f"http://localhost:{port}/",
                 "qrSvg": qr_to_svg(lan_url, 4),
+                "webDir": os.path.realpath(ROOT_DIR),
             })
             return
 

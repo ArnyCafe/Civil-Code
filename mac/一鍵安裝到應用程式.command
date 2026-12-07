@@ -10,8 +10,12 @@ else
   TARGET="$HOME/Applications/六法全書.app"
 fi
 
-echo "正在安裝《六法全書》2.0 至：$TARGET ..."
+echo "正在安裝《六法全書》至：$TARGET ..."
 pkill -f "六法全書.app/Contents/Resources/web/server.py" 2>/dev/null || true
+# 關掉其他位置（舊版）留在 8640 埠的伺服器，避免開到舊畫面
+for pid in $(lsof -ti tcp:8640 -sTCP:LISTEN 2>/dev/null); do
+  if ps -o command= -p "$pid" | grep -q "server.py"; then kill "$pid" 2>/dev/null || true; fi
+done
 rm -rf "$TARGET"
 cp -R "$SRC_APP" "$TARGET"
 chmod +x "$TARGET/Contents/MacOS/launch" "$TARGET/Contents/Resources/web/server.py"
