@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-v11';
+const CACHE_NAME = 'six-laws-v12';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,18 +25,24 @@ const APP_SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' })))).catch(() => {})
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then(async (keys) => {
+      const old = keys.filter((k) => k !== CACHE_NAME);
+      await Promise.all(old.map((k) => caches.delete(k)));
+      await self.clients.claim();
+      // 由舊版升級時，把已開啟的頁面重新載入，避免畫面停在舊版
+      if (old.length) {
+        const wins = await self.clients.matchAll({ type: 'window' });
+        wins.forEach((c) => { try { c.navigate(c.url); } catch (_) {} });
+      }
+    })
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -51,7 +57,7 @@ self.addEventListener('fetch', (event) => {
   if (isAppCode) {
     // Network-first for HTML/CSS/JS so updates apply immediately, fallback to cache offline
     event.respondWith(
-      fetch(req).then((resp) => {
+      fetch(req, { cache: 'no-cache' }).then((resp) => {
         if (resp && resp.status === 200 && url.origin === self.location.origin) {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
@@ -65,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((resp) => {
+      return fetch(req, { cache: 'no-cache' }).then((resp) => {
         if (resp && resp.status === 200 && url.origin === self.location.origin) {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
@@ -87,7 +93,7 @@ self.addEventListener('message', (event) => {
           const slice = urls.slice(i, i + batchSize);
           await Promise.all(
             slice.map((u) =>
-              cache.match(u).then((hit) => (hit ? null : cache.add(u).catch(() => null)))
+              cache.match(u).then((hit) => (hit ? null : cache.add(new Request(u, { cache: 'no-cache' })).catch(() => null)))
             )
           );
           done = Math.min(urls.length, i + batchSize);

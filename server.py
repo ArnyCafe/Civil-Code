@@ -264,7 +264,7 @@ class SixLawsHandler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         path = urllib.parse.urlparse(self.path).path
-        if path == "/" or path.endswith((".html", ".css", ".js")):
+        if path == "/" or path.endswith((".html", ".css", ".js", ".json")):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
