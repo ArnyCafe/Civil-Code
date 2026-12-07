@@ -136,16 +136,23 @@
   </ul>
   macOS 15 起已不能用「按右鍵 → 打開」略過這個警告。</div>
 
-<h3 id="install-ios">1-2 iPhone／iPad 安裝</h3>
+<h3 id="install-ios">1-2 iPad／iPhone 安裝</h3>
+<p><b>方法一：網址安裝（建議，可以單獨離線使用，不必開 Mac）</b></p>
 <ol class="steps">
-  <li>在 Mac 上開啟 App，按右上角 <span class="btn">☁️ 同步備份</span>，畫面會顯示 QR Code（見<a href="#sync">第 8 節</a>）。</li>
-  <li>iPhone／iPad 必須和 Mac 連同一個 Wi-Fi。用相機掃描 QR Code，以 Safari 開啟。</li>
+  <li>在 iPad 用 <b>Safari</b> 開啟 <a href="https://arnycafe.github.io/civil-code/">https://arnycafe.github.io/civil-code/</a>。</li>
   <li>按 Safari 的 <b>分享 → 加入主畫面</b>。</li>
-  <li>從主畫面開啟後，到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>。之後沒有網路也能完整使用。</li>
+  <li>從<b>主畫面的圖示</b>開啟，到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>，等進度跑完（約 70 MB，請在 Wi-Fi 下進行）。</li>
+  <li>完成後，沒有網路、沒有 Mac 也能完整使用全部法規、判解與立法理由。</li>
+</ol>
+<div class="warn">主畫面圖示和 Safari 分頁的資料是<b>分開存的</b>：「全部快取」和筆記都請在主畫面開啟的 App 裡操作。iPad 與 Mac 之間的筆記，用「匯出 JSON」存到 iCloud Drive，再到另一台「選擇檔案匯入」交換。</div>
+<p><b>方法二：連到 Mac（需要 Mac 的 App 開著、同一個 Wi-Fi）</b></p>
+<ol class="steps">
+  <li>在 Mac 上開啟 App，按 <span class="btn">☁️ 同步備份</span>，用 iPad 相機掃描 QR Code。</li>
+  <li>這種方式可以用「與 Mac 立即雙向同步」直接合併筆記，但<b>不能離線</b>：Mac 沒開或不在同一個 Wi-Fi 時就打不開。</li>
 </ol>
 
 <h3 id="version">1-3 確認版本與更新</h3>
-<p>按 <span class="btn">Aa 設定</span>，視窗標題下方會顯示「目前版本：v13・收錄 272 部法規」。新版的畫面特徵：</p>
+<p>按 <span class="btn">Aa 設定</span>，視窗標題下方會顯示「目前版本：v14・收錄 272 部法規」。新版的畫面特徵：</p>
 <ul>
   <li>左側分頁是「法典／目錄／筆記／判解」四個。</li>
   <li>螢光筆有 10 色。</li>
@@ -428,7 +435,7 @@
 <p>按工具列的 <span class="btn">☁️ 同步備份</span>：</p>
 <ul>
   <li><b>與 Mac 立即雙向同步</b>：iPhone／iPad 回到和 Mac 同一個 Wi-Fi 時按這個，兩邊的筆記會合併（含便利貼、手繪圖、心智圖）。</li>
-  <li><b>QR Code</b>：iPhone／iPad 掃描後即可開啟（見 <a href="#install-ios">1-2</a>）。</li>
+  <li><b>QR Code</b>：iPhone／iPad 掃描後即可連到 Mac 開啟；要單獨離線使用請改用網址安裝（見 <a href="#install-ios">1-2</a>）。</li>
   <li><b>匯出 JSON</b>：完整備份筆記與畫線。存到 iCloud Drive，就能在其他裝置用「選擇檔案匯入」<b>智慧合併</b>，不會覆蓋任何一邊。</li>
   <li><b>匯出 .md</b>：依法律整理畫線重點、條文註解與互連清單，方便貼到其他筆記軟體。</li>
   <li><b>匯出講義</b>：產生排版好的彩色重點講義，可以直接列印或存成 PDF。</li>
@@ -480,6 +487,8 @@
 <p class="warn">⚠️ 不要按「Clear site data」，也不要刪 Local storage、IndexedDB，那裡存著你的筆記。</p>
 <h3>筆記會不會因為更新或移除 App 而消失？</h3>
 <p>不會。筆記存在瀏覽器資料中，不在 App 檔案裡。但清除瀏覽器的網站資料會刪掉筆記，所以請定期「匯出 JSON」備份。</p>
+<h3>iPad 一定要開著 Mac 才能用嗎？</h3>
+<p>不用。用 <a href="#install-ios">1-2 方法一</a> 的網址安裝並按「全部快取」後，iPad 可以完全單獨離線使用。只有掃 QR Code 連到 Mac 的方式才需要 Mac 開著。</p>
 <h3>iPhone 掃了 QR Code 卻打不開？</h3>
 <p>請確認：</p>
 <ul>
@@ -496,7 +505,7 @@
 </ul>
 <p>問題意識與名詞解釋是學習整理，僅供參考，請以最新法令與官方判解全文為準。</p>
 
-<footer>互動法典 使用說明・對應版本 v13・共 272 部法規</footer>
+<footer>互動法典 使用說明・對應版本 v14・共 272 部法規</footer>
 </main>
 </div>
 </body>

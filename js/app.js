@@ -218,7 +218,7 @@
           const { done, total } = e.data;
           const desc = $('offlineCacheDesc');
           if (done >= total) {
-            desc.textContent = `已完成！全部 ${total} 部法規與核心程式均已離線快取`;
+            desc.textContent = `已完成！全部法規、判解與立法理由（${total} 個檔案）均已離線快取，可單獨離線使用`;
             showToast(`✅ 全部 ${app.catalog.length} 部法規已離線快取完成`);
           } else {
             desc.textContent = `正在快取法規... (${done} / ${total})`;
@@ -2459,7 +2459,7 @@
         if (l.hasHistory) urls.push(`./data/history/${l.id}.json`);
         if (l.rulingCount) urls.push(`./data/rulings/${l.id}.json`);
       });
-      urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json');
+      urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
         $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
