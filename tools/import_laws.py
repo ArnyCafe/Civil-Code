@@ -132,7 +132,8 @@ REF = re.compile(r"前[二三四五]?條|第([" + NUM + r"]+)條(?:之([" + NUM 
 CONT = re.compile(r"^(?:第[" + NUM + r"]+(?:項|款|目)(?:前段|後段|但書)?|前段|後段|但書|[、，及或與至和暨並]|之[" + NUM + r"]+)*$")
 
 
-def find_refs(c, law_id, art_ids, prev_id, aliases, valid):
+def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None):
+    """parent：法規命令之母法 id；命令中之「本法／本條例」指母法。"""
     out = []
     last_end, last_law = -1, None
     for m in REF.finditer(c):
@@ -163,6 +164,8 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid):
                 pm = re.search(r"本(法|條例|規則|細則|辦法|準則|標準)$", pre)
                 if pm:
                     start = m.start() - len(pm.group(0))
+                    if parent and pm.group(1) in ("法", "條例"):
+                        target = parent
         last_end, last_law = m.end(), target
         if f"{target}:{aid}" in valid:
             out.append([start, m.end(), target, aid])
@@ -212,13 +215,32 @@ def main():
     valid = {f"{l['id']}:{it['id']}" for l in laws.values() for it in l["items"] if it["t"] == "A"}
     aliases = build_alias([{"id": l["id"], "name": l["name"], "shorts": l.get("shorts", [])} for l in laws.values()])
 
+    # 法規命令之母法：施行細則依名稱，其他依「本辦法依○○法第X條規定訂定之」
+    for law in new:
+        parent = None
+        if not re.search(r"((?<!辦)法|條例)$", law["name"]):
+            cands = [law["name"][:-4]] if law["name"].endswith("施行細則") else []
+            first = next((it["c"] for it in law["items"] if it["t"] == "A"), "")
+            m = re.search(r"依(.{2,40}?)(?:（以下簡稱本法）)?第[" + NUM + r"]+條", first)
+            if m:
+                cands.append(m.group(1))
+            for cand in cands:
+                for a, lid in aliases:
+                    if cand.endswith(a) and lid != law["id"]:
+                        parent = lid
+                        break
+                if parent:
+                    break
+        if parent:
+            law["parent"] = parent
+
     # 新法規：產生法條互連
     for law in new:
         prev = None
         for it in law["items"]:
             if it["t"] != "A":
                 continue
-            r = find_refs(it["c"], law["id"], None, prev, aliases, valid)
+            r = find_refs(it["c"], law["id"], None, prev, aliases, valid, law.get("parent"))
             r = [x for x in r if not (x[2] == law["id"] and x[3] == it["id"])]
             if r:
                 it["r"] = r

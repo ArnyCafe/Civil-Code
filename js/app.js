@@ -449,6 +449,21 @@
       } else {
         noteEl.style.display = 'none';
       }
+      // 法規命令：顯示母法連結
+      let parentEl = $('currentLawParent');
+      if (!parentEl && noteEl) {
+        parentEl = document.createElement('button');
+        parentEl.id = 'currentLawParent';
+        parentEl.className = 'law-parent-link';
+        noteEl.insertAdjacentElement('afterend', parentEl);
+        parentEl.addEventListener('click', () => { if (parentEl.dataset.law) openLaw(parentEl.dataset.law); });
+      }
+      if (parentEl) {
+        const pm = law.parent && app.lawMap.get(law.parent);
+        parentEl.style.display = pm ? 'inline-block' : 'none';
+        parentEl.dataset.law = pm ? law.parent : '';
+        parentEl.textContent = pm ? `母法：${pm.name} ↗` : '';
+      }
 
       // Preload history in background if available
       if (law.hasHistory) {
