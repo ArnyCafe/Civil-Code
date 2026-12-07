@@ -1,0 +1,1 @@
+window.__RULINGS__=window.__RULINGS__||{};window.__RULINGS__["judge_ethics"]={};

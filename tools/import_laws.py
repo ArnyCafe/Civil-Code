@@ -5,6 +5,7 @@
 
 用法：
   python3 tools/import_laws.py <清單.tsv> <pcodes.json> <LawAll HTML 資料夾>
+  RELINK=id1,id2 python3 tools/import_laws.py /dev/null x.json .   （僅重算指定法規之互連）
 
 清單.tsv 每行：法規名稱<TAB>id<TAB>分類<TAB>簡稱1,簡稱2
 pcodes.json：{ 法規名稱: pcode }（非全國法規資料庫之規範寫成「代碼|原始網址」，HTML 須先轉成同格式）
@@ -21,11 +22,21 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, "data")
 
+# 無法由名稱或首條自動判斷母法者
+PARENTS = {
+    "辦理強制執行事件應行注意事項": "comp_exec",
+    "司法院大法官審理案件法施行細則": "-",  # 母法已全文修正更名為憲法訴訟法，條次不同
+}
+
 NOTES = {
     "勞動契約法": "民國25年公布，施行日期以命令定之，迄今尚未施行；現行勞動契約規範請參勞動基準法及民法僱傭。",
     "職業災害勞工保護法": "勞工職業災害保險及保護法自111年5月1日施行後，職災保險與保護事項請併參該法。",
     "律師倫理規範": "全國律師聯合會訂定（律師法第68條第2項），非全國法規資料庫收錄之法規命令。前言：律師以保障人權、實現社會正義及促進民主法治為使命，並應基於倫理自覺，實踐律師自治，維護律師職業尊嚴與榮譽。",
     "檢察官倫理規範": "法務部依法官法第89條第6項訂定，取自法務部主管法規查詢系統。",
+    "司法院大法官審理案件法施行細則": "已於111年3月31日廢止（憲法訴訟法自111年1月4日施行）。保留供研讀大法官解釋（釋字）作成時之程序規定參考；文中「本法」指已全文修正之司法院大法官審理案件法，條次與現行憲法訴訟法不同，故不連結。",
+    "憲法法庭審理規則": "司法院依憲法訴訟法訂定（110年6月30日訂定，111年1月4日施行）。",
+    "法官倫理規範": "司法院依法官法第13條第2項訂定（101年1月5日發布、1月6日施行），取自司法院主管法規。",
+    "辦理強制執行事件應行注意事項": "司法院訂定之行政規則，以「點」為單位；文中「本法」指強制執行法。現行版本為108年5月31日修正；附件格式及立法理由未收錄。",
 }
 
 CN = {"零": 0, "〇": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
@@ -155,7 +166,10 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None):
                 target, start = lid, m.start() - len(a)
                 break
         if target is None:
-            if last_law and last_end >= 0 and CONT.match(c[last_end:m.start()]):
+            if last_end >= 0 and CONT.match(c[last_end:m.start()]):
+                if last_law is None:  # 接續未收錄法規之列舉（如「施行細則第四十條至第四十八條」）：同樣不連結
+                    last_end = m.end()
+                    continue
                 target = last_law
             elif re.search(r"(法|條例|規則|細則|辦法|準則|標準)$", pre) and not re.search(r"本(法|條例|規則|細則|辦法|準則|標準)$", pre):
                 # 「○○法施行細則第X條」等未收錄法規：不連結，也不延續
@@ -167,6 +181,9 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None):
                 if pm:
                     start = m.start() - len(pm.group(0))
                     if parent and pm.group(1) in ("法", "條例"):
+                        if parent == "-":  # 母法未收錄（如已廢止）：「本法第X條」不連結
+                            last_end, last_law = m.end(), None
+                            continue
                         target = parent
         last_end, last_law = m.end(), target
         if f"{target}:{aid}" in valid:
@@ -219,8 +236,8 @@ def main():
 
     # 法規命令之母法：施行細則依名稱，其他依「本辦法依○○法第X條規定訂定之」
     for law in new:
-        parent = None
-        if not re.search(r"((?<!辦)法|條例)$", law["name"]):
+        parent = PARENTS.get(law["name"])
+        if not parent and not re.search(r"((?<!辦)法|條例)$", law["name"]):
             cands = [law["name"][:-4]] if law["name"].endswith("施行細則") else []
             first = next((it["c"] for it in law["items"] if it["t"] == "A"), "")
             m = re.search(r"依(.{2,40}?)(?:（以下簡稱本法）)?第[" + NUM + r"]+條", first)
@@ -233,16 +250,19 @@ def main():
                         break
                 if parent:
                     break
-        if parent:
+        if parent and parent != "-":
             law["parent"] = parent
 
-    # 新法規：產生法條互連
-    for law in new:
+    # 新法規（及環境變數 RELINK 列出之既有法規）：產生法條互連
+    relink = [laws[x] for x in os.environ.get("RELINK", "").split(",") if x in laws and x not in {l["id"] for l in new}]
+    for law in new + relink:
+        for it in law["items"]:
+            it.pop("r", None)
         prev = None
         for it in law["items"]:
             if it["t"] != "A":
                 continue
-            r = find_refs(it["c"], law["id"], None, prev, aliases, valid, law.get("parent"))
+            r = find_refs(it["c"], law["id"], None, prev, aliases, valid, law.get("parent") or PARENTS.get(law["name"]))
             r = [x for x in r if not (x[2] == law["id"] and x[3] == it["id"])]
             if r:
                 it["r"] = r
@@ -261,7 +281,7 @@ def main():
                     back.setdefault(k, [])
                     if src_key not in back[k]:
                         back[k].append(src_key)
-    changed = set(x["id"] for x in new)
+    changed = set(x["id"] for x in new) | set(x["id"] for x in relink)
     for l in laws.values():
         for it in l["items"]:
             if it["t"] != "A":

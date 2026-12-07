@@ -440,7 +440,7 @@
       if (histChip) histChip.style.display = law.hasHistory ? 'inline-block' : 'none';
 
       $('currentLawName').textContent = law.name;
-      $('currentLawMeta').textContent = `${law.activeCount} 條有效條文 · ${formatDate(law.modifiedDate)}`
+      $('currentLawMeta').textContent = `${law.activeCount} 條有效條文${law.modifiedDate ? ` · ${formatDate(law.modifiedDate)}` : ''}`
         + (law.hasHistory ? ' · 含修法理由' : '');
       const noteEl = $('currentLawNote');
       if (law.note) {
