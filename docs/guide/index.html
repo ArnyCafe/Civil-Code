@@ -46,15 +46,20 @@
   ol.steps > li { margin: 4px 0; }
   .back { font-size: 13px; float: right; color: var(--muted); text-decoration: none; }
   footer { margin-top: 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .home-btn { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 16px; z-index: 50; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 999px; font-size: 16px; font-weight: 600; box-shadow: 0 4px 14px rgba(30,58,95,.3); }
+  .home-btn:hover { filter: brightness(1.1); }
+  .to-top { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; z-index: 50; background: #fffdf8; color: var(--accent); border: 1px solid var(--border); text-decoration: none; padding: 8px 14px; border-radius: 999px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
   @media (max-width: 900px) {
     .layout { display: block; }
     nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
     main { padding: 24px 18px 60px; }
   }
-  @media print { nav.toc { display: none; } .layout { display: block; } h2 { break-before: page; } figure { break-inside: avoid; } }
+  @media print { .home-btn, .to-top { display: none; } nav.toc { display: none; } .layout { display: block; } h2 { break-before: page; } figure { break-inside: avoid; } }
 </style>
 </head>
 <body>
+<a class="home-btn" href="../../index.html" id="homeBtn">← 回到法典</a>
+<a class="to-top" href="#">↑ 目錄</a>
 <div class="layout">
 <nav class="toc" aria-label="目錄">
   <h2>📘 目錄</h2>
@@ -180,7 +185,7 @@
 <div class="tip">Windows、Android 與其他裝置之間交換筆記：在一台按 <span class="btn">☁️ 同步備份</span> → <b>匯出 JSON</b>，存到 Google Drive／OneDrive／iCloud，再到另一台「選擇檔案匯入」，兩邊的筆記會智慧合併，不會互相覆蓋。</div>
 
 <h3 id="version">1-5 確認版本與更新</h3>
-<p>按 <span class="btn">Aa 設定</span>，視窗標題下方會顯示「目前版本：v14・收錄 272 部法規」。新版的畫面特徵：</p>
+<p>按 <span class="btn">Aa 設定</span>，視窗標題下方會顯示「目前版本：v15・收錄 272 部法規」。新版的畫面特徵：</p>
 <ul>
   <li>左側分頁是「法典／目錄／筆記／判解」四個。</li>
   <li>螢光筆有 10 色。</li>
@@ -535,7 +540,8 @@
 </ul>
 <p>問題意識與名詞解釋是學習整理，僅供參考，請以最新法令與官方判解全文為準。</p>
 
-<footer>互動法典 使用說明・對應版本 v14・共 272 部法規</footer>
+<p style="margin-top:40px"><a href="../../index.html">← 回到互動法典</a></p>
+<footer>互動法典 使用說明・對應版本 v15・共 272 部法規</footer>
 </main>
 </div>
 </body>
