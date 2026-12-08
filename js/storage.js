@@ -458,6 +458,11 @@
   }
 
   function downloadFile(filename, content, mime = 'application/json') {
+    // Android APK：交由原生「另存新檔」對話框
+    if (global.AndroidBridge && typeof content === 'string') {
+      global.AndroidBridge.saveFile(filename, mime, content);
+      return;
+    }
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

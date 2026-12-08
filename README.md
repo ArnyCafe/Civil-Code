@@ -4,6 +4,8 @@
 以及加強過的筆記功能：**十色螢光筆、便利貼、手繪圖、心智圖、圖片**。純網頁技術（PWA），不需另裝軟體，
 Mac、iPhone、iPad 皆可安裝並完全離線使用，筆記可在裝置間雙向同步。
 
+> 🤖 **Android APK**：`ANDROID_SDK=… KEYSTORE=… KS_PASS=… bash tools/build_android.sh` 產生 `dist/六法全書_Android.apk`（WebView 外殼，原始碼在 `android/`，網頁內容全部內建、離線可用）。
+
 > 📘 **圖文使用說明（含功能目錄）**：[`docs/guide/index.html`](docs/guide/index.html)，App 內「Aa 設定」也可開啟。
 
 > 舊版「民法註記本」已移至 [`civil-notebook/`](civil-notebook/)。

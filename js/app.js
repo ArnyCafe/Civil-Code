@@ -211,7 +211,7 @@
   }
 
   function registerServiceWorker() {
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.AndroidBridge) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
       navigator.serviceWorker.addEventListener('message', (e) => {
         if (e.data && e.data.type === 'CACHE_PROGRESS') {
@@ -2445,8 +2445,8 @@
 
     // Offline Cache All 56 Laws
     $('btnCacheAllOffline').addEventListener('click', async () => {
-      if (location.protocol === 'file:') {
-        showToast('您已在本機離線開啟，無需快取！');
+      if (location.protocol === 'file:' || window.AndroidBridge) {
+        showToast('全部法規已內建於本機，無需快取！');
         return;
       }
       if (!('serviceWorker' in navigator)) {
