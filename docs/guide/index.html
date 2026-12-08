@@ -63,6 +63,8 @@
       <ol>
         <li><a href="#install-mac">Mac 安裝</a></li>
         <li><a href="#install-ios">iPhone／iPad 安裝</a></li>
+        <li><a href="#install-win">Windows 安裝</a></li>
+        <li><a href="#install-android">Android 安裝</a></li>
         <li><a href="#version">確認版本與更新</a></li>
       </ol></li>
     <li><a href="#screen">畫面導覽</a></li>
@@ -151,7 +153,24 @@
   <li>這種方式可以用「與 Mac 立即雙向同步」直接合併筆記，但<b>不能離線</b>：Mac 沒開或不在同一個 Wi-Fi 時就打不開。</li>
 </ol>
 
-<h3 id="version">1-3 確認版本與更新</h3>
+<h3 id="install-win">1-3 Windows 安裝</h3>
+<p><b>方法一：網址安裝（建議）</b></p>
+<ol class="steps">
+  <li>用 <b>Chrome</b> 或 <b>Edge</b> 開啟 <a href="https://arnycafe.github.io/Civil-Code/">https://arnycafe.github.io/Civil-Code/</a>。</li>
+  <li>點網址列右邊的 <b>「安裝」小圖示</b>（或選單 → 「安裝互動法典」／「應用程式 → 將此網站安裝為應用程式」）。之後會出現在開始功能表與桌面，像一般程式一樣開啟。</li>
+  <li>開啟後到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>，之後沒有網路也能用。</li>
+</ol>
+<p><b>方法二：直接開檔案（完全不需網路）</b>：把 Mac 安裝包裡 <code>六法全書.app/Contents/Resources/web</code> 資料夾複製到 Windows，將其中的 <code>index.html</code> 拖進 Chrome 開啟即可。這種開法的筆記與方法一分開存放。</p>
+
+<h3 id="install-android">1-4 Android 手機／平板安裝</h3>
+<ol class="steps">
+  <li>用 <b>Chrome</b> 開啟 <a href="https://arnycafe.github.io/Civil-Code/">https://arnycafe.github.io/Civil-Code/</a>。</li>
+  <li>點右上角 <b>⋮ → 安裝應用程式</b>（或「加到主畫面」）。</li>
+  <li>從<b>主畫面圖示</b>開啟，到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>（約 70 MB，請在 Wi-Fi 下進行），之後即可單獨離線使用。</li>
+</ol>
+<div class="tip">Windows、Android 與其他裝置之間交換筆記：在一台按 <span class="btn">☁️ 同步備份</span> → <b>匯出 JSON</b>，存到 Google Drive／OneDrive／iCloud，再到另一台「選擇檔案匯入」，兩邊的筆記會智慧合併，不會互相覆蓋。</div>
+
+<h3 id="version">1-5 確認版本與更新</h3>
 <p>按 <span class="btn">Aa 設定</span>，視窗標題下方會顯示「目前版本：v14・收錄 272 部法規」。新版的畫面特徵：</p>
 <ul>
   <li>左側分頁是「法典／目錄／筆記／判解」四個。</li>
@@ -487,6 +506,8 @@
 <p class="warn">⚠️ 不要按「Clear site data」，也不要刪 Local storage、IndexedDB，那裡存著你的筆記。</p>
 <h3>筆記會不會因為更新或移除 App 而消失？</h3>
 <p>不會。筆記存在瀏覽器資料中，不在 App 檔案裡。但清除瀏覽器的網站資料會刪掉筆記，所以請定期「匯出 JSON」備份。</p>
+<h3>可以在 Windows 或 Android 上用嗎？</h3>
+<p>可以，見 <a href="#install-win">1-3 Windows</a> 與 <a href="#install-android">1-4 Android</a>。</p>
 <h3>iPad 一定要開著 Mac 才能用嗎？</h3>
 <p>不用。用 <a href="#install-ios">1-2 方法一</a> 的網址安裝並按「全部快取」後，iPad 可以完全單獨離線使用。只有掃 QR Code 連到 Mac 的方式才需要 Mac 開著。</p>
 <h3>iPhone 掃了 QR Code 卻打不開？</h3>
