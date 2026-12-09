@@ -1,0 +1,48 @@
+#!/bin/bash
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+WEB_DIR="$APP_DIR/Resources/web"
+PORT=8640
+
+find_python3() {
+  for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
+    [ -x "$p" ] && echo "$p" && return 0
+  done
+  if xcode-select -p >/dev/null 2>&1 && [ -x /usr/bin/python3 ]; then
+    echo "/usr/bin/python3"
+    return 0
+  fi
+  return 1
+}
+
+# 若 8640 埠已有伺服器：是本 App 的就直接開；是舊版或其他位置留下的，先關掉再由本 App 重開
+INFO="$(curl -sf "http://127.0.0.1:${PORT}/api/info" 2>/dev/null)"
+if [ -n "$INFO" ]; then
+  MY_DIR="$(cd "$WEB_DIR" && pwd -P)"
+  case "$INFO" in
+    *"\"webDir\": \"$MY_DIR\""*)
+      open "http://localhost:${PORT}/"
+      exit 0
+      ;;
+  esac
+  for pid in $(lsof -ti "tcp:${PORT}" -sTCP:LISTEN 2>/dev/null); do
+    if ps -o command= -p "$pid" | grep -q "server.py"; then kill "$pid" 2>/dev/null; fi
+  done
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    curl -sf "http://127.0.0.1:${PORT}/api/info" >/dev/null 2>&1 || break
+    sleep 0.2
+  done
+fi
+
+PY="$(find_python3)"
+if [ -n "$PY" ]; then
+  nohup "$PY" "$WEB_DIR/server.py" "$PORT" --no-open >/tmp/sixlaws_server.log 2>&1 </dev/null &
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if curl -sf "http://127.0.0.1:${PORT}/api/info" >/dev/null 2>&1; then
+      open "http://localhost:${PORT}/"
+      exit 0
+    fi
+    sleep 0.2
+  done
+fi
+
+open "$WEB_DIR/index.html"

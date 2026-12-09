@@ -1,1149 +1,3279 @@
-import * as store from './store.js';
-import { diffParas } from './diff.js';
-import { Ink, WIDTHS } from './ink.js';
+/* ==========================================================================
+   SixLawsApp - Main Interactive Controller (Mac & iPad)
+   ========================================================================== */
 
-// ---------------------------------------------------------------------------
-// 狀態
-// ---------------------------------------------------------------------------
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(function () {
+  const Storage = window.SixLawsStorage;
+  const Engine = window.SixLawsEngine;
 
-let D = null;              // 民法資料
-let R = null;              // 判解資料（延遲載入）
-const byId = new Map();    // aid -> article
-const order = [];          // aid 順序
-const notes = new Map();   // aid -> 使用者紀錄
-let settings = { theme: 'system', size: 18, lh: 1.9, pn: true, chips: true, side: 'margin' };
-let current = null;        // 目前開啟的條文
-let detailTab = 'rulings';
-let rulFilter = 'all';
-let cmpMode = 'table';
-let cmpSel = null;         // {aid, a, b}
+  const Palette = window.SixLawsPalette;
+  const Study = window.SixLawsStudy;
+  const Attach = window.SixLawsAttach;
+  const Draw = window.SixLawsDraw;
+  const MindMap = window.SixLawsMindMap;
 
-const TYPE_LABEL = { CJ: '憲法法庭', C: '大法官解釋', J: '判例', U: '我的' };
-const USER_KINDS = ['判決', '函釋', '決議', '其他'];
-const KIND_LABEL = { orig: '制定', new: '增訂', amend: '修正', del: '刪除' };
+  // 十色螢光筆：名稱（代表意義）可於設定中自訂
+  const COLOR_META = new Proxy({}, {
+    get: (_, c) => (typeof c === 'string' && Palette.has(c))
+      ? { name: Palette.label(c), hex: Palette.get(c).hex }
+      : undefined
+  });
 
-// ---------------------------------------------------------------------------
-// 工具
-// ---------------------------------------------------------------------------
-export function aidLabel(aid) {
-  const [a, b] = aid.split('-');
-  return b ? `第${a}條之${b}` : `第${a}條`;
-}
-function roc(d, short) {
-  if (!d) return '';
-  const y = +d.slice(0, 4) - 1911, m = d.slice(4, 6), dd = d.slice(6, 8);
-  return short ? `${y}.${m}.${dd}` : `民國${y}年${+m}月${+dd}日`;
-}
-const CN = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-function cnNum(s) {
-  let total = 0, cur = 0;
-  for (const ch of s) {
-    if (ch in CN) cur = CN[ch];
-    else if (ch === '十') { total += (cur || 1) * 10; cur = 0; }
-    else if (ch === '百') { total += (cur || 1) * 100; cur = 0; }
-    else if (ch === '千') { total += (cur || 1) * 1000; cur = 0; }
-  }
-  return total + cur;
-}
-function parseAidInput(q) {
-  q = q.trim().replace(/\s+/g, '');
-  let m = q.match(/^(?:民法)?第?(\d+)(?:條)?(?:[-之](\d+))?(?:條)?$/);
-  if (m) return m[2] ? `${m[1]}-${m[2]}` : m[1];
-  m = q.match(/^(?:民法)?第?([零〇一二三四五六七八九十百千]+)條(?:之([一二三四五六七八九十]+))?$/);
-  if (m) return m[2] ? `${cnNum(m[1])}-${cnNum(m[2])}` : String(cnNum(m[1]));
-  return null;
-}
-function toast(msg) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.hidden = false;
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => { t.hidden = true; }, 2200);
-}
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-const uid = () => Math.random().toString(36).slice(2, 9);
-function headingPath(hidx) {
-  const out = [];
-  while (hidx >= 0) { out.unshift(D.headings[hidx].t); hidx = D.headings[hidx].p; }
-  return out;
-}
+  const CATEGORY_ORDER = [
+    '憲法及基本法',
+    '民法及商事法',
+    '勞動法規',
+    '刑法及特別刑法',
+    '刑事訴訟及關係法規',
+    '行政法及稅法',
+    '民事訴訟及關係法規'
+  ];
 
-// ---------------------------------------------------------------------------
-// 使用者紀錄
-// ---------------------------------------------------------------------------
-function getRec(aid, create) {
-  let r = notes.get(aid);
-  if (!r && create) { r = {}; notes.set(aid, r); }
-  return r;
-}
-function isEmptyRec(r) {
-  return !r || (!r.star && !r.note && !(r.tags && r.tags.length) && !(r.hl && r.hl.length) &&
-    !(r.ink && r.ink.strokes && r.ink.strokes.length) && !(r.items && r.items.length) &&
-    !(r.imp && Object.keys(r.imp).length) && !(r.rnote && Object.keys(r.rnote).length));
-}
-async function saveRec(aid) {
-  const r = notes.get(aid);
-  try {
-    if (isEmptyRec(r)) { notes.delete(aid); await store.del('a:' + aid); }
-    else { r.t = Date.now(); await store.put('a:' + aid, r); }
-  } catch (e) {
-    console.error(e);
-    toast('無法儲存註記：' + (e.message || e));
-  }
-}
-async function saveSettings() { try { await store.put('settings', settings); } catch {} }
+  // App Runtime State
+  const app = {
+    catalog: [],            // 56 law metadata objects
+    lawMap: new Map(),      // lawId -> catalog meta
+    titleMap: new Map(),    // "lawId:artId" -> default 條文主旨
+    searchIndex: [],        // [ [lawId, artId, title], ... ]
+    currentLaw: null,       // hydrated law object
+    renderedCount: 0,
+    sidebarTab: 'laws',     // 'laws' | 'toc' | 'study'
+    studyFilter: 'all',     // 'all' | 'yellow' | 'pink' | 'green' | 'blue' | 'orange' | 'notes' | 'bookmarks' | 'links'
+    closedCats: new Set(),
 
-// ---------------------------------------------------------------------------
-// 條文呈現
-// ---------------------------------------------------------------------------
-const KUAN_RE = /^([一二三四五六七八九十]+、)/;
-const SUB_RE = /^([（(][一二三四五六七八九十]+[）)])/;
-const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ'];
+    // Right Drawer State
+    drawerOpen: false,
+    drawerTab: 'peek',      // 'peek' | 'note' | 'links' | 'history'
+    activeInspectorKey: null, // "lawId:artId" for note/links/history tabs
+    peekHistory: [],        // [ "lawId:artId", ... ]
+    peekCursor: -1,
 
-function splitPara(t) {
-  let m = t.match(KUAN_RE);
-  if (m) return { kind: 'kuan', mark: m[1], body: t.slice(m[1].length) };
-  m = t.match(SUB_RE);
-  if (m) return { kind: 'sub', mark: m[1], body: t.slice(m[1].length) };
-  return { kind: 'xiang', mark: '', body: t };
-}
+    // Article Filter & In-Law Search State
+    articleFilter: 'all',   // 'all' | 'bookmarks' | 'highlights' | 'notes' | 'history' | 'links'
+    inLawQuery: '',
+    filteredItems: null,
+    expandedHistory: new Set(),
 
-// 條文內引用條號 → 連結
-const XREF_CN = /第([零〇一二三四五六七八九十百千]+)條(?:之([一二三四五六七八九十]+))?/g;
-const XREF_AR = /第\s*(\d+)\s*條(?:之\s*(\d+))?/g;
-function xrefRanges(text, mode) {
-  const out = [];
-  const test = (re, conv) => {
-    re.lastIndex = 0;
-    let m;
-    while ((m = re.exec(text))) {
-      const before = text.slice(Math.max(0, m.index - 12), m.index);
-      if (mode === 'law') {
-        // 其他法律（如「家事事件法第…條」）不連結；「本法」可連結
-        if (/[法則例程]$/.test(before) && !/本法$|民法$/.test(before)) continue;
-        if (/[^民本]法第?[一二三四五六七八九十百千\d]*條之?$/.test(before)) continue;
-      } else if (!/民法$/.test(before)) continue;
-      const aid = m[2] ? `${conv(m[1])}-${conv(m[2])}` : String(conv(m[1]));
-      if (byId.has(aid)) out.push({ s: m.index, e: m.index + m[0].length, aid });
-    }
+    // Recitation / Cloze Mode State
+    reciteMode: false,
+    reciteStyle: 'smart',   // 'smart' | 'highlights' | 'full'
+    reciteTyping: false,
+    reciteRevealAll: false,
+    reciteRevealedBlanks: new Set(),
+    reciteRevealedArts: new Set(),
+    reciteMastered: new Set(),
+
+    // Export Scope
+    exportScope: 'all',
+
+    // Highlighter State
+    hlMode: false,
+    hlPresetColor: 'yellow',
+    pendingSel: null,       // { lawId, artId, start, end, text }
+    editingHl: null,        // { lawId, artId, hlId } for floating popover
+    memoEditingHl: null,    // { lawId, artId, hlId } for #hlMemoModal
+    editingTitleTarget: null,
+
+    // Study panels (判解 / 問題意識 / 名詞)
+    openStudy: new Map(),   // artKey -> 'rulings' | 'issues' | 'terms'
+    rulingFilter: new Map(),
+    hideAbolished: true,
+    insertTarget: null,     // artKey for insert menu
+    formHandler: null,
+    imageEditing: null,
+
+    // Local Server info
+    serverInfo: null,
+    isCoarsePointer: window.matchMedia && window.matchMedia('(pointer: coarse)').matches
   };
-  test(XREF_CN, cnNum);
-  if (mode !== 'law') test(XREF_AR, Number);
-  return out.sort((a, b) => a.s - b.s);
-}
 
-function renderRich(text, hls, mode, nums) {
-  const xr = xrefRanges(text, mode);
-  const cuts = new Set([0, text.length]);
-  for (const h of hls) { cuts.add(Math.max(0, Math.min(text.length, h.s))); cuts.add(Math.max(0, Math.min(text.length, h.e))); }
-  for (const x of xr) { cuts.add(x.s); cuts.add(x.e); }
-  const pts = [...cuts].sort((a, b) => a - b);
-  let html = '';
-  for (let i = 0; i < pts.length - 1; i++) {
-    const s = pts[i], e = pts[i + 1];
-    if (s >= e) continue;
-    let piece = esc(text.slice(s, e));
-    const x = xr.find((r) => r.s <= s && r.e >= e);
-    if (x) piece = `<a class="xref" href="#a-${x.aid}" data-goto="${x.aid}">${piece}</a>`;
-    let h = null;
-    for (const c of hls) if (c.s <= s && c.e >= e) h = c; // 後加者優先
-    if (h) {
-      const last = !hls.some((c) => c.id === h.id && c.e > e);
-      const num = h.n && last ? (nums && nums.get(h.id)) || '註' : '';
-      piece = `<mark class="hl hl-${h.c}" data-hl="${h.id}"${num ? ` data-n="${num}"` : ''}>${piece}</mark>`;
+  // DOM References
+  const $ = (id) => document.getElementById(id);
+  const elSidebar = $('sidebar');
+  const elSidebarBody = $('sidebarBody');
+  const elSidebarFilterWrap = $('sidebarFilterWrap');
+  const elSidebarLawFilter = $('sidebarLawFilter');
+  const elReadingScroll = $('readingScroll');
+  const elReadingContainer = $('readingContainer');
+  const elRightDrawer = $('rightDrawer');
+  const elDrawerBody = $('drawerBody');
+  const elMobileBackdrop = $('mobileBackdrop');
+  const elOmniSearch = $('omniSearch');
+  const elSearchDropdown = $('searchDropdown');
+  const elClearSearch = $('btnClearSearch');
+  const elHlPopover = $('hlPopover');
+  const elTouchHlBar = $('touchHlBar');
+  const elHlEditPopover = $('hlEditPopover');
+  const elXrefTooltip = $('xrefTooltip');
+  const elToast = $('toast');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => elToast.classList.remove('show'), 2400);
+  }
+
+  function formatDate(yyyymmdd) {
+    if (!yyyymmdd || yyyymmdd.length !== 8) return yyyymmdd || '';
+    const y = Number(yyyymmdd.slice(0, 4));
+    const m = Number(yyyymmdd.slice(4, 6));
+    const d = Number(yyyymmdd.slice(6, 8));
+    return `民國 ${y - 1911} 年 ${m} 月 ${d} 日修正`;
+  }
+
+  function getDisplayTitle(lawId, artId, fallbackDefault = '') {
+    const key = `${lawId}:${artId}`;
+    const custom = Storage.getCustomTitle(key);
+    if (custom) return custom;
+    return app.titleMap.get(key) || fallbackDefault || '';
+  }
+
+  // =========================================================================
+  // Initialization
+  // =========================================================================
+  async function init() {
+    await Storage.init();
+    Palette.setLabels(Storage.getSettings().colorLabels);
+    Palette.injectStyles();
+    renderColorDots();
+    applySettingsToDOM();
+
+    // Auto-collapse sidebar on narrow portrait screens at launch
+    if (window.innerWidth <= 860) {
+      elSidebar.classList.add('collapsed');
     }
-    html += piece;
-  }
-  return html;
-}
 
-// 劃線註記依位置編號 ①②③
-function noteNumbers(rec) {
-  const m = new Map();
-  ((rec && rec.hl) || []).filter((h) => h.n).sort((x, y) => x.p - y.p || x.s - y.s)
-    .forEach((h, i) => m.set(h.id, i + 1));
-  return m;
-}
-const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
-const circ = (n) => CIRCLED[n - 1] || `(${n})`;
+    const [indexData, searchIdx] = await Promise.all([
+      Engine.loadIndex(),
+      Engine.loadSearchIndex()
+    ]);
 
-function renderParas(a, rec, mode = 'law', side = false) {
-  const xiangCount = a.p.filter((t) => splitPara(t).kind === 'xiang').length;
-  const nums = noteNumbers(rec);
-  let xi = 0;
-  return a.p.map((t, i) => {
-    const sp = splitPara(t);
-    const hls = ((rec && rec.hl) || []).filter((h) => h.p === i);
-    const body = renderRich(sp.body, hls, mode, nums);
-    let para;
-    if (sp.kind === 'xiang') {
-      const pn = xiangCount > 1 ? (ROMAN[xi] || xi + 1) : '';
-      xi++;
-      para = `<p class="para"><span class="pn">${pn}</span><span class="pt" data-p="${i}">${body}</span></p>`;
-    } else {
-      para = `<p class="para ${sp.kind === 'kuan' ? 'kuan' : 'kuan sub'}"><span class="pn"></span><span class="kn">${esc(sp.mark)}</span><span class="pt" data-p="${i}">${body}</span></p>`;
+    try {
+      await Study.loadStudyBase();
+      Study.rebuildTermIndex(Storage.state.userTerms);
+    } catch (_) {}
+
+    app.catalog = indexData.laws || [];
+    app.catalog.forEach((l) => app.lawMap.set(l.id, l));
+    app.searchIndex = searchIdx || [];
+    for (const row of app.searchIndex) {
+      app.titleMap.set(`${row[0]}:${row[1]}`, row[2]);
     }
-    if (!side) return para;
-    // 旁註欄：本條筆記放在第一段旁，劃線註記放在所屬段落旁
-    let aside = '';
-    if (i === 0 && rec && rec.note) aside += `<button class="sn note-side" data-open="${a.id}" data-tab="notes"><b>本條筆記</b>${esc(rec.note)}</button>`;
-    for (const h of hls.filter((x) => x.n).sort((x, y) => x.s - y.s)) {
-      aside += `<button class="sn" data-sn="${h.id}"><b>${circ(nums.get(h.id))}</b>${esc(h.n)}</button>`;
+
+    bindEvents();
+    renderSidebar();
+    registerServiceWorker();
+    checkServer();
+
+    // Determine initial law/article from URL hash or last visited
+    const hash = location.hash.replace(/^#/, '');
+    if (hash && hash.includes(':')) {
+      const [lid, aid] = hash.split(':');
+      if (app.lawMap.has(lid)) {
+        await openLaw(lid, aid);
+        return;
+      }
     }
-    return `<div class="prow">${para}<aside class="pside">${aside}</aside></div>`;
-  }).join('');
-}
-
-function rulingCount(aid) {
-  const n = (R && R[aid] ? R[aid].length : 0);
-  const rec = notes.get(aid);
-  return n + (rec && rec.items ? rec.items.length : 0);
-}
-function amendCount(aid) {
-  const c = D.changes[aid];
-  return c ? c.length - 1 : 0;
-}
-function pendingNote(aid) {
-  const p = D.meta.pending && D.meta.pending[aid];
-  if (!p) return '';
-  return `${roc(p)}修正公布，尚未施行（自公布六個月後施行）；施行前仍適用修正前條文，可於「新舊對照」查看。`;
-}
-
-function chipsHTML(aid) {
-  const rec = notes.get(aid);
-  const out = [];
-  if (rec && rec.star) out.push('<span class="chip c-star" title="書籤">★</span>');
-  if (D.meta.pending && D.meta.pending[aid]) out.push('<span class="chip c-pend">尚未施行</span>');
-  if (settings.chips) {
-    const rc = rulingCount(aid);
-    if (rc) out.push(`<button class="chip c-rul" data-open="${aid}" data-tab="rulings">判解 ${rc}</button>`);
-    const ac = amendCount(aid);
-    if (ac) out.push(`<button class="chip c-his" data-open="${aid}" data-tab="history">修正 ${ac}</button>`);
+    const settings = Storage.getSettings();
+    const startLaw = app.lawMap.has(settings.lastLawId) ? settings.lastLawId : app.catalog[0].id;
+    await openLaw(startLaw, settings.lastArtId);
   }
-  if (rec && (rec.note || (rec.hl && rec.hl.length) || (rec.ink && rec.ink.strokes && rec.ink.strokes.length))) {
-    out.push(`<button class="chip c-note" data-open="${aid}" data-tab="notes">註記</button>`);
-  }
-  return out.join('');
-}
 
-function articleInner(a) {
-  const rec = notes.get(a.id);
-  let html = `<div class="art-head"><button class="ano" data-open="${a.id}">${aidLabel(a.id)}</button><span class="chips">${chipsHTML(a.id)}</span></div>`;
-  html += `<div class="atext">${renderParas(a, rec, 'law', true)}</div>`;
-  const pn = pendingNote(a.id);
-  if (pn) html += `<div class="pend-note">${esc(pn)}</div>`;
-  if (rec && rec.note) html += `<div class="note-peek">${esc(rec.note)}</div>`;
-  return html;
-}
+  function applySettingsToDOM() {
+    const s = Storage.getSettings();
+    document.documentElement.setAttribute('data-theme', s.theme || 'paper');
+    document.documentElement.setAttribute('data-font', s.font || 'sans');
+    document.documentElement.style.setProperty('--reading-size', `${s.fontSize || 17}px`);
 
-function renderReader() {
-  const parts = [];
-  const hlevelClass = ['h-part', 'h-chap', 'h-sec', 'h-sub', 'h-sub'];
-  const firstOf = new Map(); // aid -> [heading idx]
-  D.headings.forEach((h, i) => {
-    if (h.first) { if (!firstOf.has(h.first)) firstOf.set(h.first, []); firstOf.get(h.first).push(i); }
-  });
-  for (const a of D.articles) {
-    for (const hi of firstOf.get(a.id) || []) {
-      const h = D.headings[hi];
-      const tag = h.lv === 0 ? 'h2' : h.lv === 1 ? 'h3' : 'h4';
-      parts.push(`<${tag} class="${hlevelClass[h.lv]}" id="h-${hi}">${esc(h.t)}</${tag}>`);
-    }
-    parts.push(`<article class="art${a.del ? ' deleted' : ''}" id="a-${a.id}" data-id="${a.id}">${articleInner(a)}</article>`);
-  }
-  const inner = $('#reader-inner');
-  inner.innerHTML = parts.join('');
-  inner.classList.toggle('no-pn', !settings.pn);
-  $$('.art', inner).forEach((el) => ink.observe(el));
-}
+    elReadingContainer.classList.toggle('hide-titles', !s.showTitles);
+    elReadingContainer.classList.toggle('hide-para-nums', !s.showParaNums);
+    elReadingContainer.classList.toggle('hide-deleted', !!s.hideDeleted);
 
-function refreshArticle(aid) {
-  const el = document.getElementById('a-' + aid);
-  if (el) {
-    el.innerHTML = articleInner(byId.get(aid));
-    ink.refresh(aid);
-  }
-  if (current === aid) renderDetailText();
-}
-function refreshChips(aid) {
-  const el = document.querySelector(`#a-${CSS.escape(aid)} .chips`);
-  if (el) el.innerHTML = chipsHTML(aid);
-}
+    $('btnToggleTitles').classList.toggle('active', !!s.showTitles);
+    $('btnToggleDeleted').classList.toggle('active', !!s.hideDeleted);
+    $('btnToggleStickies').classList.toggle('active', s.showStickies !== false);
+    $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
+    elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
+    elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
+    $('chkShowTerms').checked = s.showTerms !== false;
+    $('fontSizeSlider').value = s.fontSize || 17;
+    $('fontSizeVal').textContent = s.fontSize || 17;
+    $('chkParaNums').checked = !!s.showParaNums;
 
-// ---------------------------------------------------------------------------
-// 目錄
-// ---------------------------------------------------------------------------
-function lastArticleOf(hi) {
-  // 子樹內最後一條：下一個同層或更高層標題之前的最後一條
-  const h = D.headings[hi];
-  let next = null;
-  for (let j = hi + 1; j < D.headings.length; j++) if (D.headings[j].lv <= h.lv) { next = D.headings[j]; break; }
-  if (!next) return order[order.length - 1];
-  const idx = order.indexOf(next.first);
-  return order[idx - 1];
-}
-function renderTOC() {
-  const kids = new Map();
-  D.headings.forEach((h, i) => { if (!kids.has(h.p)) kids.set(h.p, []); kids.get(h.p).push(i); });
-  const build = (pi) => (kids.get(pi) || []).map((i) => {
-    const h = D.headings[i];
-    const sub = kids.get(i);
-    const rng = h.first ? `${h.first}–${lastArticleOf(i)}` : '';
-    return `<div class="toc-part"><button class="toc-btn lv${h.lv}" data-h="${i}">${sub ? `<span class="caret" data-toggle="${i}">›</span>` : '<span class="caret"></span>'}<span>${esc(h.t)}</span><span class="rng">${rng}</span></button>${sub ? `<div class="toc-kids" id="tk-${i}" hidden>${build(i)}</div>` : ''}</div>`;
-  }).join('');
-  $('#side-toc').innerHTML = build(-1) + `<p class="side-note">資料來源：全國法規資料庫，修正日期 ${roc(D.meta.modified)}。</p>`;
-}
-function tocExpandTo(hi) {
-  let x = hi;
-  while (x >= 0) {
-    const k = document.getElementById('tk-' + x);
-    if (k) { k.hidden = false; const c = $(`[data-toggle="${x}"]`); if (c) c.classList.add('open'); }
-    x = D.headings[x].p;
+    document.querySelectorAll('#segTheme .seg-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.val === (s.theme || 'paper'))
+    );
+    document.querySelectorAll('#segFont .seg-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.val === (s.font || 'sans'))
+    );
   }
-}
-const trackTOC = debounce(() => {
-  const reader = $('#reader');
-  const top = reader.getBoundingClientRect().top + 80;
-  let cur = -1;
-  for (const el of $$('#reader-inner > h2, #reader-inner > h3, #reader-inner > h4')) {
-    if (el.getBoundingClientRect().top < top) cur = +el.id.slice(2); else break;
-  }
-  $$('.toc-btn.cur').forEach((b) => b.classList.remove('cur'));
-  if (cur >= 0) { const b = $(`.toc-btn[data-h="${cur}"]`); if (b) b.classList.add('cur'); }
-}, 160);
 
-// ---------------------------------------------------------------------------
-// 導覽
-// ---------------------------------------------------------------------------
-function isNarrow() { return matchMedia('(max-width: 1100px)').matches; }
-function setSide(open) {
-  if (!isNarrow()) return;
-  $('#sidebar').classList.toggle('open', open);
-  $('#scrim').hidden = !open;
-}
-function scrollToEl(el) {
-  if (!el) return;
-  el.scrollIntoView({ block: 'start' });
-  // content-visibility 讓遠處元素高度為估計值，渲染後再校正一次
-  requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })));
-  setTimeout(() => el.scrollIntoView({ block: 'start' }), 180);
-}
-function gotoArticle(aid, { open = true, flash = true } = {}) {
-  if (!byId.has(aid)) { toast(`找不到${aidLabel(aid)}`); return; }
-  const el = document.getElementById('a-' + aid);
-  scrollToEl(el);
-  if (flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
-  const a = byId.get(aid);
-  tocExpandTo(a.h);
-  setSide(false);
-  if (open) openDetail(aid);
-}
-function gotoHeading(hi) {
-  scrollToEl(document.getElementById('h-' + hi));
-  setSide(false);
-}
-
-// ---------------------------------------------------------------------------
-// 詳細面板
-// ---------------------------------------------------------------------------
-function openDetail(aid, tab) {
-  if (current && current !== aid) document.getElementById('a-' + current)?.classList.remove('sel');
-  current = aid;
-  if (tab) detailTab = tab;
-  cmpSel = null;
-  document.getElementById('a-' + aid)?.classList.add('sel');
-  $('#detail').hidden = false;
-  try { history.replaceState(null, '', '#a-' + aid); } catch {}
-  renderDetail();
-}
-function closeDetail() {
-  if (current) document.getElementById('a-' + current)?.classList.remove('sel');
-  current = null;
-  $('#detail').hidden = true;
-  try { history.replaceState(null, '', location.pathname + location.search); } catch {}
-}
-function renderDetailText() {
-  const a = byId.get(current);
-  const rec = notes.get(current);
-  const el = $('#d-text');
-  el.dataset.id = current;
-  el.innerHTML = `<div class="atext${settings.pn ? '' : ' no-pn'}">${renderParas(a, rec)}</div>` +
-    (pendingNote(current) ? `<div class="pend-note">${esc(pendingNote(current))}</div>` : '');
-}
-function renderDetail() {
-  if (!current) return;
-  const a = byId.get(current);
-  const rec = notes.get(current);
-  $('#d-no').textContent = aidLabel(current);
-  $('#d-path').textContent = headingPath(a.h).join(' › ');
-  $('#d-star').setAttribute('aria-pressed', rec && rec.star ? 'true' : 'false');
-  renderDetailText();
-  const rc = rulingCount(current), ac = amendCount(current);
-  $('#t-rulings').textContent = rc || '';
-  $('#t-history').textContent = ac || '';
-  const nc = rec ? ((rec.note ? 1 : 0) + (rec.hl ? rec.hl.length : 0) + (rec.ink && rec.ink.strokes && rec.ink.strokes.length ? 1 : 0)) : 0;
-  $('#t-notes').textContent = nc || '';
-  $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === detailTab ? 'true' : 'false'));
-  const body = $('#d-body');
-  if (detailTab === 'rulings') renderRulings(body);
-  else if (detailTab === 'history') renderHistory(body);
-  else renderNotes(body);
-  body.scrollTop = 0;
-}
-
-// ----- 判解・函釋 -----
-function rulingList(aid) {
-  const rec = notes.get(aid) || {};
-  const imp = rec.imp || {};
-  const list = (R && R[aid] ? R[aid] : []).map((r, i) => ({ ...r, key: r.ty + ':' + r.no, idx: i }));
-  for (const it of rec.items || []) list.push({ ...it, ty: 'U', key: 'U:' + it.id, user: true });
-  for (const r of list) r.imp = !!imp[r.key];
-  return list;
-}
-function renderRulings(body) {
-  const all = rulingList(current);
-  const cnt = (f) => all.filter(f).length;
-  const filters = [
-    ['all', '全部', all.length],
-    ['imp', '★ 重要', cnt((r) => r.imp)],
-    ['CJ', '憲法法庭', cnt((r) => r.ty === 'CJ')],
-    ['C', '大法官解釋', cnt((r) => r.ty === 'C')],
-    ['J', '判例', cnt((r) => r.ty === 'J')],
-    ['U', '我的判決・函釋', cnt((r) => r.ty === 'U')],
-  ].filter(([k, , n]) => k === 'all' || k === 'U' || n);
-  if (!filters.some(([k]) => k === rulFilter)) rulFilter = 'all';
-  let list = all.filter((r) => rulFilter === 'all' || (rulFilter === 'imp' ? r.imp : r.ty === rulFilter));
-  const tyOrder = { U: 0, CJ: 1, C: 2, J: 3 };
-  list.sort((a, b) => (b.imp - a.imp) || ((a.no || '').startsWith('廢') - (b.no || '').startsWith('廢')) || (tyOrder[a.ty] - tyOrder[b.ty]) || ((a.idx ?? 0) - (b.idx ?? 0)));
-  const rec = notes.get(current) || {};
-  let html = `<div class="filters">${filters.map(([k, l, n]) => `<button class="fchip" data-rf="${k}" aria-pressed="${rulFilter === k}">${l}<i>${n}</i></button>`).join('')}</div>`;
-  html += `<div class="row-actions" style="margin-bottom:12px"><button class="btn small primary" data-act="add-item">＋ 新增判決／函釋</button>
-    <a class="btn small" href="https://judgment.judicial.gov.tw/FJUD/default.aspx" target="_blank" rel="noopener">司法院裁判書查詢</a>
-    <a class="btn small" href="https://mojlaw.moj.gov.tw/" target="_blank" rel="noopener">法務部函釋查詢</a></div>`;
-  if (!R && !(rec.items && rec.items.length)) html += `<p class="empty">判解資料載入中，或尚未建立（執行 tools/fetch_rulings.py）。</p>`;
-  else if (!list.length) html += `<p class="empty">${rulFilter === 'U' ? '尚無自建資料。可新增實務判決、法務部函釋、民事庭會議決議等，並寫下要旨與個人筆記。' : rulFilter === 'imp' ? '尚未標記重要判解。點判解卡右上角的星號即可標記。' : '本條在全國法規資料庫中沒有相關的解釋或判例。可自行新增實務判決或函釋。'}</p>`;
-  if (all.some((r) => r.ty === 'J')) html += `<p class="callout">判例制度已於民國108年7月4日廢止。依法院組織法第57條之1，未經停止適用之判例，其效力與未經選編為判例之最高法院裁判相同。字號前標「廢」者為已不再援用。</p>`;
-  for (const r of list) html += rulingCard(r, rec);
-  body.innerHTML = html;
-}
-function rulingCard(r, rec) {
-  const isVoid = (r.no || '').startsWith('廢');
-  const typeLabel = r.ty === 'U' ? (r.kind || '其他') : TYPE_LABEL[r.ty];
-  const parts = r.user
-    ? (r.text ? [['要旨', r.text]] : [])
-    : (r.parts || []);
-  const rnote = rec.rnote && rec.rnote[r.key];
-  const partsHTML = parts.map(([lbl, txt]) => `<div class="rpart${txt.length > 220 ? ' clamp' : ''}"><span class="lbl">${esc(lbl)}</span>${renderRich(txt, [], 'ruling')}</div>`).join('');
-  return `<article class="rcard${r.imp ? ' imp' : ''}${isVoid ? ' void' : ''}" data-key="${esc(r.key)}">
-    <div class="rhead"><span class="tpill tp-${r.ty}">${esc(typeLabel)}</span>${isVoid ? '<span class="tpill tp-void">不再援用</span>' : ''}
-      <span class="rno">${esc(isVoid ? r.no.slice(1) : r.no)}</span><span class="rdate">${esc(r.date || '')}</span>
-      <button class="rstar" data-act="imp" aria-pressed="${r.imp}" aria-label="標記重要"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/></svg></button></div>
-    ${partsHTML}
-    ${rnote ? `<div class="rnote">${esc(rnote)}</div>` : ''}
-    <div class="rfoot">
-      ${parts.some(([, t]) => t.length > 220) ? '<button class="linkish" data-act="expand">展開全文</button>' : ''}
-      ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">原文</a>` : ''}
-      ${r.user ? '<button class="linkish" data-act="edit-item">編輯</button>' : `<button class="linkish" data-act="rnote">${rnote ? '編輯筆記' : '加筆記'}</button>`}
-    </div></article>`;
-}
-
-// ----- 新舊對照 -----
-function versionsOf(aid) {
-  return (D.changes[aid] || []).map((h, i) => ({ ...h, i }));
-}
-function histItemFor(d) {
-  return D.histories.find((h) => h.dates.includes(d));
-}
-function renderHistory(body) {
-  const a = byId.get(current);
-  const vs = versionsOf(current);
-  if (vs.length < 2) {
-    body.innerHTML = `<p class="empty">${aidLabel(current)}自${a.since ? roc(a.since) : '制定'}${a.since && a.since <= '19310505' ? '制定' : '增訂'}以來，未曾修正。</p>
-      <p class="callout">新舊對照以全國法規資料庫的歷次版本逐條比對產生；僅標點或個別字的資料庫勘誤不列為修正。</p>`;
-    return;
-  }
-  const pend = D.meta.pending || {};
-  if (!cmpSel || cmpSel.aid !== current) cmpSel = { aid: current, a: vs.length - 2, b: vs.length - 1 };
-  const opt = (sel) => vs.map((v) => `<option value="${v.i}"${v.i === sel ? ' selected' : ''}>${roc(v.d, true)} ${KIND_LABEL[v.k]}${pend[current] === v.d ? '（未施行）' : ''}</option>`).join('');
-  let html = '<ol class="timeline">';
-  for (const v of [...vs].reverse()) {
-    const it = histItemFor(v.d);
-    html += `<li class="tl k-${v.k}${pend[current] === v.d ? ' pend' : ''}"><span class="dot"></span><div><b>${roc(v.d)}</b><small>${KIND_LABEL[v.k]}${pend[current] === v.d ? '・尚未施行' : ''}${it ? `・沿革第 ${it.n} 點` : ''}</small></div>
-      ${v.i > 0 ? `<button class="linkish kind" data-cmp="${v.i}">與前版比較</button>` : '<span class="kind">原始條文</span>'}</li>`;
-  }
-  html += '</ol>';
-  html += `<div class="cmp-ctl"><label for="cmp-b">新</label><select id="cmp-b">${opt(cmpSel.b)}</select>
-    <label for="cmp-a">舊</label><select id="cmp-a">${opt(cmpSel.a)}</select>
-    <span class="segs" role="group" aria-label="顯示方式"><button type="button" data-cm="table" aria-pressed="${cmpMode === 'table'}">對照表</button><button type="button" data-cm="inline" aria-pressed="${cmpMode === 'inline'}">標示差異</button></span></div>`;
-  const A = vs[cmpSel.a], B = vs[cmpSel.b];
-  const older = A.p2 && cmpSel.a < cmpSel.b ? A.p2 : A.p;
-  const dd = diffParas(older, B.p);
-  if (cmpMode === 'table') {
-    html += `<div class="cmp-wrap"><table class="cmp"><thead><tr><th>${cmpSel.b > cmpSel.a ? '修正條文' : '條文'}（${roc(B.d, true)}）</th><th>${cmpSel.b > cmpSel.a ? '修正前條文' : '條文'}（${roc(A.d, true)}）</th></tr></thead>
-      <tbody><tr><td>${dd.new}</td><td>${dd.old}</td></tr></tbody></table></div>`;
-  } else {
-    html += `<div class="inline-diff">${dd.inline}</div>`;
-  }
-  html += `<div class="legend"><span><ins class="d">新增文字</ins></span><span><del class="d">刪除文字</del></span></div>`;
-  const it = histItemFor(B.d);
-  if (it) html += `<div class="hist-item"><b>沿革第 ${it.n} 點</b><br>${esc(it.t)}</div>`;
-  html += `<p class="callout" style="margin-top:12px">修正理由請見<a href="https://lis.ly.gov.tw/lglawc/lglawkm" target="_blank" rel="noopener">立法院法律系統</a>或<a href="https://law.moj.gov.tw/LawClass/LawHistory.aspx?pcode=B0000001" target="_blank" rel="noopener">全國法規資料庫沿革</a>。</p>`;
-  body.innerHTML = html;
-}
-
-// ----- 我的註記 -----
-function allTags() {
-  const s = new Set();
-  notes.forEach((r) => (r.tags || []).forEach((t) => s.add(t)));
-  return [...s].sort();
-}
-function renderNotes(body) {
-  const rec = notes.get(current) || {};
-  const hls = rec.hl || [];
-  const strokes = rec.ink && rec.ink.strokes ? rec.ink.strokes.length : 0;
-  const a = byId.get(current);
-  const qText = (h) => { const sp = splitPara(a.p[h.p] || ''); return sp.body.slice(h.s, h.e); };
-  let html = `<div class="field"><label for="note-text">文字筆記</label>
-    <textarea class="note" id="note-text" placeholder="寫下要件、學說爭議、考點、案例…">${esc(rec.note || '')}</textarea>
-    <span class="saved" id="note-saved">${rec.t ? '上次更新 ' + new Date(rec.t).toLocaleString('zh-TW') : '自動儲存於本機'}</span></div>`;
-  html += `<div class="field"><label for="tag-input">標籤</label>
-    <div class="tags">${(rec.tags || []).map((t) => `<button class="tag" data-act="rm-tag" data-tag="${esc(t)}">${esc(t)} ×</button>`).join('')}</div>
-    <input class="inp" id="tag-input" list="tag-list" placeholder="輸入標籤後按 Enter，例如：考點、爭點、實務見解" enterkeyhint="done">
-    <datalist id="tag-list">${allTags().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></div>`;
-  html += `<div class="field"><span class="lbl">劃線（${hls.length}）</span>`;
-  html += hls.length ? `<ul class="hl-list">${hls.map((h) => `<li><div><span class="q"><mark class="hl hl-${h.c}">${esc(qText(h))}</mark></span>${h.n ? `<span class="n">${esc(h.n)}</span>` : ''}</div>
-      <div class="row-actions"><button class="linkish" data-act="hl-note" data-id="${h.id}">${h.n ? '改註' : '加註'}</button><button class="linkish" data-act="hl-del" data-id="${h.id}" style="color:var(--seal)">刪除</button></div></li>`).join('')}</ul>`
-    : '<p class="empty" style="padding:4px 0">在條文上選取文字，即可用螢光筆劃線或加註。</p>';
-  html += '</div>';
-  html += `<div class="field"><span class="lbl">手寫（${strokes} 筆）</span>
-    <div class="row-actions"><button class="btn small" data-act="ink-on">在條文上手寫</button>${strokes ? '<button class="btn small danger" data-act="ink-clear">清除本條手寫</button>' : ''}</div>
-    ${ink.layoutShifted(current) ? '<p class="ink-warn">版面寬度與書寫時不同，手寫位置可能略有偏移。</p>' : ''}</div>`;
-  body.innerHTML = html;
-  const ta = $('#note-text');
-  const save = debounce(() => {
-    const r = getRec(current, true);
-    r.note = ta.value;
-    saveRec(current).then(() => { $('#note-saved') && ($('#note-saved').textContent = '已儲存'); });
-    refreshArticle(current);
-    refreshChips(current);
-  }, 500);
-  ta.addEventListener('input', () => { $('#note-saved').textContent = '儲存中…'; save(); });
-  const ti = $('#tag-input');
-  ti.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
-      e.preventDefault();
-      const v = ti.value.trim().replace(/^#/, '');
-      if (!v) return;
-      const r = getRec(current, true);
-      r.tags = Array.from(new Set([...(r.tags || []), ...v.split(/[,，、\s]+/).filter(Boolean)]));
-      saveRec(current);
-      renderNotes(body);
-      $('#tag-input').focus();
-    }
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 劃線
-// ---------------------------------------------------------------------------
-let pendingSel = null; // {aid, parts:[{p,s,e}]}
-let activeHl = null;   // {aid, id}
-
-function offsetIn(pt, node, off) {
-  const r = document.createRange();
-  r.selectNodeContents(pt);
-  try { r.setEnd(node, off); } catch { return null; }
-  return r.toString().length;
-}
-function captureSelection() {
-  const sel = window.getSelection();
-  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
-  const range = sel.getRangeAt(0);
-  const host = (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)?.closest('[data-id]');
-  if (!host || !(host.classList.contains('art') || host.id === 'd-text')) return null;
-  const aid = host.dataset.id;
-  const parts = [];
-  for (const pt of $$('.pt', host)) {
-    if (!range.intersectsNode(pt)) continue;
-    const len = pt.textContent.length;
-    let s = 0, e = len;
-    if (pt.contains(range.startContainer)) s = offsetIn(pt, range.startContainer, range.startOffset) ?? 0;
-    if (pt.contains(range.endContainer)) e = offsetIn(pt, range.endContainer, range.endOffset) ?? len;
-    if (e > s) parts.push({ p: +pt.dataset.p, s, e });
-  }
-  if (!parts.length) return null;
-  return { aid, parts, rect: range.getBoundingClientRect() };
-}
-function showPop(rect, forExisting, noteText, num) {
-  const pop = $('#hl-pop');
-  pop.hidden = false;
-  $('[data-hl="del"]', pop).hidden = !forExisting;
-  const pn = $('#pop-note');
-  pn.hidden = !noteText;
-  pn.innerHTML = noteText ? `${num ? `<b>${circ(num)}</b>` : ''}${esc(noteText)}` : '';
-  $('[data-hl="note"]', pop).textContent = noteText ? '改註' : '加註';
-  const pw = pop.offsetWidth, ph = pop.offsetHeight;
-  let x = rect.left + rect.width / 2 - pw / 2;
-  let y = rect.bottom + 10;
-  if (y + ph > innerHeight - 70) y = rect.top - ph - 10;
-  x = Math.max(8, Math.min(innerWidth - pw - 8, x));
-  y = Math.max(8, y);
-  pop.style.left = x + 'px';
-  pop.style.top = y + 'px';
-}
-function hidePop() { $('#hl-pop').hidden = true; pendingSel = null; activeHl = null; }
-
-const onSelChange = debounce(() => {
-  if (ink.active) return;
-  const c = captureSelection();
-  if (c) { pendingSel = c; activeHl = null; showPop(c.rect, false, '', 0); }
-  else if (!activeHl && !$('#hl-pop').matches(':hover')) $('#hl-pop').hidden = true;
-}, 280);
-
-function applyHighlight(color, withNote) {
-  if (activeHl) {
-    const r = getRec(activeHl.aid, true);
-    const h = (r.hl || []).find((x) => x.id === activeHl.id);
-    if (!h) return hidePop();
-    if (color === 'del') r.hl = r.hl.filter((x) => x.id !== h.id);
-    else if (color === 'note') { const { aid, id } = activeHl; hidePop(); return editHlNote(aid, id); }
-    else h.c = color;
-    const aid = activeHl.aid;
-    saveRec(aid); refreshArticle(aid); refreshChips(aid);
-    if (current === aid && detailTab === 'notes') renderDetail();
-    return hidePop();
-  }
-  if (!pendingSel) return;
-  const { aid, parts } = pendingSel;
-  const r = getRec(aid, true);
-  r.hl = r.hl || [];
-  const ids = [];
-  for (const pt of parts) {
-    const h = { id: uid(), p: pt.p, s: pt.s, e: pt.e, c: color === 'note' ? 'y' : color };
-    r.hl.push(h);
-    ids.push(h.id);
-  }
-  window.getSelection()?.removeAllRanges();
-  saveRec(aid); refreshArticle(aid); refreshChips(aid);
-  if (current === aid) renderDetail();
-  hidePop();
-  if (withNote) editHlNote(aid, ids[ids.length - 1]);
-}
-
-// ---------------------------------------------------------------------------
-// 對話框
-// ---------------------------------------------------------------------------
-function modal({ title, body, buttons, onOpen }) {
-  const dlg = $('#modal');
-  $('#modal-title').textContent = title;
-  $('#modal-body').innerHTML = body;
-  const foot = $('#modal-foot');
-  foot.innerHTML = '';
-  for (const b of buttons || []) {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'btn ' + (b.cls || '');
-    el.textContent = b.label;
-    el.addEventListener('click', async () => {
-      const keep = b.onClick ? await b.onClick() : false;
-      if (keep !== true) dlg.close();
-    });
-    foot.appendChild(el);
-  }
-  if (!dlg.open) dlg.showModal();
-  onOpen && onOpen($('#modal-body'));
-}
-function editHlNote(aid, id) {
-  const r = getRec(aid, true);
-  const h = (r.hl || []).find((x) => x.id === id);
-  if (!h) return;
-  const sp = splitPara(byId.get(aid).p[h.p] || '');
-  modal({
-    title: `${aidLabel(aid)}・劃線註記`,
-    body: `<p class="callout" style="font-family:var(--font-law);font-size:15px">「${esc(sp.body.slice(h.s, h.e))}」</p>
-      <textarea class="note" id="m-hlnote" placeholder="這段文字的說明、要件或爭點">${esc(h.n || '')}</textarea>`,
-    buttons: [
-      { label: '取消' },
-      { label: '儲存', cls: 'primary', onClick: () => { h.n = $('#m-hlnote').value.trim(); saveRec(aid); refreshArticle(aid); if (current === aid) renderDetail(); toast('已儲存註記'); } },
-    ],
-    onOpen: () => $('#m-hlnote').focus(),
-  });
-}
-function editItem(aid, item) {
-  const isNew = !item;
-  item = item || { id: uid(), kind: '判決', no: '', date: '', text: '', url: '' };
-  modal({
-    title: isNew ? `${aidLabel(aid)}・新增判決／函釋` : '編輯判決／函釋',
-    body: `<div class="form-grid">
-      <div class="field"><label for="m-kind">類型</label><select class="inp" id="m-kind">${USER_KINDS.map((k) => `<option${k === item.kind ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
-      <div class="field"><label for="m-date">日期</label><input class="inp" id="m-date" value="${esc(item.date)}" placeholder="例：112年03月24日"></div>
-      <div class="field full"><label for="m-no">字號</label><input class="inp" id="m-no" value="${esc(item.no)}" placeholder="例：最高法院112年度台上字第1234號判決／法務部○年○月○日法律字第○號函"></div>
-      <div class="field full"><label for="m-text">要旨</label><textarea class="note" id="m-text" placeholder="判決要旨或函釋內容">${esc(item.text)}</textarea></div>
-      <div class="field full"><label for="m-url">原文連結（選填）</label><input class="inp" id="m-url" type="url" value="${esc(item.url)}" placeholder="https://"></div></div>`,
-    buttons: [
-      ...(isNew ? [] : [{ label: '刪除', cls: 'danger', onClick: () => {
-        const r = getRec(aid, true);
-        r.items = (r.items || []).filter((x) => x.id !== item.id);
-        saveRec(aid); refreshChips(aid); renderDetail(); toast('已刪除');
-      } }]),
-      { label: '取消' },
-      { label: '儲存', cls: 'primary', onClick: () => {
-        const no = $('#m-no').value.trim();
-        if (!no) { toast('請填寫字號'); return true; }
-        Object.assign(item, { kind: $('#m-kind').value, no, date: $('#m-date').value.trim(), text: $('#m-text').value.trim(), url: $('#m-url').value.trim() });
-        const r = getRec(aid, true);
-        r.items = r.items || [];
-        if (isNew) r.items.push(item);
-        saveRec(aid); refreshChips(aid);
-        rulFilter = isNew ? 'U' : rulFilter;
-        renderDetail(); toast('已儲存');
-      } },
-    ],
-    onOpen: () => $('#m-no').focus(),
-  });
-}
-function editRulingNote(aid, key) {
-  const r = getRec(aid, true);
-  r.rnote = r.rnote || {};
-  modal({
-    title: `${key.split(':').slice(1).join(':')}・筆記`,
-    body: `<textarea class="note" id="m-rnote" placeholder="這則判解的重點、與本條的關係…">${esc(r.rnote[key] || '')}</textarea>`,
-    buttons: [{ label: '取消' }, { label: '儲存', cls: 'primary', onClick: () => {
-      const v = $('#m-rnote').value.trim();
-      if (v) r.rnote[key] = v; else delete r.rnote[key];
-      saveRec(aid); renderDetail();
-    } }],
-    onOpen: () => $('#m-rnote').focus(),
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 搜尋與我的註記
-// ---------------------------------------------------------------------------
-function showSide(which) {
-  $$('.seg button').forEach((b) => b.setAttribute('aria-selected', b.dataset.side === which ? 'true' : 'false'));
-  ['toc', 'search', 'mine'].forEach((k) => { $('#side-' + k).hidden = k !== which; });
-  if (which === 'mine') renderMine();
-}
-function snippet(text, terms, len = 70) {
-  const i = text.indexOf(terms[0]);
-  const s = Math.max(0, i - 20);
-  let out = esc((s > 0 ? '…' : '') + text.slice(s, s + len) + (s + len < text.length ? '…' : ''));
-  for (const t of terms) out = out.split(esc(t)).join(`<mark class="q">${esc(t)}</mark>`);
-  return out;
-}
-function doSearch(q) {
-  q = q.trim();
-  const box = $('#side-search');
-  if (!q) { box.innerHTML = '<p class="side-note">輸入關鍵字搜尋條文、判解與你的註記；輸入條號（例如 184、184-1、第一百八十四條）可直接跳到該條。</p>'; return; }
-  const terms = q.split(/\s+/).filter(Boolean);
-  const has = (t) => terms.every((x) => t.includes(x));
-  let html = '';
-  const arts = [];
-  for (const a of D.articles) { const t = a.p.join(''); if (has(t)) arts.push([a.id, t]); }
-  const mine = [];
-  notes.forEach((r, aid) => {
-    const t = [r.note || '', ...(r.tags || []), ...(r.hl || []).map((h) => h.n || ''), ...(r.items || []).map((i) => i.no + i.text), ...Object.values(r.rnote || {})].join(' ');
-    if (has(t)) mine.push([aid, t]);
-  });
-  const ruls = [];
-  if (R) for (const aid in R) for (const r of R[aid]) {
-    const t = r.no + ' ' + (r.parts || []).map((p) => p[1]).join(' ');
-    if (has(t)) ruls.push([aid, r, t]);
-  }
-  const jump = parseAidInput(q);
-  if (jump && byId.has(jump)) html += `<button class="res" data-goto="${jump}"><b>跳到${aidLabel(jump)}</b><span>${esc(byId.get(jump).p.join('').slice(0, 60))}…</span></button>`;
-  html += `<div class="res-group">條文 ${arts.length}</div>`;
-  html += arts.slice(0, 150).map(([aid, t]) => `<button class="res" data-goto="${aid}"><b>${aidLabel(aid)}</b><span>${snippet(t, terms)}</span></button>`).join('');
-  if (mine.length) {
-    html += `<div class="res-group">我的註記 ${mine.length}</div>`;
-    html += mine.map(([aid, t]) => `<button class="res" data-goto="${aid}" data-tab="notes"><b>${aidLabel(aid)}</b><span>${snippet(t, terms)}</span></button>`).join('');
-  }
-  if (R) {
-    html += `<div class="res-group">判解 ${ruls.length}</div>`;
-    html += ruls.slice(0, 120).map(([aid, r, t]) => `<button class="res" data-goto="${aid}" data-tab="rulings"><b>${esc(r.no)}・${aidLabel(aid)}</b><span>${snippet(t, terms)}</span></button>`).join('');
-  }
-  box.innerHTML = html;
-}
-let mineFilter = 'all';
-function renderMine() {
-  const rows = [];
-  for (const aid of order) {
-    const r = notes.get(aid);
-    if (!r || isEmptyRec(r)) continue;
-    const f = {
-      star: !!r.star, note: !!r.note, hl: !!(r.hl && r.hl.length), ink: !!(r.ink && r.ink.strokes && r.ink.strokes.length),
-      item: !!(r.items && r.items.length) || !!(r.imp && Object.keys(r.imp).length),
-    };
-    rows.push({ aid, r, f });
-  }
-  const tags = allTags();
-  const flt = [['all', '全部'], ['star', '★ 書籤'], ['note', '筆記'], ['hl', '劃線'], ['ink', '手寫'], ['item', '判解']];
-  let list = rows.filter(({ r, f }) => mineFilter === 'all' || (mineFilter.startsWith('#') ? (r.tags || []).includes(mineFilter.slice(1)) : f[mineFilter]));
-  let html = `<div class="mine-filter">${flt.map(([k, l]) => `<button class="fchip" data-mf="${k}" aria-pressed="${mineFilter === k}">${l}</button>`).join('')}${tags.map((t) => `<button class="fchip" data-mf="#${esc(t)}" aria-pressed="${mineFilter === '#' + t}">#${esc(t)}</button>`).join('')}</div>`;
-  if (!list.length) html += `<p class="side-note">${rows.length ? '沒有符合的註記。' : '還沒有註記。點條號開啟條文，即可加書籤、寫筆記、劃線，或開啟手寫模式用 Apple Pencil 直接在條文上書寫。'}</p>`;
-  html += list.map(({ aid, r, f }) => {
-    const bits = [f.star && '★', f.note && '筆記', f.hl && `劃線 ${r.hl.length}`, f.ink && '手寫', r.items && r.items.length && `自建 ${r.items.length}`, r.imp && Object.keys(r.imp).length && `重要判解 ${Object.keys(r.imp).length}`].filter(Boolean).join('・');
-    return `<button class="res" data-goto="${aid}" data-tab="notes"><b>${aidLabel(aid)}</b> <small style="color:var(--faint)">${bits}</small><span>${esc(r.note || (r.tags || []).map((t) => '#' + t).join(' ') || byId.get(aid).p.join('').slice(0, 60))}</span></button>`;
-  }).join('');
-  $('#side-mine').innerHTML = html;
-}
-
-// ---------------------------------------------------------------------------
-// 設定、備份
-// ---------------------------------------------------------------------------
-function applySettings() {
-  const root = document.documentElement;
-  if (settings.theme === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
-  root.style.setProperty('--law-size', settings.size + 'px');
-  root.style.setProperty('--law-lh', settings.lh);
-  $('#reader-inner').classList.toggle('no-pn', !settings.pn);
-  document.body.classList.toggle('side-tap', settings.side === 'tap');
-  requestAnimationFrame(() => ink.redrawAll());
-}
-function exportData() {
-  const data = { app: 'civil-code-notes', version: 1, exported: new Date().toISOString(), settings, notes: Object.fromEntries(notes) };
-  return JSON.stringify(data);
-}
-async function importData(text, replace) {
-  const data = JSON.parse(text);
-  if (!data || data.app !== 'civil-code-notes' || !data.notes) throw new Error('不是民法註記本的備份檔');
-  if (replace) { await store.clearAll(); notes.clear(); }
-  for (const [aid, rec] of Object.entries(data.notes)) {
-    if (!byId.has(aid)) continue;
-    if (!replace && notes.has(aid)) {
-      const cur = notes.get(aid);
-      const merged = { ...rec, ...cur };
-      merged.note = [cur.note, rec.note].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join('\n\n');
-      merged.tags = Array.from(new Set([...(cur.tags || []), ...(rec.tags || [])]));
-      const byIdMerge = (a = [], b = []) => { const m = new Map(); [...b, ...a].forEach((x) => m.set(x.id, x)); return [...m.values()]; };
-      merged.hl = byIdMerge(cur.hl, rec.hl);
-      merged.items = byIdMerge(cur.items, rec.items);
-      merged.imp = { ...(rec.imp || {}), ...(cur.imp || {}) };
-      merged.rnote = { ...(rec.rnote || {}), ...(cur.rnote || {}) };
-      if (rec.ink && cur.ink) merged.ink = { ...cur.ink, strokes: [...(cur.ink.strokes || []), ...(rec.ink.strokes || [])] };
-      merged.star = cur.star || rec.star;
-      notes.set(aid, merged);
-    } else notes.set(aid, rec);
-    await saveRec(aid);
-  }
-  if (data.settings && replace) { settings = { ...settings, ...data.settings }; await saveSettings(); applySettings(); }
-  renderReader();
-  if (current) renderDetail();
-}
-function openSettings() {
-  const seg = (key, opts) => `<span class="segs" role="group">${opts.map(([v, l]) => `<button type="button" data-set="${key}" data-val="${v}" aria-pressed="${String(settings[key]) === String(v)}">${l}</button>`).join('')}</span>`;
-  const n = [...notes.values()].filter((r) => !isEmptyRec(r)).length;
-  modal({
-    title: '設定與備份',
-    body: `
-      <div class="set-h">閱讀</div>
-      <div class="set-row"><span class="l">主題</span>${seg('theme', [['system', '系統'], ['light', '淺色'], ['sepia', '護眼'], ['dark', '深色']])}</div>
-      <div class="set-row"><span class="l">字級<small id="size-val">${settings.size}px</small></span><span class="segs"><button type="button" data-size="-1">A−</button><button type="button" data-size="1">A＋</button></span></div>
-      <div class="set-row"><span class="l">行距</span>${seg('lh', [['1.7', '緊'], ['1.9', '中'], ['2.2', '鬆']])}</div>
-      <div class="set-row"><span class="l">項次標示<small>以 Ⅰ Ⅱ Ⅲ 標示同條各項</small></span>${seg('pn', [['true', '顯示'], ['false', '隱藏']])}</div>
-      <div class="set-row"><span class="l">註記顯示<small>旁註：顯示在條文旁（螢幕窄時顯示在該段下方）；點選：點螢光文字才顯示</small></span>${seg('side', [['margin', '旁註'], ['tap', '點選']])}</div>
-      <div class="set-row"><span class="l">判解／修正標記</span>${seg('chips', [['true', '顯示'], ['false', '隱藏']])}</div>
-      <div class="set-h">備份（註記只存在這台裝置）</div>
-      <div class="set-row"><span class="l">目前共有 ${n} 條有註記<small id="persist-state">儲存方式：${store.storageMode() === 'idb' ? 'IndexedDB' : store.storageMode() === 'ls' ? 'localStorage' : '暫存（關閉後消失）'}</small></span>
-        <span class="row-actions"><button type="button" class="btn small" data-act="export">匯出備份</button><button type="button" class="btn small" data-act="copy-export">複製</button></span></div>
-      <div class="set-row"><span class="l">匯入備份<small>可選檔案或貼上 JSON</small></span>
-        <span class="row-actions"><label class="btn small" for="imp-file">選擇檔案</label><input type="file" id="imp-file" accept=".json,application/json" hidden></span></div>
-      <textarea class="json" id="imp-text" placeholder="或在此貼上備份 JSON"></textarea>
-      <div class="row-actions" style="margin-top:8px"><button type="button" class="btn small" data-act="imp-merge">合併匯入</button><button type="button" class="btn small" data-act="imp-replace">取代現有註記</button></div>
-      <div class="set-h">資料</div>
-      <div class="meta-list">民法條文：${esc(D.meta.source)}，法規修正日期 ${roc(D.meta.modified)}，資料庫更新 ${esc(D.meta.sourceUpdate)}。<br>
-        新舊對照：比對全國法規資料庫歷次版本（${D.versions.length} 個版本）。<br>
-        判解：全國法規資料庫各條「憲法法庭裁判」「大法官解釋」「判例」${R ? `，共 ${Object.values(R).reduce((s, v) => s + v.length, 0)} 筆` : '（未載入）'}。<br>
-        ${esc(D.meta.effectiveNote)}<br>
-        本工具供學習參考，正式引用請以官方公布之法規與裁判全文為準。</div>
-      <div class="set-h">危險區域</div>
-      <div class="row-actions"><input class="inp" id="wipe-confirm" placeholder="輸入「清除」以刪除全部註記" style="max-width:260px"><button type="button" class="btn small danger" data-act="wipe">刪除全部註記</button></div>`,
-    buttons: [{ label: '完成', cls: 'primary' }],
-    onOpen: (body) => {
-      body.onclick = async (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        if (b.dataset.set) {
-          const k = b.dataset.set, v = b.dataset.val;
-          settings[k] = (k === 'theme' || k === 'side') ? v : k === 'lh' ? +v : v === 'true';
-          $$(`[data-set="${k}"]`, body).forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-          saveSettings(); applySettings();
-          if (k === 'chips' || k === 'pn' || k === 'side') { renderReader(); if (current) renderDetail(); }
-        } else if (b.dataset.size) {
-          settings.size = Math.max(14, Math.min(28, settings.size + +b.dataset.size));
-          $('#size-val').textContent = settings.size + 'px';
-          saveSettings(); applySettings();
-        } else if (b.dataset.act === 'export') {
-          const blob = new Blob([exportData()], { type: 'application/json' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = `民法註記備份-${new Date().toISOString().slice(0, 10)}.json`;
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-          toast('已匯出備份檔；若沒有下載，請改用「複製」');
-        } else if (b.dataset.act === 'copy-export') {
-          const txt = exportData();
-          try { await navigator.clipboard.writeText(txt); toast('已複製備份 JSON'); }
-          catch { const t = $('#imp-text'); t.value = txt; t.select(); toast('請手動複製下方文字'); }
-        } else if (b.dataset.act === 'imp-merge' || b.dataset.act === 'imp-replace') {
-          const txt = $('#imp-text').value.trim();
-          if (!txt) { toast('請先選擇檔案或貼上 JSON'); return; }
-          try { await importData(txt, b.dataset.act === 'imp-replace'); toast('匯入完成'); $('#modal').close(); }
-          catch (err) { toast('匯入失敗：' + err.message); }
-        } else if (b.dataset.act === 'wipe') {
-          if ($('#wipe-confirm').value.trim() !== '清除') { toast('請先輸入「清除」'); return; }
-          await store.clearAll(); notes.clear(); await saveSettings();
-          renderReader(); if (current) renderDetail(); toast('已刪除全部註記'); $('#modal').close();
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.AndroidBridge) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'CACHE_PROGRESS') {
+          const { done, total } = e.data;
+          const desc = $('offlineCacheDesc');
+          if (done >= total) {
+            desc.textContent = `已完成！全部法規、判解與立法理由（${total} 個檔案）均已離線快取，可單獨離線使用`;
+            showToast(`✅ 全部 ${app.catalog.length} 部法規已離線快取完成`);
+          } else {
+            desc.textContent = `正在快取法規... (${done} / ${total})`;
+          }
         }
-      };
-      $('#imp-file').onchange = async (e) => {
-        const f = e.target.files[0];
-        if (f) { $('#imp-text').value = await f.text(); toast('已讀取檔案，請選擇合併或取代'); }
-      };
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 手寫
-// ---------------------------------------------------------------------------
-const ink = new Ink({
-  getRec,
-  saveRec,
-  onChange: (aid) => { refreshChips(aid); if (current === aid && detailTab === 'notes') renderDetail(); },
-});
-function setInk(on) {
-  ink.setActive(on);
-  $('#btn-ink').setAttribute('aria-pressed', on ? 'true' : 'false');
-  $('#inkbar').hidden = !on;
-  if (on) { hidePop(); window.getSelection()?.removeAllRanges(); toast('手寫模式：用 Apple Pencil 在條文上書寫'); }
-}
-function bindInkbar() {
-  const bar = $('#inkbar');
-  bar.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.dataset.tool) {
-      ink.tool = b.dataset.tool;
-      if (b.dataset.color) ink.color = b.dataset.color;
-      $$('[data-tool]', bar).forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-    } else if (b.dataset.act === 'width') {
-      ink.width = WIDTHS[(WIDTHS.indexOf(ink.width) + 1) % WIDTHS.length];
-      b.textContent = ink.width;
-    } else if (b.dataset.act === 'undo') {
-      if (!ink.undoLast()) toast('沒有可復原的筆畫');
-    } else if (b.dataset.act === 'finger') {
-      ink.finger = !ink.finger;
-      b.setAttribute('aria-pressed', ink.finger ? 'true' : 'false');
-      document.body.classList.toggle('finger', ink.finger);
-      toast(ink.finger ? '手指也可書寫（捲動請用兩指）' : '只有 Apple Pencil 可書寫');
-    } else if (b.dataset.act === 'done') setInk(false);
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 事件
-// ---------------------------------------------------------------------------
-function bind() {
-  $('#btn-nav').onclick = () => setSide(!$('#sidebar').classList.contains('open'));
-  $('#scrim').onclick = () => setSide(false);
-  $('#btn-settings').onclick = openSettings;
-  $('#btn-ink').onclick = () => setInk(!ink.active);
-  $('#d-close').onclick = closeDetail;
-  $('#d-prev').onclick = () => { const i = order.indexOf(current); if (i > 0) gotoArticle(order[i - 1], { flash: false }); };
-  $('#d-next').onclick = () => { const i = order.indexOf(current); if (i < order.length - 1) gotoArticle(order[i + 1], { flash: false }); };
-  $('#d-star').onclick = () => {
-    const r = getRec(current, true);
-    r.star = !r.star;
-    saveRec(current); refreshChips(current);
-    $('#d-star').setAttribute('aria-pressed', r.star ? 'true' : 'false');
-    toast(r.star ? '已加入書籤' : '已移除書籤');
-  };
-  $$('.seg button').forEach((b) => { b.onclick = () => showSide(b.dataset.side); });
-  $$('.tabs button').forEach((b) => { b.onclick = () => { detailTab = b.dataset.tab; renderDetail(); }; });
-
-  // 搜尋
-  const q = $('#q');
-  const run = debounce(() => { showSide('search'); doSearch(q.value); }, 220);
-  q.addEventListener('input', () => { if (q.value.trim()) run(); });
-  q.addEventListener('focus', () => { if (q.value.trim()) { showSide('search'); setSide(true); } });
-  $('#search-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const jump = parseAidInput(q.value);
-    if (jump && byId.has(jump)) { gotoArticle(jump); q.blur(); return; }
-    showSide('search'); doSearch(q.value); setSide(true); q.blur();
-  });
-
-  // 目錄
-  $('#side-toc').addEventListener('click', (e) => {
-    const tg = e.target.closest('[data-toggle]');
-    const btn = e.target.closest('.toc-btn');
-    if (!btn) return;
-    const hi = +btn.dataset.h;
-    const kids = document.getElementById('tk-' + hi);
-    if (tg || (kids && kids.hidden && D.headings[hi].lv === 0)) {
-      if (kids) { kids.hidden = !kids.hidden; $(`[data-toggle="${hi}"]`)?.classList.toggle('open', !kids.hidden); }
-      if (tg) return;
+      });
     }
-    gotoHeading(hi);
-  });
-
-  // 結果清單
-  for (const id of ['#side-search', '#side-mine']) {
-    $(id).addEventListener('click', (e) => {
-      const mf = e.target.closest('[data-mf]');
-      if (mf) { mineFilter = mf.dataset.mf; renderMine(); return; }
-      const b = e.target.closest('[data-goto]');
-      if (!b) return;
-      if (b.dataset.tab) detailTab = b.dataset.tab;
-      gotoArticle(b.dataset.goto);
-    });
   }
 
-  // 閱讀區
-  const reader = $('#reader');
-  reader.addEventListener('scroll', () => { trackTOC(); if (!$('#hl-pop').hidden && !pendingSel) hidePop(); }, { passive: true });
-  const clickArticle = (e) => {
-    if (ink.active) return;
-    const go = e.target.closest('[data-goto]');
-    if (go) { e.preventDefault(); gotoArticle(go.dataset.goto); return; }
-    const op = e.target.closest('[data-open]');
-    if (op) { openDetail(op.dataset.open, op.dataset.tab); return; }
-    const hl = e.target.closest('.hl[data-hl]');
-    const sel = window.getSelection();
-    if (hl && (!sel || sel.isCollapsed)) {
-      const host = hl.closest('[data-id]');
-      activeHl = { aid: host.dataset.id, id: hl.dataset.hl };
-      pendingSel = null;
-      const rec = getRec(activeHl.aid);
-      const h = rec && (rec.hl || []).find((x) => x.id === activeHl.id);
-      showPop(hl.getBoundingClientRect(), true, h && h.n, h && h.n ? noteNumbers(rec).get(h.id) : 0);
+  async function checkServer() {
+    const info = await Storage.checkLocalServer();
+    if (!info) return;
+    app.serverInfo = info;
+    const box = $('localServerBox');
+    box.style.display = 'block';
+    const lanUrl = info.lanUrl || location.origin;
+    $('localServerUrl').innerHTML = `iPad 同 Wi-Fi 連線網址：<strong style="user-select:all;">${Engine.escapeHTML(lanUrl)}</strong>`;
+    if (info.qrSvg) {
+      $('ipadQrWrap').innerHTML = `
+        <div style="display:inline-block;padding:10px;background:#fff;border-radius:10px;border:1px solid var(--border);">
+          ${info.qrSvg}
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">iPad 相機掃描此 QR Code 即可直接開啟</div>
+      `;
+    }
+  }
+
+  // =========================================================================
+  // Sidebar: 56 Laws / TOC / Study Dashboard
+  // =========================================================================
+  function renderSidebar() {
+    document.querySelectorAll('.sidebar-tab').forEach((b) =>
+      b.classList.toggle('active', b.dataset.stab === app.sidebarTab)
+    );
+    elSidebarFilterWrap.style.display = app.sidebarTab === 'laws' ? 'block' : 'none';
+
+    if (app.sidebarTab === 'laws') renderLawsList();
+    else if (app.sidebarTab === 'toc') renderLawTOC();
+    else if (app.sidebarTab === 'rulings') renderRulingsSidebar();
+    else renderStudyDashboard();
+  }
+
+  function renderLawsList() {
+    const q = (elSidebarLawFilter.value || '').trim().toLowerCase();
+    const grouped = new Map();
+    CATEGORY_ORDER.forEach((c) => grouped.set(c, []));
+
+    for (const law of app.catalog) {
+      if (q) {
+        const hay = `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${law.category}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      if (!grouped.has(law.category)) grouped.set(law.category, []);
+      grouped.get(law.category).push(law);
+    }
+
+    const parts = [];
+    for (const [cat, list] of grouped.entries()) {
+      if (list.length === 0) continue;
+      const isClosed = !q && app.closedCats.has(cat);
+      parts.push(`<div class="cat-group${isClosed ? ' closed' : ''}" data-cat="${Engine.escapeHTML(cat)}">`);
+      parts.push(`
+        <button class="cat-header" data-toggle-cat="${Engine.escapeHTML(cat)}">
+          <span>${Engine.escapeHTML(cat)} (${list.length})</span>
+          <span class="cat-chevron">▼</span>
+        </button>
+      `);
+      parts.push('<div class="cat-list">');
+      for (const law of list) {
+        const active = app.currentLaw && app.currentLaw.id === law.id ? ' active' : '';
+        const sc = Storage.getLawStudyCount(law.id);
+        const badge = sc > 0 ? `<span class="study-dot" title="已畫線/註解/書籤條數">${sc}</span>` : '';
+        parts.push(`
+          <button class="law-nav-item${active}" data-open-law="${law.id}">
+            <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
+            <span class="law-nav-meta">${badge}<span>${law.activeCount}條</span></span>
+          </button>
+        `);
+      }
+      parts.push('</div></div>');
+    }
+
+    elSidebarBody.innerHTML = parts.length
+      ? parts.join('')
+      : '<div class="empty-hint">找不到符合的法規名稱</div>';
+  }
+
+  function renderLawTOC() {
+    if (!app.currentLaw) {
+      elSidebarBody.innerHTML = '<div class="empty-hint">請先選擇一部法規</div>';
       return;
     }
-    const sn = e.target.closest('[data-sn]');
-    if (sn) {
-      const host = sn.closest('[data-id]');
-      editHlNote(host.dataset.id, sn.dataset.sn);
+    const chapters = app.currentLaw.chapters || [];
+    if (chapters.length === 0) {
+      elSidebarBody.innerHTML = `<div class="empty-hint">《${Engine.escapeHTML(app.currentLaw.name)}》無分編章節，共有 ${app.currentLaw.activeCount} 條有效條文。</div>`;
+      return;
     }
-  };
-  reader.addEventListener('click', clickArticle);
-  $('#d-text').addEventListener('click', clickArticle);
-  document.addEventListener('selectionchange', onSelChange);
-  $('#hl-pop').addEventListener('pointerdown', (e) => e.preventDefault()); // 保留選取
-  $('#hl-pop').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-hl]');
-    if (!b) return;
-    const v = b.dataset.hl;
-    if (v === 'note') applyHighlight('note', true);
-    else applyHighlight(v, false);
-  });
-  document.addEventListener('pointerdown', (e) => {
-    if (!$('#hl-pop').hidden && !e.target.closest('#hl-pop') && !e.target.closest('.hl')) {
-      setTimeout(() => { const s = window.getSelection(); if (!s || s.isCollapsed) hidePop(); }, 10);
+    // Determine relative indent levels
+    const uniqueIndents = Array.from(new Set(chapters.map((c) => c.indent))).sort((a, b) => a - b);
+    const parts = chapters.map((c) => {
+      const lvl = Math.min(3, Math.max(0, uniqueIndents.indexOf(c.indent)));
+      return `<button class="toc-item lvl-${lvl}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}</button>`;
+    });
+    elSidebarBody.innerHTML = parts.join('');
+  }
+
+  function renderStudyDashboard() {
+    const filterBtns = [
+      ['all', '全部'],
+      ['bookmarks', '★ 書籤'],
+      ['notes', '📝 註解'],
+      ['stickies', '📌 便利貼'],
+      ['attachments', '🎨 手繪／心智圖'],
+      ['issues', '💡 問題意識'],
+      ['links', '🔗 自訂連結'],
+      ...Palette.COLORS.map((c) => [c.id, `<span class="color-dot mini c-${c.id}"></span>${Engine.escapeHTML(Palette.label(c.id))}`])
+    ];
+
+    const st = Storage.state;
+    const keys = new Set();
+    const f = app.studyFilter;
+
+    if (f === 'all' || f === 'bookmarks') {
+      for (const k of Object.keys(st.bookmarks)) keys.add(k);
     }
-  });
-
-  // 詳細面板內容
-  $('#d-body').addEventListener('click', (e) => {
-    const b = e.target.closest('button, [data-goto]');
-    if (!b) return;
-    if (b.dataset.goto) { e.preventDefault(); gotoArticle(b.dataset.goto); return; }
-    if (b.dataset.rf) { rulFilter = b.dataset.rf; renderDetail(); return; }
-    if (b.dataset.cm) { cmpMode = b.dataset.cm; renderHistory($('#d-body')); return; }
-    if (b.dataset.cmp) { const i = +b.dataset.cmp; cmpSel = { aid: current, a: i - 1, b: i }; renderHistory($('#d-body')); return; }
-    const card = b.closest('.rcard');
-    const act = b.dataset.act;
-    if (act === 'add-item') editItem(current);
-    else if (act === 'imp' && card) {
-      const r = getRec(current, true);
-      r.imp = r.imp || {};
-      const k = card.dataset.key;
-      if (r.imp[k]) delete r.imp[k]; else r.imp[k] = 1;
-      saveRec(current); renderDetail();
-    } else if (act === 'expand' && card) {
-      $$('.rpart.clamp', card).forEach((p) => p.classList.remove('clamp'));
-      b.remove();
-    } else if (act === 'rnote' && card) editRulingNote(current, card.dataset.key);
-    else if (act === 'edit-item' && card) {
-      const id = card.dataset.key.slice(2);
-      editItem(current, (getRec(current).items || []).find((x) => x.id === id));
-    } else if (act === 'rm-tag') {
-      const r = getRec(current, true);
-      r.tags = (r.tags || []).filter((t) => t !== b.dataset.tag);
-      saveRec(current); renderDetail();
-    } else if (act === 'hl-note') editHlNote(current, b.dataset.id);
-    else if (act === 'hl-del') {
-      const r = getRec(current, true);
-      r.hl = (r.hl || []).filter((h) => h.id !== b.dataset.id);
-      saveRec(current); refreshArticle(current); refreshChips(current); renderDetail();
-    } else if (act === 'ink-on') {
-      setInk(true);
-      if (isNarrow() && matchMedia('(max-width: 760px)').matches) closeDetail();
-      gotoArticle(current, { open: false });
-    } else if (act === 'ink-clear') { ink.clear(current); toast('已清除，可按「復原」還原'); }
-  });
-  $('#d-body').addEventListener('change', (e) => {
-    if (e.target.id === 'cmp-a' || e.target.id === 'cmp-b') {
-      cmpSel[e.target.id === 'cmp-a' ? 'a' : 'b'] = +e.target.value;
-      renderHistory($('#d-body'));
+    if (f === 'all' || f === 'notes') {
+      for (const k of Object.keys(st.notes)) keys.add(k);
     }
-  });
+    if (f === 'all' || f === 'links') {
+      for (const l of st.customLinks) { keys.add(l.from); keys.add(l.to); }
+    }
+    for (const b of ['stickies', 'attachments', 'userIssues']) {
+      if (f === 'all' || f === b || (b === 'userIssues' && f === 'issues')) {
+        for (const k of Object.keys(st[b])) keys.add(k);
+      }
+    }
+    if (f === 'all' || COLOR_META[f]) {
+      for (const [k, list] of Object.entries(st.highlights)) {
+        if (f === 'all' || list.some((h) => h.color === f)) keys.add(k);
+      }
+    }
 
-  window.addEventListener('hashchange', () => {
-    const m = location.hash.match(/^#a-(\d+(?:-\d+)?)$/);
-    if (m && m[1] !== current) gotoArticle(m[1]);
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (!$('#hl-pop').hidden) hidePop(); else if (ink.active) setInk(false); else if (current) closeDetail(); }
-    if ((e.metaKey || e.ctrlKey) && e.key === 'f') { e.preventDefault(); $('#q').focus(); }
-  });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => ink.redrawAll());
-}
+    let html = '<div class="study-filters">';
+    for (const [id, lbl] of filterBtns) {
+      html += `<button class="filter-chip${app.studyFilter === id ? ' active' : ''}" data-study-filter="${id}">${lbl}</button>`;
+    }
+    html += '</div>';
 
-// ---------------------------------------------------------------------------
-// 啟動
-// ---------------------------------------------------------------------------
-async function boot() {
-  try {
-    const [civ, saved] = await Promise.all([
-      fetch('data/civil.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-      store.getAll().catch(() => ({})),
+    if (keys.size === 0) {
+      html += `<div class="empty-hint">尚無符合條件的學習紀錄。<br>選取條文文字即可畫重點，或點條文右上角 📝 加註解、★ 加書籤！</div>`;
+      elSidebarBody.innerHTML = html;
+      return;
+    }
+
+    const cards = Array.from(keys).map((key) => {
+      const [lid, aid] = key.split(':');
+      const law = app.lawMap.get(lid);
+      const lawName = law ? law.name : lid;
+      const ti = getDisplayTitle(lid, aid);
+      const hls = Storage.getHighlights(key).filter((h) => !COLOR_META[f] || h.color === f);
+      const note = Storage.getNote(key);
+      const star = Storage.isBookmarked(key) ? ' ★' : '';
+      const clinks = Storage.getCustomLinksFor(key);
+
+      const sts = Storage.listFor('stickies', key);
+      const ats = Storage.listFor('attachments', key);
+      const uis = Storage.listFor('userIssues', key);
+      let preview = '';
+      if (f === 'stickies' && sts.length) preview = `📌 ${sts[0].text || ''}`;
+      else if (f === 'attachments' && ats.length) preview = ats.map((a) => `${ATT_ICON[a.type] || '📎'} ${a.title || ''}`).join('　');
+      else if (f === 'issues' && uis.length) preview = `💡 ${uis[0].text}`;
+      else if (note && note.content) preview = `📝 ${note.content}`;
+      else if (hls.length) preview = `🖍 「${hls[0].text}」${hls[0].note ? ' — ' + hls[0].note : ''}`;
+      else if (clinks.length) preview = `🔗 已連結 ${clinks.length} 條相關法條`;
+      else if (sts.length) preview = `📌 ${sts[0].text || ''}`;
+      else if (ats.length) preview = ats.map((a) => `${ATT_ICON[a.type] || '📎'} ${a.title || ''}`).join('　');
+      else if (uis.length) preview = `💡 ${uis[0].text}`;
+
+      return `
+        <button class="study-card" data-jump-key="${key}">
+          <div class="study-card-head">
+            <span>${Engine.escapeHTML(lawName)} 第 ${Engine.escapeHTML(aid)} 條${star}</span>
+            <span style="font-size:11px;color:var(--text-muted);">${hls.length ? `🖍${hls.length}` : ''}${sts.length ? ` 📌${sts.length}` : ''}${ats.length ? ` 🎨${ats.length}` : ''}</span>
+          </div>
+          ${ti ? `<div class="study-card-title">【${Engine.escapeHTML(ti)}】</div>` : ''}
+          ${preview ? `<div class="study-card-text">${Engine.escapeHTML(preview)}</div>` : ''}
+        </button>
+      `;
+    });
+
+    elSidebarBody.innerHTML = html + cards.join('');
+  }
+
+  // =========================================================================
+  // Main Reading Pane: Load & Progressive Render
+  // =========================================================================
+  const CHUNK_SIZE = 180;
+
+  async function openLaw(lawId, targetArtId = null, targetIdx = null) {
+    try {
+      const law = await Engine.loadLaw(lawId);
+      const isSameLaw = app.currentLaw && app.currentLaw.id === lawId;
+      app.currentLaw = law;
+      Storage.updateSettings({ lastLawId: lawId, lastArtId: targetArtId });
+
+      if (!isSameLaw) {
+        app.articleFilter = 'all';
+        app.inLawQuery = '';
+        app.expandedHistory.clear();
+        const inLawInp = $('inLawFilterInput');
+        if (inLawInp) inLawInp.value = '';
+        document.querySelectorAll('[data-art-filter]').forEach((b) =>
+          b.classList.toggle('active', b.dataset.artFilter === 'all')
+        );
+      }
+
+      // Show/hide history filter chip for laws with legislative history (民法, 勞動基準法)
+      const histChip = $('btnFilterHistory');
+      if (histChip) histChip.style.display = law.hasHistory ? 'inline-block' : 'none';
+
+      $('currentLawName').textContent = law.name;
+      $('currentLawMeta').textContent = `${law.activeCount} 條有效條文${law.modifiedDate ? ` · ${formatDate(law.modifiedDate)}` : ''}`
+        + (law.hasHistory ? ' · 含修法理由' : '');
+      const noteEl = $('currentLawNote');
+      if (law.note) {
+        noteEl.textContent = law.note;
+        noteEl.style.display = 'inline-block';
+      } else {
+        noteEl.style.display = 'none';
+      }
+      // 法規命令：顯示母法連結
+      let parentEl = $('currentLawParent');
+      if (!parentEl && noteEl) {
+        parentEl = document.createElement('button');
+        parentEl.id = 'currentLawParent';
+        parentEl.className = 'law-parent-link';
+        noteEl.insertAdjacentElement('afterend', parentEl);
+        parentEl.addEventListener('click', () => { if (parentEl.dataset.law) openLaw(parentEl.dataset.law); });
+      }
+      if (parentEl) {
+        const pm = law.parent && app.lawMap.get(law.parent);
+        parentEl.style.display = pm ? 'inline-block' : 'none';
+        parentEl.dataset.law = pm ? law.parent : '';
+        parentEl.textContent = pm ? `母法：${pm.name} ↗` : '';
+      }
+
+      // Preload history in background if available
+      if (law.hasHistory) {
+        Engine.loadHistory(lawId).catch(() => {});
+      }
+
+      rebuildFilteredItemsAndRender(targetArtId, targetIdx);
+
+      if (app.sidebarTab === 'laws' || app.sidebarTab === 'toc') {
+        renderSidebar();
+      }
+
+      // Close mobile sidebar after selecting law
+      if (window.innerWidth <= 860) {
+        elSidebar.classList.add('collapsed');
+        updateBackdrop();
+      }
+    } catch (err) {
+      showToast(`載入法規失敗：${err.message}`);
+    }
+  }
+
+  function isFilterActive() {
+    return app.articleFilter !== 'all' || (app.inLawQuery && app.inLawQuery.trim().length > 0);
+  }
+
+  function computeFilteredItems() {
+    const law = app.currentLaw;
+    if (!law) return [];
+    if (!isFilterActive()) return law.items;
+
+    const parsedQ = Engine.parseMultiQuery(app.inLawQuery);
+    const f = app.articleFilter;
+    const hideDel = Storage.getSettings().hideDeleted;
+    const out = [];
+    for (const it of law.items) {
+      if (it.t !== 'A') continue;
+      if (hideDel && it.d) continue;
+      const key = `${law.id}:${it.id}`;
+      if (f === 'bookmarks' && !Storage.isBookmarked(key)) continue;
+      if (f === 'highlights' && Storage.getHighlights(key).length === 0) continue;
+      if (f === 'notes' && !Storage.getNote(key)) continue;
+      if (f === 'history' && !it.hr && !it.ho) continue;
+      if (f === 'links' && Storage.getCustomLinksFor(key).length === 0) continue;
+      if (f === 'stickies' && !Storage.listFor('stickies', key).length) continue;
+      if (f === 'attachments' && !Storage.listFor('attachments', key).length) continue;
+      if (f === 'rulings' && !it.rc) continue;
+      if (f === 'grand' && !it.rg) continue;
+      if (f === 'issues' && !Study.getIssues(key).length && !Storage.listFor('userIssues', key).length) continue;
+
+      if (parsedQ.includes.length || parsedQ.excludes.length) {
+        const ti = getDisplayTitle(law.id, it.id, it.ti);
+        const note = Storage.getNote(key);
+        const hay = `${it.no} ${it.id} ${ti} ${it.c} ${note ? note.content : ''}`;
+        if (!Engine.matchesMultiQuery(hay, parsedQ)) continue;
+      }
+      out.push(it);
+    }
+    return out;
+  }
+
+  function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null) {
+    const law = app.currentLaw;
+    if (!law) return;
+    const items = computeFilteredItems();
+    app.filteredItems = items;
+
+    const badge = $('filterCountBadge');
+    if (badge) {
+      if (isFilterActive()) {
+        badge.textContent = `符合 ${items.length} 條`;
+      } else {
+        badge.textContent = '';
+      }
+    }
+
+    let initialLimit = Math.min(items.length, CHUNK_SIZE);
+    if (targetArtId) {
+      const idx = items.findIndex((it) => it.t === 'A' && it.id === targetArtId);
+      if (idx >= 0) initialLimit = Math.min(items.length, Math.max(initialLimit, idx + 60));
+    } else if (typeof targetIdx === 'number' && !isFilterActive()) {
+      initialLimit = Math.min(items.length, Math.max(initialLimit, targetIdx + 60));
+    }
+
+    elReadingContainer.innerHTML = '';
+    app.renderedCount = 0;
+
+    if (items.length === 0) {
+      elReadingContainer.innerHTML = `<div class="empty-hint">目前篩選條件在《${Engine.escapeHTML(law.name)}》中無符合條文。<br><button class="btn-secondary" id="btnResetArtFilter" style="margin-top:10px;">重置篩選</button></div>`;
+      $('btnResetArtFilter')?.addEventListener('click', () => {
+        app.articleFilter = 'all';
+        app.inLawQuery = '';
+        if ($('inLawFilterInput')) $('inLawFilterInput').value = '';
+        document.querySelectorAll('[data-art-filter]').forEach((b) =>
+          b.classList.toggle('active', b.dataset.artFilter === 'all')
+        );
+        rebuildFilteredItemsAndRender();
+      });
+      return;
+    }
+
+    appendLawItems(initialLimit);
+
+    if (targetArtId) {
+      scrollToArticle(targetArtId);
+    } else if (typeof targetIdx === 'number' && !isFilterActive()) {
+      const el = elReadingContainer.querySelector(`[data-item-idx="${targetIdx}"]`);
+      if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
+    } else {
+      elReadingScroll.scrollTop = 0;
+    }
+  }
+
+  function appendLawItems(upToIndex) {
+    const law = app.currentLaw;
+    const items = app.filteredItems || (law ? law.items : []);
+    if (!law) return;
+    const end = Math.min(items.length, upToIndex);
+    if (end <= app.renderedCount) return;
+
+    // Remove existing load-more bar if any
+    const oldMore = elReadingContainer.querySelector('.load-more-bar');
+    if (oldMore) oldMore.remove();
+
+    const frag = document.createDocumentFragment();
+    const minIndent = law.chapters && law.chapters.length
+      ? Math.min(...law.chapters.map((c) => c.indent))
+      : 0;
+
+    for (let i = app.renderedCount; i < end; i++) {
+      const it = items[i];
+      if (it.t === 'C') {
+        const div = document.createElement('div');
+        div.className = 'chapter-heading' + (it.i > minIndent + 1 ? ' indent-deep' : '');
+        div.dataset.itemIdx = i;
+        div.textContent = it.x;
+        frag.appendChild(div);
+      } else {
+        frag.appendChild(buildArticleCardElement(law.id, it, i));
+      }
+    }
+
+    app.renderedCount = end;
+    elReadingContainer.appendChild(frag);
+
+    if (app.renderedCount < items.length) {
+      const moreBar = document.createElement('div');
+      moreBar.className = 'load-more-bar';
+      moreBar.innerHTML = `<button class="btn-secondary" id="btnLoadMore">載入更多條文（已顯示 ${app.renderedCount} / ${items.length}）</button>`;
+      moreBar.querySelector('button').addEventListener('click', () => {
+        appendLawItems(app.renderedCount + CHUNK_SIZE);
+      });
+      elReadingContainer.appendChild(moreBar);
+    }
+  }
+
+  function formatHistoryHTML(entries, currentText) {
+    if (!entries || !entries.length) {
+      return '<div style="font-size:13px;color:var(--text-muted);">此條文尚無立法院歷史沿革紀錄。</div>';
+    }
+    return entries.map((e, idx) => {
+      if (e.o) {
+        // 全文修正前之舊法（例如憲法訴訟法之前身司法院大法官審理案件法）對應條文
+        return `
+        <div class="hist-entry hist-old-law">
+          <div class="hist-meta">
+            <span class="hist-badge act-old">舊法</span>
+            <span>${Engine.escapeHTML(e.o)}</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">（${Engine.escapeHTML(e.d || '')} 版）</span>
+          </div>
+          <div class="hist-subhead">舊法條文</div>
+          <div class="hist-old-text">${Engine.escapeHTML(e.c || '')}</div>
+          ${e.r ? `<details class="hist-old-reason"><summary>舊法當時之立法／修正理由</summary><div class="hist-reason">${Engine.escapeHTML(e.r)}</div></details>` : ''}
+        </div>`;
+      }
+      const isEnact = e.a === '制定';
+      const badgeCls = isEnact ? 'act-enact' : 'act-amend';
+      const reasonTitle = isEnact ? '立法理由' : '修正理由';
+      const isLatest = idx === 0;
+      const newerEntry = idx > 0 ? entries[idx - 1] : null;
+
+      let textBlock = '';
+      if (!isLatest && e.c) {
+        // Show pre-amendment old text with diff against the newer version!
+        const compareAgainst = newerEntry ? newerEntry.c : currentText;
+        const diff = Engine.renderSimpleDiff(e.c, compareAgainst || '');
+        textBlock = `
+          <div class="hist-subhead">修正前舊條文（紅線為修正刪除處）</div>
+          <div class="hist-old-text">${diff.oldHTML}</div>
+        `;
+      } else if (isLatest && entries.length > 1 && e.c && !entries[1].o) {
+        const prevOld = entries[1].c || '';
+        const diff = Engine.renderSimpleDiff(prevOld, e.c);
+        textBlock = `
+          <div class="hist-subhead">現行條文修正異動對照（綠線為新增／修正處）</div>
+          <div class="hist-old-text">${diff.newHTML}</div>
+        `;
+      }
+
+      return `
+        <div class="hist-entry">
+          <div class="hist-meta">
+            <span class="hist-badge ${badgeCls}">${Engine.escapeHTML(e.a)}</span>
+            <span>${Engine.escapeHTML(e.d || '')}</span>
+            ${isLatest ? '<span style="font-size:11.5px;color:var(--text-muted);">（最新沿革）</span>' : '<span style="font-size:11.5px;color:var(--danger);">（修正前舊法）</span>'}
+          </div>
+          ${e.r ? `<div class="hist-subhead">${reasonTitle}</div><div class="hist-reason">${Engine.escapeHTML(e.r)}</div>` : '<div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">（立法院系統未收錄該次文字理由）</div>'}
+          ${textBlock}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function buildArticleCardElement(lawId, art, itemIdx) {
+    const key = `${lawId}:${art.id}`;
+    const s = Storage.getSettings();
+    const highlights = Storage.getHighlights(key);
+    const note = Storage.getNote(key);
+    const bookmarked = Storage.isBookmarked(key);
+    const customLinks = Storage.getCustomLinksFor(key);
+    const title = getDisplayTitle(lawId, art.id, art.ti);
+
+    const outCount = (art.r ? art.r.length : 0);
+    const inCount = (art.b ? art.b.length : 0);
+    const totalLinks = outCount + inCount + customLinks.length;
+    const hlMemos = highlights.filter((h) => h.note && h.note.trim());
+    const hasHist = Boolean(art.hc && (art.hr || art.ho));
+    const isHistOpen = app.expandedHistory.has(key);
+    const isMastered = app.reciteMode && app.reciteMastered.has(key);
+    const isArtRevealed = app.reciteRevealAll || app.reciteRevealedArts.has(key);
+
+    const card = document.createElement('article');
+    card.className = 'article-card'
+      + (art.d ? ' is-deleted' : '')
+      + (bookmarked ? ' is-bookmarked' : '')
+      + (isMastered ? ' is-mastered' : '');
+    card.dataset.lawId = lawId;
+    card.dataset.artId = art.id;
+    card.dataset.artKey = key;
+    if (typeof itemIdx === 'number') card.dataset.itemIdx = itemIdx;
+
+    let bodyHTML;
+    if (art.d) {
+      bodyHTML = `<span class="para-line">${Engine.escapeHTML(art.c)}</span>`;
+    } else if (app.reciteMode) {
+      bodyHTML = Engine.renderClozeBodyHTML(art.c, highlights, {
+        mode: app.reciteStyle,
+        typingMode: app.reciteTyping,
+        showParaNums: s.showParaNums,
+        articleRevealed: isArtRevealed,
+        revealedIds: app.reciteRevealedBlanks,
+        artKey: key
+      });
+    } else {
+      const terms = s.showTerms !== false ? Study.findTerms(art.c) : [];
+      bodyHTML = Engine.renderArticleBodyHTML(art.c, art.r || [], highlights, s.showParaNums, terms);
+    }
+
+    const attachments = Storage.listFor('attachments', key);
+    const stickies = Storage.listFor('stickies', key);
+    let extrasHTML = '';
+    if (!art.d && (note || hlMemos.length || customLinks.length || attachments.length)) {
+      const blocks = [];
+      const tiles = [];
+
+      if (note && note.content) {
+        const nCol = note.color || 'indigo';
+        const nLabel = COLOR_META[nCol] ? `📝 條文註解・${COLOR_META[nCol].name}` : '📝 條文註解';
+        tiles.push(`
+          <div class="note-tile nc-${Engine.escapeHTML(nCol)}" data-open-note="${key}">
+            <div class="note-tile-head">
+              <span class="note-tile-badge">${nLabel}</span>
+              <span style="font-size:11px;opacity:0.65;">編輯</span>
+            </div>
+            <div class="note-tile-body">${Engine.renderNoteHTML(note.content, app.catalog)}</div>
+          </div>
+        `);
+      }
+
+      for (const h of hlMemos) {
+        const cm = COLOR_META[h.color] || COLOR_META.yellow;
+        const colKey = COLOR_META[h.color] ? h.color : 'yellow';
+        tiles.push(`
+          <div class="note-tile nc-${colKey}" data-open-hl-memo="${h.id}" data-art-key="${key}">
+            <div class="note-tile-head">
+              <span class="note-tile-badge">🖍 ${cm.name}註解</span>
+              <span style="font-size:11px;opacity:0.65;">編輯</span>
+            </div>
+            <div class="note-tile-quote">「${Engine.escapeHTML(h.text.slice(0, 44))}${h.text.length > 44 ? '…' : ''}」</div>
+            <div class="note-tile-body">${Engine.renderNoteHTML(h.note, app.catalog)}</div>
+          </div>
+        `);
+      }
+
+      if (tiles.length) {
+        blocks.push(`<div class="note-cards-grid">${tiles.join('')}</div>`);
+      }
+      if (attachments.length) {
+        blocks.push(`<div class="att-grid">${attachments.map((a) => `
+          <button class="att-tile" data-open-att="${a.id}" data-art-key="${key}" data-att-type="${a.type}">
+            <div class="att-thumb" data-att-thumb="${a.id}"><span class="att-loading">${ATT_ICON[a.type] || '📎'}</span></div>
+            <div class="att-cap">${ATT_ICON[a.type] || '📎'} ${Engine.escapeHTML(a.title || ATT_NAME[a.type] || '附件')}</div>
+          </button>`).join('')}</div>`);
+      }
+
+      if (customLinks.length) {
+        blocks.push('<div class="custom-links-row">' + customLinks.map((cl) => {
+          const [pl, pa] = cl.peer.split(':');
+          const plName = (app.lawMap.get(pl) && app.lawMap.get(pl).name) || pl;
+          return `
+            <button class="custom-link-chip" data-peek-law="${pl}" data-peek-art="${pa}">
+              <span>🔗 ${Engine.escapeHTML(plName)} 第 ${Engine.escapeHTML(pa)} 條</span>
+              ${cl.label ? `<span class="custom-link-tag">${Engine.escapeHTML(cl.label)}</span>` : ''}
+            </button>
+          `;
+        }).join('') + '</div>');
+      }
+      extrasHTML = `<div class="article-extras">${blocks.join('')}</div>`;
+    }
+
+    let histInlineHTML = '';
+    if (isHistOpen && hasHist) {
+      const cachedH = window.__LAW_HISTORY__ && window.__LAW_HISTORY__[lawId] && window.__LAW_HISTORY__[lawId][art.id];
+      histInlineHTML = `
+        <div class="history-box" data-hist-box="${key}">
+          <div class="history-box-head">
+            <span>📜 修法沿革・舊條文與立法／修正理由（共 ${art.hc} 次紀錄）</span>
+            <div style="display:flex;gap:6px;">
+              <button class="hl-popover-btn" data-action="history-drawer" data-art-key="${key}">在右側展開</button>
+              <button class="hl-popover-btn" data-action="history" data-art-key="${key}">收合</button>
+            </div>
+          </div>
+          <div class="history-box-content">${cachedH ? formatHistoryHTML(cachedH, art.c) : '<div style="font-size:13px;color:var(--text-muted);">載入修法沿革與立法理由中...</div>'}</div>
+        </div>
+      `;
+    }
+
+    const studyRowHTML = art.d ? '' : buildStudyRowHTML(lawId, art, key);
+    const openPanel = app.openStudy.get(key);
+    const studyPanelHTML = (!art.d && openPanel)
+      ? `<div class="study-panel" data-study-panel="${key}"><div class="study-panel-body"><div class="empty-hint" style="padding:10px;">載入中...</div></div></div>`
+      : '';
+    const stickyHTML = (!art.d && stickies.length) ? `<div class="sticky-layer">${stickies.map((st) => stickyHTML1(st, key)).join('')}</div>` : '';
+
+    const reciteBtns = app.reciteMode ? `
+      <button class="art-btn${isArtRevealed ? ' has-data' : ''}" data-action="recite-reveal" data-art-key="${key}" title="顯示/遮罩本條全文">👁</button>
+      <button class="art-btn${isMastered ? ' has-data' : ''}" data-action="recite-master" data-art-key="${key}" title="標記本條已熟記">✓</button>
+    ` : '';
+
+    card.innerHTML = `
+      <div class="article-header">
+        <div class="article-id-group">
+          <span class="article-no">${Engine.escapeHTML(art.no)}</span>
+          ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
+        </div>
+        ${!art.d ? `
+        <div class="article-actions">
+          ${reciteBtns}
+          ${hasHist ? `<button class="art-btn${isHistOpen ? ' has-data' : ''}" data-action="history" data-art-key="${key}" title="查看修正前舊條文、立法理由與修正理由">📜${art.ho ? ' 修法' : ' 理由'}</button>` : ''}
+          <button class="art-btn" data-action="copy" data-art-key="${key}" title="複製條文（按住 Shift 點擊可連同註解複製）">📋</button>
+          <button class="art-btn${bookmarked ? ' bookmarked' : ''}" data-action="bookmark" data-art-key="${key}" title="加入/取消重點書籤">★</button>
+          <button class="art-btn${(note || highlights.length) ? ' has-data' : ''}" data-action="note" data-art-key="${key}" title="編輯條文註解與畫線清單">📝${(note || highlights.length) ? ` ${highlights.length + (note ? 1 : 0)}` : ''}</button>
+          <button class="art-btn${totalLinks ? ' has-data' : ''}" data-action="links" data-art-key="${key}" title="檢視引用、被引用與新增自訂互連">🔗${totalLinks ? ` ${totalLinks}` : ''}</button>
+          <button class="art-btn art-btn-insert" data-action="insert" data-art-key="${key}" title="插入便利貼、手繪圖、心智圖、圖片、問題意識">＋</button>
+        </div>` : ''}
+      </div>
+      ${studyRowHTML}
+      <div class="article-body" data-art-key="${key}">${bodyHTML}</div>
+      ${studyPanelHTML}
+      ${histInlineHTML}
+      ${extrasHTML}
+      ${stickyHTML}
+    `;
+    if (openPanel) fillStudyPanel(card, lawId, art, key, openPanel);
+    if (attachments.length) hydrateAttachmentThumbs(card);
+    return card;
+  }
+
+  function rerenderArticleCard(lawId, artId) {
+    if (!app.currentLaw || app.currentLaw.id !== lawId) return;
+    const art = app.currentLaw._artMap.get(artId);
+    if (!art) return;
+    const existing = elReadingContainer.querySelector(`.article-card[data-art-key="${lawId}:${artId}"]`);
+    if (!existing) return;
+    const idx = existing.dataset.itemIdx ? Number(existing.dataset.itemIdx) : undefined;
+    const fresh = buildArticleCardElement(lawId, art, idx);
+    existing.replaceWith(fresh);
+    if (app.sidebarTab === 'laws' || app.sidebarTab === 'study') renderSidebar();
+  }
+
+  function scrollToArticle(artId) {
+    const law = app.currentLaw;
+    if (!law) return;
+    let items = app.filteredItems || law.items;
+    let idx = items.findIndex((it) => it.t === 'A' && it.id === artId);
+    if (idx < 0 && isFilterActive() && law._artMap.has(artId)) {
+      // Auto-reset filter if user explicitly jumped to a valid article
+      app.articleFilter = 'all';
+      app.inLawQuery = '';
+      if ($('inLawFilterInput')) $('inLawFilterInput').value = '';
+      document.querySelectorAll('[data-art-filter]').forEach((b) =>
+        b.classList.toggle('active', b.dataset.artFilter === 'all')
+      );
+      rebuildFilteredItemsAndRender(artId);
+      return;
+    }
+    if (idx < 0) {
+      showToast(`本法查無第 ${artId} 條`);
+      return;
+    }
+    if (idx >= app.renderedCount) {
+      appendLawItems(idx + 60);
+    }
+    const card = elReadingContainer.querySelector(`.article-card[data-art-id="${artId}"]`);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('flash-focus');
+      void card.offsetWidth;
+      card.classList.add('flash-focus');
+      setTimeout(() => card.classList.remove('flash-focus'), 2200);
+    }
+  }
+
+  async function copyArticleText(lawId, artId, includeNotes = false) {
+    const law = await Engine.loadLaw(lawId);
+    const art = law._artMap.get(artId);
+    if (!art) return;
+    const title = getDisplayTitle(lawId, artId, art.ti);
+    const lines = [`${law.name} ${art.no}${title ? `【${title}】` : ''}`, art.c];
+    if (includeNotes) {
+      const key = `${lawId}:${artId}`;
+      const hls = Storage.getHighlights(key);
+      const note = Storage.getNote(key);
+      if (hls.length) {
+        lines.push('', '【畫線重點】');
+        hls.forEach((h) => lines.push(`- ${h.text}${h.note ? `（${h.note}）` : ''}`));
+      }
+      if (note && note.content) {
+        lines.push('', '【個人註解】', note.content);
+      }
+    }
+    const ok = await Engine.copyTextSafe(lines.join('\n'));
+    showToast(ok ? (includeNotes ? '📋 已複製條文與個人註解' : `📋 已複製 ${law.name} ${art.no}`) : '複製失敗');
+  }
+
+  function updateReciteStat() {
+    const el = $('reciteStat');
+    if (!el) return;
+    if (!app.reciteMode || !app.currentLaw) { el.textContent = ''; return; }
+    const prefix = app.currentLaw.id + ':';
+    let cnt = 0;
+    for (const k of app.reciteMastered) if (k.startsWith(prefix)) cnt++;
+    el.textContent = `本法已熟記 ${cnt} 條`;
+  }
+
+  // =========================================================================
+  // Text Selection & Highlighting (Mac Floating Popover + iPad Bottom Bar)
+  // =========================================================================
+  let selDebounce = null;
+
+  function hideSelectionUI() {
+    elHlPopover.classList.remove('open');
+    elTouchHlBar.classList.remove('open');
+    app.pendingSel = null;
+  }
+
+  function hideEditHighlightPopover() {
+    elHlEditPopover.classList.remove('open');
+    app.editingHl = null;
+  }
+
+  function inspectCurrentSelection(isPointerUp = false) {
+    if (app.reciteMode) {
+      hideSelectionUI();
+      return;
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      hideSelectionUI();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const startNode = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+    const endNode = range.endContainer.nodeType === 3 ? range.endContainer.parentElement : range.endContainer;
+    if (!startNode || !endNode) return;
+
+    const bodyEl = startNode.closest('.article-body');
+    if (!bodyEl || bodyEl !== endNode.closest('.article-body')) {
+      hideSelectionUI();
+      return;
+    }
+
+    const artKey = bodyEl.dataset.artKey;
+    if (!artKey) return;
+    const [lawId, artId] = artKey.split(':');
+    const offsets = Engine.getSelectionOffsets(bodyEl, range);
+    if (!offsets) {
+      hideSelectionUI();
+      return;
+    }
+
+    const law = app.currentLaw;
+    const art = law && law.id === lawId ? law._artMap.get(artId) : null;
+    if (!art) return;
+
+    const text = art.c.slice(offsets.start, offsets.end);
+    if (!text.trim()) {
+      hideSelectionUI();
+      return;
+    }
+
+    app.pendingSel = { lawId, artId, start: offsets.start, end: offsets.end, text };
+
+    // Instant Highlighter Mode on desktop mouseup
+    if (app.hlMode && isPointerUp && !app.isCoarsePointer) {
+      commitPendingHighlight(app.hlPresetColor, false);
+      return;
+    }
+
+    hideEditHighlightPopover();
+
+    // iPad / Touch devices: show fixed bottom bar so iOS native Copy menu never collides!
+    if (app.isCoarsePointer || window.innerWidth <= 900) {
+      elHlPopover.classList.remove('open');
+      elTouchHlBar.classList.add('open');
+    } else {
+      const rect = range.getBoundingClientRect();
+      elTouchHlBar.classList.remove('open');
+      elHlPopover.classList.add('open');
+      const popW = elHlPopover.offsetWidth || 310;
+      const popH = elHlPopover.offsetHeight || 42;
+      let left = rect.left + rect.width / 2 - popW / 2;
+      left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
+      let top = rect.top - popH - 10;
+      if (top < 64) top = rect.bottom + 10;
+      elHlPopover.style.left = `${left}px`;
+      elHlPopover.style.top = `${top}px`;
+    }
+  }
+
+  function commitPendingHighlight(color, openMemoAfter = false) {
+    if (!app.pendingSel) return;
+    const { lawId, artId, start, end, text } = app.pendingSel;
+    const key = `${lawId}:${artId}`;
+    const created = Storage.addHighlight(key, { start, end, text, color });
+    window.getSelection().removeAllRanges();
+    hideSelectionUI();
+    rerenderArticleCard(lawId, artId);
+    if (app.drawerOpen && app.drawerTab === 'note' && app.activeInspectorKey === key) {
+      renderDrawer();
+    }
+    showToast(`已畫上${(COLOR_META[color] || COLOR_META.yellow).name}重點`);
+
+    if (openMemoAfter && created) {
+      openHighlightMemoModal(key, created.id);
+    }
+  }
+
+  function openEditHighlightPopover(markEl, artKey) {
+    const hlId = markEl.dataset.hlId;
+    const [lawId, artId] = artKey.split(':');
+    app.editingHl = { lawId, artId, hlId };
+    hideSelectionUI();
+
+    const rect = markEl.getBoundingClientRect();
+    elHlEditPopover.classList.add('open');
+    const popW = elHlEditPopover.offsetWidth || 290;
+    const popH = elHlEditPopover.offsetHeight || 42;
+    let left = rect.left + rect.width / 2 - popW / 2;
+    left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
+    let top = rect.top - popH - 10;
+    if (top < 64) top = rect.bottom + 10;
+    elHlEditPopover.style.left = `${left}px`;
+    elHlEditPopover.style.top = `${top}px`;
+  }
+
+  function openHighlightMemoModal(artKey, hlId) {
+    const hls = Storage.getHighlights(artKey);
+    const hl = hls.find((h) => h.id === hlId);
+    if (!hl) return;
+    const [lawId, artId] = artKey.split(':');
+    app.memoEditingHl = { lawId, artId, hlId, color: hl.color || 'yellow' };
+    $('hlMemoQuote').textContent = `「${hl.text}」`;
+    $('hlMemoTextarea').value = hl.note || '';
+    document.querySelectorAll('#hlMemoColorPicker [data-memo-color]').forEach((b) =>
+      b.classList.toggle('selected', b.dataset.memoColor === app.memoEditingHl.color)
+    );
+    openModal('hlMemoModal');
+    setTimeout(() => $('hlMemoTextarea').focus(), 50);
+  }
+
+  // =========================================================================
+  // Right Drawer: Split-View Peek / Notes / Bidirectional Cross-Links
+  // =========================================================================
+  function openDrawer(tab) {
+    app.drawerOpen = true;
+    if (tab) app.drawerTab = tab;
+    elRightDrawer.classList.remove('closed');
+    updateBackdrop();
+    renderDrawer();
+  }
+
+  function closeDrawer() {
+    app.drawerOpen = false;
+    elRightDrawer.classList.add('closed');
+    updateBackdrop();
+  }
+
+  async function peekArticle(lawId, artId, pushHistory = true) {
+    const key = `${lawId}:${artId}`;
+    if (pushHistory) {
+      if (app.peekCursor < app.peekHistory.length - 1) {
+        app.peekHistory = app.peekHistory.slice(0, app.peekCursor + 1);
+      }
+      if (app.peekHistory[app.peekCursor] !== key) {
+        app.peekHistory.push(key);
+        app.peekCursor = app.peekHistory.length - 1;
+      }
+    }
+    app.activeInspectorKey = key;
+    openDrawer('peek');
+  }
+
+  function openInspector(artKey, tab = 'note') {
+    app.activeInspectorKey = artKey;
+    openDrawer(tab);
+  }
+
+  async function renderDrawer() {
+    document.querySelectorAll('.drawer-tab').forEach((b) =>
+      b.classList.toggle('active', b.dataset.dtab === app.drawerTab)
+    );
+
+    if (app.drawerTab === 'peek') {
+      await renderPeekTab();
+    } else if (app.drawerTab === 'note') {
+      await renderNoteTab();
+    } else if (app.drawerTab === 'links') {
+      await renderLinksTab();
+    } else if (app.drawerTab === 'history') {
+      await renderHistoryTab();
+    } else if (app.drawerTab === 'study') {
+      await renderStudyTab();
+    }
+  }
+
+  async function renderPeekTab() {
+    let key = app.peekCursor >= 0 ? app.peekHistory[app.peekCursor] : app.activeInspectorKey;
+    // Default comparison law when user opens Split-View directly without clicking a link
+    if (!key && app.currentLaw) {
+      const defaultCompareLaw = app.currentLaw.id === 'civil' ? 'civ_proc' : 'civil';
+      const loadedDef = await Engine.loadLaw(defaultCompareLaw);
+      const firstArt = loadedDef._artList.find((a) => !a.d);
+      if (firstArt) {
+        key = `${defaultCompareLaw}:${firstArt.id}`;
+        app.peekHistory.push(key);
+        app.peekCursor = app.peekHistory.length - 1;
+      }
+    }
+    if (!key) {
+      elDrawerBody.innerHTML = `<div class="empty-hint">請於上方選擇欲對照的法規與條號，或點擊條文中的<span style="color:var(--link);border-bottom:1px dotted;">法條連結</span>！</div>`;
+      return;
+    }
+
+    const [lawId, artId] = key.split(':');
+    const lawOptions = app.catalog.map((l) =>
+      `<option value="${l.id}"${l.id === lawId ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`
+    ).join('');
+
+    elDrawerBody.innerHTML = '<div class="empty-hint">載入對照條文中...</div>';
+    try {
+      const law = await Engine.loadLaw(lawId);
+      const art = law._artMap.get(artId) || law._artList.find((a) => !a.d);
+      if (!art) {
+        elDrawerBody.innerHTML = `<div class="empty-hint">找不到 ${Engine.escapeHTML(law.name)} 第 ${Engine.escapeHTML(artId)} 條</div>`;
+        return;
+      }
+      const effArtId = art.id;
+      const effKey = `${lawId}:${effArtId}`;
+      const title = getDisplayTitle(lawId, effArtId, art.ti);
+      const highlights = Storage.getHighlights(effKey);
+      const note = Storage.getNote(effKey);
+      const customLinks = Storage.getCustomLinksFor(effKey);
+      const bodyHTML = Engine.renderArticleBodyHTML(art.c, art.r || [], highlights, Storage.getSettings().showParaNums);
+
+      const activeList = law._artList.filter((a) => !a.d);
+      const curPos = activeList.findIndex((a) => a.id === effArtId);
+      const prevArt = curPos > 0 ? activeList[curPos - 1] : null;
+      const nextArt = curPos >= 0 && curPos + 1 < activeList.length ? activeList[curPos + 1] : null;
+      const canBack = app.peekCursor > 0;
+      const canFwd = app.peekCursor >= 0 && app.peekCursor < app.peekHistory.length - 1;
+
+      elDrawerBody.innerHTML = `
+        <div class="compare-bar">
+          <div class="compare-bar-row">
+            <select id="compareLawSelect" class="select-input" title="選擇對照法規">${lawOptions}</select>
+            <input type="text" id="compareArtInput" class="text-input" value="${Engine.escapeHTML(effArtId)}" placeholder="條號">
+            <button class="btn-primary" id="btnCompareGo" style="padding:5px 10px;height:32px;">跳</button>
+          </div>
+          <div class="compare-bar-row" style="justify-content:space-between;flex-wrap:wrap;">
+            <div style="display:flex;gap:4px;">
+              <button class="btn-secondary" style="padding:4px 8px;font-size:12px;" id="btnPeekBack" ${canBack ? '' : 'disabled style="opacity:0.4;padding:4px 8px;font-size:12px;"'} title="瀏覽紀錄上一筆">←</button>
+              <button class="btn-secondary" style="padding:4px 8px;font-size:12px;" id="btnPeekFwd" ${canFwd ? '' : 'disabled style="opacity:0.4;padding:4px 8px;font-size:12px;"'} title="瀏覽紀錄下一筆">→</button>
+              <button class="btn-secondary" style="padding:4px 8px;font-size:12px;" id="btnComparePrev" ${prevArt ? '' : 'disabled style="opacity:0.4;padding:4px 8px;font-size:12px;"'}>▲ 上條</button>
+              <button class="btn-secondary" style="padding:4px 8px;font-size:12px;" id="btnCompareNext" ${nextArt ? '' : 'disabled style="opacity:0.4;padding:4px 8px;font-size:12px;"'}>▼ 下條</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn-secondary" style="padding:4px 8px;font-size:12px;" id="btnCompareSwap" title="將主視窗與對照視窗法條互換">⇄ 對調</button>
+              <button class="btn-primary" style="padding:4px 9px;font-size:12px;" id="btnPeekOpenMain">主視窗開啟 ↗</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="peek-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="peek-law-name">${Engine.escapeHTML(law.name)}</div>
+            <button class="art-btn" id="btnPeekCopy" title="複製對照條文">📋 複製</button>
+          </div>
+          <div class="peek-head">
+            <span class="article-no">${Engine.escapeHTML(art.no)}</span>
+            ${title ? `<span class="article-subject" style="cursor:default;">【${Engine.escapeHTML(title)}】</span>` : ''}
+          </div>
+          <div class="peek-body">${bodyHTML}</div>
+        </div>
+
+        ${note ? `
+          <div class="inline-note-box" data-open-note="${effKey}" style="margin-bottom:12px;">
+            <div class="inline-note-label"><span>📝 此條筆記</span></div>
+            <div class="inline-note-content">${Engine.renderNoteHTML(note.content, app.catalog)}</div>
+          </div>
+        ` : ''}
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-secondary" id="btnPeekEditNote">📝 註解</button>
+          <button class="btn-secondary" id="btnPeekShowLinks">🔗 關聯 (${(art.r ? art.r.length : 0) + (art.b ? art.b.length : 0) + customLinks.length})</button>
+          ${art.hc ? `<button class="btn-secondary" id="btnPeekShowHist">📜 修法理由 (${art.hc})</button>` : ''}
+        </div>
+      `;
+
+      const jumpCompare = async () => {
+        const lid = $('compareLawSelect').value;
+        const rawA = $('compareArtInput').value.trim().replace(/[第條\s]/g, '').replace(/之/g, '-');
+        const targetLaw = await Engine.loadLaw(lid);
+        if (rawA && targetLaw._artMap.has(rawA)) {
+          peekArticle(lid, rawA);
+        } else if (!rawA) {
+          const first = targetLaw._artList.find((a) => !a.d);
+          if (first) peekArticle(lid, first.id);
+        } else {
+          showToast(`${targetLaw.name} 查無第 ${rawA} 條`);
+        }
+      };
+
+      $('compareLawSelect').addEventListener('change', async () => {
+        const lid = $('compareLawSelect').value;
+        const targetLaw = await Engine.loadLaw(lid);
+        const first = targetLaw._artList.find((a) => !a.d);
+        if (first) peekArticle(lid, first.id);
+      });
+      $('btnCompareGo').addEventListener('click', jumpCompare);
+      $('compareArtInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpCompare(); });
+      $('btnComparePrev')?.addEventListener('click', () => { if (prevArt) peekArticle(lawId, prevArt.id); });
+      $('btnCompareNext')?.addEventListener('click', () => { if (nextArt) peekArticle(lawId, nextArt.id); });
+      $('btnCompareSwap')?.addEventListener('click', () => {
+        if (!app.currentLaw) return;
+        const mainLawId = app.currentLaw.id;
+        // Find top visible article in main pane
+        const firstVisible = Array.from(elReadingContainer.querySelectorAll('.article-card'))
+          .find((c) => c.getBoundingClientRect().bottom > 120);
+        const mainArtId = firstVisible ? firstVisible.dataset.artId : (app.currentLaw._artList[0] && app.currentLaw._artList[0].id);
+        openLaw(lawId, effArtId);
+        if (mainArtId) peekArticle(mainLawId, mainArtId);
+      });
+      $('btnPeekCopy')?.addEventListener('click', () => copyArticleText(lawId, effArtId, false));
+
+      $('btnPeekBack')?.addEventListener('click', () => {
+        if (app.peekCursor > 0) {
+          app.peekCursor--;
+          app.activeInspectorKey = app.peekHistory[app.peekCursor];
+          renderPeekTab();
+        }
+      });
+      $('btnPeekFwd')?.addEventListener('click', () => {
+        if (app.peekCursor < app.peekHistory.length - 1) {
+          app.peekCursor++;
+          app.activeInspectorKey = app.peekHistory[app.peekCursor];
+          renderPeekTab();
+        }
+      });
+      $('btnPeekOpenMain')?.addEventListener('click', () => openLaw(lawId, effArtId));
+      $('btnPeekEditNote')?.addEventListener('click', () => {
+        app.activeInspectorKey = effKey;
+        app.drawerTab = 'note';
+        renderDrawer();
+      });
+      $('btnPeekShowLinks')?.addEventListener('click', () => {
+        app.activeInspectorKey = effKey;
+        app.drawerTab = 'links';
+        renderDrawer();
+      });
+      $('btnPeekShowHist')?.addEventListener('click', () => {
+        app.activeInspectorKey = effKey;
+        app.drawerTab = 'history';
+        renderDrawer();
+      });
+    } catch (e) {
+      elDrawerBody.innerHTML = `<div class="empty-hint">載入失敗：${Engine.escapeHTML(e.message)}</div>`;
+    }
+  }
+
+  async function renderHistoryTab() {
+    const key = app.activeInspectorKey;
+    if (!key) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">請在《民法》或《勞動基準法》點擊任一條文右上角的「📜 修法／理由」檢視修正前舊條文、立法理由與修正理由。</div>';
+      return;
+    }
+    const [lawId, artId] = key.split(':');
+    const law = await Engine.loadLaw(lawId);
+    const art = law._artMap.get(artId);
+    if (!art) return;
+    const title = getDisplayTitle(lawId, artId, art.ti);
+
+    if (!law.hasHistory) {
+      elDrawerBody.innerHTML = `
+        <div style="margin-bottom:12px;">
+          <div style="font-size:12.5px;color:var(--text-muted);">${Engine.escapeHTML(law.name)}</div>
+          <div style="font-size:16px;font-weight:700;color:var(--accent);">第 ${Engine.escapeHTML(artId)} 條 ${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+        </div>
+        <div class="empty-hint">目前修法沿革、舊法條與立法／修正理由功能收錄於《民法》與《勞動基準法》。</div>
+      `;
+      return;
+    }
+
+    elDrawerBody.innerHTML = '<div class="empty-hint">載入立法院修法沿革與立法理由中...</div>';
+    const histMap = await Engine.loadHistory(lawId);
+    const entries = histMap[artId] || [];
+
+    elDrawerBody.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12.5px;color:var(--text-muted);">${Engine.escapeHTML(law.name)} · 立法院官方沿革</div>
+        <div style="font-size:16px;font-weight:700;color:var(--accent);">第 ${Engine.escapeHTML(artId)} 條 ${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+      </div>
+      ${formatHistoryHTML(entries, art.c)}
+    `;
+  }
+
+  async function renderNoteTab() {
+    const key = app.activeInspectorKey;
+    if (!key) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">請點擊任一條文右上角的「📝」來新增或編輯註解與重點。</div>';
+      return;
+    }
+    const [lawId, artId] = key.split(':');
+    const lawMeta = app.lawMap.get(lawId);
+    const lawName = lawMeta ? lawMeta.name : lawId;
+    const title = getDisplayTitle(lawId, artId);
+    const note = Storage.getNote(key);
+    const highlights = Storage.getHighlights(key);
+
+    const curNoteColor = (note && note.color) || 'indigo';
+
+    elDrawerBody.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12.5px;color:var(--text-muted);">${Engine.escapeHTML(lawName)}</div>
+        <div style="font-size:16px;font-weight:700;color:var(--accent);">第 ${Engine.escapeHTML(artId)} 條 ${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+      </div>
+
+      <label class="form-label">條文註解 / 爭點整理（輸入 [[民法:184]] 或 [[刑271]] 會自動變成可點擊連結）</label>
+      <div class="note-color-picker" id="drawerNoteColorPicker">
+        <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">註解方塊顏色：</span>
+        <button type="button" class="color-dot c-indigo${curNoteColor === 'indigo' ? ' selected' : ''}" data-note-color="indigo" title="預設藍"></button>
+        ${Palette.dotsHTML('data-note-color', curNoteColor)}
+      </div>
+      <div class="snippet-bar">
+        <button class="snippet-btn" data-insert="【爭點】">+爭點</button>
+        <button class="snippet-btn" data-insert="【實務見解】">+實務</button>
+        <button class="snippet-btn" data-insert="【學說】">+學說</button>
+        <button class="snippet-btn" data-insert="【構成要件】">+要件</button>
+        <button class="snippet-btn" data-insert="[[民法:]]">+插入法條</button>
+      </div>
+      <textarea id="drawerNoteArea" class="text-area" placeholder="寫下您對本條的筆記、考點、實務字號或比較條文...">${Engine.escapeHTML(note ? note.content : '')}</textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+        <span style="font-size:12px;color:var(--text-muted);" id="noteSaveStatus">自動儲存或按按鈕儲存</span>
+        <button class="btn-primary" id="btnSaveDrawerNote">儲存註解</button>
+      </div>
+
+      <div class="section-heading"><span>插入</span></div>
+      <div class="snippet-bar drawer-insert-bar">
+        <button class="snippet-btn" data-drawer-insert="sticky">📌 便利貼</button>
+        <button class="snippet-btn" data-drawer-insert="drawing">✏️ 手繪圖</button>
+        <button class="snippet-btn" data-drawer-insert="drawing-article">🖊 條文上手寫</button>
+        <button class="snippet-btn" data-drawer-insert="mindmap">🧠 心智圖</button>
+        <button class="snippet-btn" data-drawer-insert="mindmap-skel">🌳 本條心智圖</button>
+        <button class="snippet-btn" data-drawer-insert="image">🖼 圖片</button>
+        <button class="snippet-btn" data-drawer-insert="issue">💡 問題意識</button>
+      </div>
+      ${Storage.listFor('attachments', key).length ? `<div class="att-grid" id="drawerAttGrid">${Storage.listFor('attachments', key).map((a) => `
+        <button class="att-tile" data-open-att="${a.id}" data-art-key="${key}" data-att-type="${a.type}">
+          <div class="att-thumb" data-att-thumb="${a.id}"><span class="att-loading">${ATT_ICON[a.type] || '📎'}</span></div>
+          <div class="att-cap">${ATT_ICON[a.type] || '📎'} ${Engine.escapeHTML(a.title || ATT_NAME[a.type] || '')}</div>
+        </button>`).join('')}</div>` : ''}
+      ${Storage.listFor('stickies', key).length ? `<div class="section-heading"><span>📌 便利貼 (${Storage.listFor('stickies', key).length})</span></div>${Storage.listFor('stickies', key).map((st) => `<div class="sticky-flat sn-${Palette.has(st.color) ? st.color : 'yellow'}">${Engine.renderNoteHTML(st.text || '', app.catalog).replace(/\n/g, '<br>')}</div>`).join('')}` : ''}
+
+      <div class="section-heading">
+        <span>本條畫線重點 (${highlights.length})</span>
+      </div>
+      ${highlights.length === 0
+        ? '<div style="font-size:13px;color:var(--text-muted);">尚未畫重點。選取條文文字即可單純畫重點（不須填註解），或點「加註解」附上彩色小方塊筆記。</div>'
+        : highlights.map((h) => `
+          <div class="peek-card" style="padding:10px 12px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;">
+                <span class="hl-memo-dot" style="margin:0;background:${(COLOR_META[h.color] || COLOR_META.yellow).hex};"></span>
+                ${(COLOR_META[h.color] || COLOR_META.yellow).name}
+              </span>
+              <div style="display:flex;gap:6px;">
+                <button class="hl-popover-btn" data-open-hl-memo="${h.id}" data-art-key="${key}">💬 ${h.note ? '編輯註解' : '加註解'}</button>
+                <button class="hl-popover-btn danger" data-del-hl="${h.id}" data-art-key="${key}">刪除</button>
+              </div>
+            </div>
+            <div style="font-size:13.5px;margin-bottom:${h.note ? '6px' : '0'};">「${Engine.escapeHTML(h.text)}」</div>
+            ${h.note ? `<div style="font-size:13px;color:var(--text-secondary);padding-top:5px;border-top:1px dashed var(--border);">${Engine.renderNoteHTML(h.note, app.catalog)}</div>` : ''}
+          </div>
+        `).join('')
+      }
+    `;
+
+    hydrateAttachmentThumbs(elDrawerBody);
+    const area = $('drawerNoteArea');
+    let selectedColor = curNoteColor;
+    const saveNoteNow = (silent = false) => {
+      Storage.setNote(key, area.value, selectedColor);
+      rerenderArticleCard(lawId, artId);
+      $('noteSaveStatus').textContent = '已儲存 ✓';
+      if (!silent) showToast('註解已儲存');
+    };
+
+    $('drawerNoteColorPicker')?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-note-color]');
+      if (!dot) return;
+      selectedColor = dot.dataset.noteColor;
+      document.querySelectorAll('#drawerNoteColorPicker [data-note-color]').forEach((b) =>
+        b.classList.toggle('selected', b === dot)
+      );
+      if (area.value.trim()) saveNoteNow(true);
+    });
+
+    $('btnSaveDrawerNote').addEventListener('click', () => saveNoteNow(false));
+    let autoTimer = null;
+    area.addEventListener('input', () => {
+      $('noteSaveStatus').textContent = '編輯中...';
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => saveNoteNow(true), 600);
+    });
+
+    elDrawerBody.querySelectorAll('[data-insert]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const txt = btn.dataset.insert;
+        const start = area.selectionStart;
+        const end = area.selectionEnd;
+        area.value = area.value.slice(0, start) + txt + area.value.slice(end);
+        area.focus();
+        const cursor = txt.endsWith(']]') ? start + txt.length - 2 : start + txt.length;
+        area.setSelectionRange(cursor, cursor);
+        saveNoteNow(true);
+      });
+    });
+
+    elDrawerBody.querySelectorAll('[data-del-hl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Storage.deleteHighlight(key, btn.dataset.delHl);
+        rerenderArticleCard(lawId, artId);
+        renderNoteTab();
+        showToast('已刪除畫線');
+      });
+    });
+  }
+
+  async function renderLinksTab() {
+    const key = app.activeInspectorKey;
+    if (!key) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">請點擊任一條文右上角的「🔗」檢視自動引用、被引用條文，或新增自訂雙向互連！</div>';
+      return;
+    }
+    const [lawId, artId] = key.split(':');
+    const law = await Engine.loadLaw(lawId);
+    const art = law._artMap.get(artId);
+    if (!art) return;
+
+    const title = getDisplayTitle(lawId, artId, art.ti);
+    const customLinks = Storage.getCustomLinksFor(key);
+
+    // Deduplicate outgoing auto-refs
+    const outSeen = new Set();
+    const outRefs = [];
+    for (const r of (art.r || [])) {
+      const k = `${r[2]}:${r[3]}`;
+      if (!outSeen.has(k)) {
+        outSeen.add(k);
+        outRefs.push(k);
+      }
+    }
+    const backlinks = art.b || [];
+
+    const lawOptions = app.catalog.map((l) =>
+      `<option value="${l.id}"${l.id === lawId ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`
+    ).join('');
+
+    const renderLinkRow = (targetKey, extraTag = '', deleteId = null) => {
+      const [tl, ta] = targetKey.split(':');
+      const tlName = (app.lawMap.get(tl) && app.lawMap.get(tl).name) || tl;
+      const tTitle = getDisplayTitle(tl, ta);
+      return `
+        <div class="link-list-item">
+          <button class="link-item-main" data-peek-law="${tl}" data-peek-art="${ta}" style="text-align:left;">
+            <div class="link-item-top">
+              ${Engine.escapeHTML(tlName)} 第 ${Engine.escapeHTML(ta)} 條
+              ${extraTag ? `<span class="custom-link-tag" style="margin-left:4px;">${Engine.escapeHTML(extraTag)}</span>` : ''}
+            </div>
+            ${tTitle ? `<div class="link-item-sub">【${Engine.escapeHTML(tTitle)}】</div>` : ''}
+          </button>
+          ${deleteId ? `<button class="art-btn" data-del-custom-link="${deleteId}" title="移除連結" style="color:var(--danger);">✕</button>` : ''}
+        </div>
+      `;
+    };
+
+    elDrawerBody.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12.5px;color:var(--text-muted);">${Engine.escapeHTML(law.name)}</div>
+        <div style="font-size:16px;font-weight:700;color:var(--accent);">第 ${Engine.escapeHTML(artId)} 條 ${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+      </div>
+
+      <div class="peek-card" style="padding:12px;">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px;">➕ 新增自訂雙向互連</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <select id="linkTargetLaw" class="select-input">${lawOptions}</select>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="linkTargetArt" class="text-input" placeholder="條號（如 277 或 191-3）" style="flex:1;">
+            <input type="text" id="linkRelationTag" class="text-input" placeholder="關聯標籤（如 舉證責任）" style="flex:1;">
+          </div>
+          <button class="btn-primary" id="btnAddCustomLink">建立雙向連結</button>
+        </div>
+      </div>
+
+      <div class="section-heading"><span>我的自訂雙向連結 (${customLinks.length})</span></div>
+      ${customLinks.length
+        ? customLinks.map((cl) => renderLinkRow(cl.peer, cl.label, cl.id)).join('')
+        : '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">尚無自訂連結，可於上方建立跨法條雙向關聯。</div>'
+      }
+
+      <div class="section-heading"><span>本條主動引用 (${outRefs.length})</span></div>
+      ${outRefs.length
+        ? outRefs.map((k) => renderLinkRow(k)).join('')
+        : '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">本條內文未直接引用其他條文。</div>'
+      }
+
+      <div class="section-heading"><span>被以下條文引用・反向連結 (${backlinks.length})</span></div>
+      ${backlinks.length
+        ? backlinks.map((k) => renderLinkRow(k)).join('')
+        : '<div style="font-size:13px;color:var(--text-muted);">目前法典中無其他條文直接引用本條。</div>'
+      }
+    `;
+
+    $('btnAddCustomLink').addEventListener('click', async () => {
+      const targetLawId = $('linkTargetLaw').value;
+      const targetArtRaw = $('linkTargetArt').value.trim().replace(/[第條\s]/g, '').replace(/之/g, '-');
+      const relLabel = $('linkRelationTag').value.trim();
+      if (!targetArtRaw) {
+        showToast('請輸入目標條號');
+        return;
+      }
+      const targetLaw = await Engine.loadLaw(targetLawId);
+      if (!targetLaw._artMap.has(targetArtRaw)) {
+        showToast(`${targetLaw.name} 查無第 ${targetArtRaw} 條`);
+        return;
+      }
+      const targetKey = `${targetLawId}:${targetArtRaw}`;
+      if (targetKey === key) {
+        showToast('不能連結到同一條文');
+        return;
+      }
+      Storage.addCustomLink(key, targetKey, relLabel);
+      rerenderArticleCard(lawId, artId);
+      rerenderArticleCard(targetLawId, targetArtRaw);
+      renderLinksTab();
+      showToast(`已建立雙向連結 ⇄ ${targetLaw.name} 第 ${targetArtRaw} 條`);
+    });
+
+    elDrawerBody.querySelectorAll('[data-del-custom-link]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lidToDel = btn.dataset.delCustomLink;
+        const found = Storage.state.customLinks.find((l) => l.id === lidToDel);
+        Storage.deleteCustomLink(lidToDel);
+        rerenderArticleCard(lawId, artId);
+        if (found) {
+          const peer = found.from === key ? found.to : found.from;
+          const [pl, pa] = peer.split(':');
+          rerenderArticleCard(pl, pa);
+        }
+        renderLinksTab();
+        showToast('已移除自訂連結');
+      });
+    });
+  }
+
+  // =========================================================================
+  // Omni-Search (Shorthand + Law Names + 8,216 條文主旨 + Full Text)
+  // =========================================================================
+  let searchTimer = null;
+
+  function renderOmniSearch(rawQuery) {
+    const q = (rawQuery || '').trim();
+    elClearSearch.classList.toggle('visible', q.length > 0);
+    if (!q) {
+      elSearchDropdown.classList.remove('open');
+      return;
+    }
+
+    const sections = [];
+    const parsedQ = Engine.parseMultiQuery(q);
+    const isMulti = parsedQ.includes.length > 1 || parsedQ.excludes.length > 0;
+    const primaryTok = parsedQ.includes[0] || q.toLowerCase();
+
+    // 1. Direct shorthand jump (e.g. "民184", "刑訴95", "191-3")
+    const sh = Engine.parseShorthand(q, app.catalog);
+    if (sh) {
+      const ti = getDisplayTitle(sh.lawId, sh.artId);
+      sections.push(`
+        <div class="search-group-title">⚡ 條號速跳</div>
+        <button class="search-item" data-search-go="${sh.lawId}:${sh.artId}">
+          <div class="search-item-head">
+            <span class="search-item-law">${Engine.escapeHTML(sh.lawName)} 第 ${Engine.escapeHTML(sh.artId)} 條</span>
+            ${ti ? `<span class="search-item-title">【${Engine.escapeHTML(ti)}】</span>` : ''}
+          </div>
+          <div class="search-item-snippet">按 Enter 或點擊立即跳轉</div>
+        </button>
+      `);
+    } else if (/^\d+(?:-\d+)?$/.test(q) && app.currentLaw && app.currentLaw._artMap.has(q)) {
+      const ti = getDisplayTitle(app.currentLaw.id, q);
+      sections.push(`
+        <div class="search-group-title">⚡ 本法條號</div>
+        <button class="search-item" data-search-go="${app.currentLaw.id}:${q}">
+          <div class="search-item-head">
+            <span class="search-item-law">${Engine.escapeHTML(app.currentLaw.name)} 第 ${Engine.escapeHTML(q)} 條</span>
+            ${ti ? `<span class="search-item-title">【${Engine.escapeHTML(ti)}】</span>` : ''}
+          </div>
+        </button>
+      `);
+    }
+
+    // 1b. 名詞解釋
+    if (q.length >= 2) {
+      const tHits = Study.allTerms().filter((g) => g.t.includes(q) || (g.al || []).some((a) => a.includes(q))).slice(0, 5);
+      const uHits = Object.keys(Storage.state.userTerms).filter((t) => t.includes(q) && !tHits.some((g) => g.t === t)).slice(0, 3);
+      if (tHits.length || uHits.length) {
+        sections.push('<div class="search-group-title">📖 名詞解釋</div>' + [...tHits.map((g) => [g.t, g.d]), ...uHits.map((t) => [t, Storage.state.userTerms[t].def])].map(([t, d]) => `
+          <button class="search-item" data-search-term="${Engine.escapeHTML(t)}" data-term="${Engine.escapeHTML(t)}">
+            <div class="search-item-head"><span class="search-item-law">${Engine.highlightQueryHTML(t, [q.toLowerCase()])}</span></div>
+            <div class="search-item-snippet">${Engine.escapeHTML((d || '').slice(0, 70))}${(d || '').length > 70 ? '…' : ''}</div>
+          </button>`).join(''));
+      }
+    }
+    if (/釋|憲判|字第|大字|判例|號|台上|台抗|台非/.test(q)) {
+      sections.push('<div id="rulingSearchSlot"><div class="search-group-title">⚖️ 判解字號（搜尋中…）</div></div>');
+      Study.loadRulingIndex().then((idx) => {
+        const slot = $('rulingSearchSlot');
+        if (!slot || elOmniSearch.value.trim() !== q) return;
+        const nq = q.replace(/\s/g, '').replace(/^釋字?/, '釋字第').replace(/第第/, '第');
+        const hits = idx.filter((r) => r[0].replace(/\s/g, '').includes(nq) || r[0].replace(/\s/g, '').includes(q.replace(/\s/g, ''))).slice(0, 12);
+        slot.innerHTML = hits.length ? '<div class="search-group-title">⚖️ 判解字號（相關條文）</div>' + hits.map((r) => {
+          const law = app.lawMap.get(r[2]);
+          const tm = Study.TYPE_META[r[1]] || {};
+          return `<button class="search-item" data-search-go="${r[2]}:${r[3]}" data-search-study="${r[1] === 'G' ? 'grand' : 'rulings'}">
+            <div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(r[0])}</span><span class="rbadge ${tm.cls || ''}">${tm.short || ''}</span></div>
+            <div class="search-item-snippet">${Engine.escapeHTML(law ? law.name : r[2])} 第 ${Engine.escapeHTML(r[3])} 條${r[4] ? '｜' + Engine.escapeHTML(r[4]) : ''}</div></button>`;
+        }).join('') : '';
+      });
+    }
+
+    // 2. Law name / alias matches
+    const lawHits = app.catalog.filter((l) =>
+      Engine.matchesMultiQuery(`${l.name} ${(l.shorts || []).join(' ')} ${l.note || ''}`, parsedQ)
+    ).slice(0, 6);
+    if (lawHits.length) {
+      sections.push('<div class="search-group-title">📚 法規名稱</div>' + lawHits.map((l) => `
+        <button class="search-item" data-search-law="${l.id}">
+          <div class="search-item-head">
+            <span class="search-item-law">${Engine.highlightQueryHTML(l.name, parsedQ.includes)}</span>
+            <span style="font-size:12px;color:var(--text-muted);">${l.activeCount} 條</span>
+          </div>
+          ${l.note ? `<div class="search-item-snippet">${Engine.escapeHTML(l.note)}</div>` : ''}
+        </button>
+      `).join(''));
+    }
+
+    // 3. 條文主旨 matches across all 8,216 active articles (supports multi-keyword AND!)
+    if (q.length >= 2) {
+      const titleHits = [];
+      for (let i = 0; i < app.searchIndex.length; i++) {
+        const [lid, aid, ti] = app.searchIndex[i];
+        const effTi = Storage.getCustomTitle(`${lid}:${aid}`) || ti;
+        const ln = (app.lawMap.get(lid) && app.lawMap.get(lid).name) || lid;
+        if (effTi && Engine.matchesMultiQuery(`${ln} 第${aid}條 ${effTi}`, parsedQ)) {
+          titleHits.push([lid, aid, effTi]);
+          if (titleHits.length >= 16) break;
+        }
+      }
+      if (titleHits.length) {
+        sections.push(`<div class="search-group-title">🏷 條文主旨符合${isMulti ? '（多關鍵字 AND）' : ''}</div>` + titleHits.map(([lid, aid, ti]) => {
+          const ln = (app.lawMap.get(lid) && app.lawMap.get(lid).name) || lid;
+          return `
+            <button class="search-item" data-search-go="${lid}:${aid}">
+              <div class="search-item-head">
+                <span class="search-item-law">${Engine.highlightQueryHTML(ln, parsedQ.includes)} 第 ${Engine.escapeHTML(aid)} 條</span>
+                ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
+              </div>
+            </button>
+          `;
+        }).join(''));
+      }
+
+      // 4. Current law multi-keyword full-text search
+      if (app.currentLaw) {
+        const curHits = [];
+        for (const art of app.currentLaw._artList) {
+          if (art.d) continue;
+          const ti = getDisplayTitle(app.currentLaw.id, art.id, art.ti);
+          if (Engine.matchesMultiQuery(`${ti} ${art.c}`, parsedQ)) {
+            const idx = art.c.toLowerCase().indexOf(primaryTok);
+            const s = idx >= 0 ? Math.max(0, idx - 18) : 0;
+            const snip = (s > 0 ? '…' : '') + art.c.slice(s, s + 64).replace(/\n/g, ' ');
+            curHits.push([art.id, ti, snip]);
+            if (curHits.length >= 12) break;
+          }
+        }
+        if (curHits.length) {
+          sections.push(`<div class="search-group-title">📄 《${Engine.escapeHTML(app.currentLaw.name)}》全文檢索${isMulti ? '（多關鍵字）' : ''}</div>` + curHits.map(([aid, ti, snip]) => `
+            <button class="search-item" data-search-go="${app.currentLaw.id}:${aid}">
+              <div class="search-item-head">
+                <span class="search-item-law">第 ${Engine.escapeHTML(aid)} 條</span>
+                ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
+              </div>
+              <div class="search-item-snippet">${Engine.highlightQueryHTML(snip, parsedQ.includes)}</div>
+            </button>
+          `).join(''));
+        }
+      }
+
+      // 5. Button to run deep multi-keyword full-text search across ALL 56 laws
+      sections.push(`
+        <div style="padding:8px 12px;text-align:center;background:var(--bg-subtle);">
+          <button class="btn-secondary" id="btnDeepFullText" style="width:100%;">🔎 在全部 ${app.catalog.length} 部法典內文搜尋「${Engine.escapeHTML(q)}」</button>
+        </div>
+      `);
+    }
+
+    elSearchDropdown.innerHTML = sections.length
+      ? sections.join('')
+      : '<div class="empty-hint" style="padding:18px;">找不到符合項目（提示：多關鍵字請用空白隔開，-詞 可排除）</div>';
+    elSearchDropdown.classList.add('open');
+
+    const deepBtn = $('btnDeepFullText');
+    if (deepBtn) {
+      deepBtn.addEventListener('click', () => runGlobalFullTextSearch(q));
+    }
+  }
+
+  async function runGlobalFullTextSearch(q) {
+    const parsedQ = Engine.parseMultiQuery(q);
+    const primaryTok = parsedQ.includes[0] || q.toLowerCase();
+    elSearchDropdown.innerHTML = '<div class="empty-hint" style="padding:20px;">正在多關鍵字檢索全部法典全文...</div>';
+    const hits = [];
+    for (const lawMeta of app.catalog) {
+      const law = await Engine.loadLaw(lawMeta.id);
+      for (const art of law._artList) {
+        if (art.d) continue;
+        const ti = getDisplayTitle(law.id, art.id, art.ti);
+        if (Engine.matchesMultiQuery(`${law.name} ${ti} ${art.c}`, parsedQ)) {
+          const idx = art.c.toLowerCase().indexOf(primaryTok);
+          const s = idx >= 0 ? Math.max(0, idx - 16) : 0;
+          const snip = (s > 0 ? '…' : '') + art.c.slice(s, s + 64).replace(/\n/g, ' ');
+          hits.push([law.id, law.name, art.id, ti, snip]);
+          if (hits.length >= 60) break;
+        }
+      }
+      if (hits.length >= 60) break;
+    }
+    if (!hits.length) {
+      elSearchDropdown.innerHTML = `<div class="empty-hint" style="padding:20px;">全部法典內文均無同時符合「${Engine.escapeHTML(q)}」的條文</div>`;
+      return;
+    }
+    elSearchDropdown.innerHTML = `<div class="search-group-title">🌐 全 ${app.catalog.length} 部法典多關鍵字全文符合（顯示前 ${hits.length} 條）</div>` + hits.map(([lid, ln, aid, ti, snip]) => `
+      <button class="search-item" data-search-go="${lid}:${aid}">
+        <div class="search-item-head">
+          <span class="search-item-law">${Engine.escapeHTML(ln)} 第 ${Engine.escapeHTML(aid)} 條</span>
+          ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
+        </div>
+        <div class="search-item-snippet">${Engine.highlightQueryHTML(snip, parsedQ.includes)}</div>
+      </button>
+    `).join('');
+  }
+
+  // =========================================================================
+  // Modals & Responsive Backdrop
+  // =========================================================================
+  function openModal(id) {
+    $(id).classList.add('open');
+  }
+  function closeModal(id) {
+    $(id).classList.remove('open');
+  }
+  function updateBackdrop() {
+    const w = window.innerWidth;
+    const sidebarOverlay = w <= 860 && !elSidebar.classList.contains('collapsed');
+    // iPad Landscape (>900px): true side-by-side split view -> no backdrop!
+    // Mobile (<=760px): bottom preview sheet leaves top half interactive unless expanded!
+    const drawerOverlay = (w <= 900 && w > 760 && app.drawerOpen)
+      || (w <= 760 && app.drawerOpen && elRightDrawer.classList.contains('expanded'));
+    elMobileBackdrop.classList.toggle('open', sidebarOverlay || drawerOverlay);
+  }
+
+  // =========================================================================
+  // Event Wiring
+  // =========================================================================
+  function bindEvents() {
+    // Sidebar Toggle
+    $('btnToggleSidebar').addEventListener('click', () => {
+      elSidebar.classList.toggle('collapsed');
+      updateBackdrop();
+    });
+
+    $('btnToggleDrawer').addEventListener('click', () => {
+      if (app.drawerOpen) closeDrawer();
+      else openDrawer();
+    });
+    $('btnCloseDrawer').addEventListener('click', closeDrawer);
+
+    // Mobile Bottom Preview Sheet Expand/Collapse
+    const toggleSheetExpand = () => {
+      elRightDrawer.classList.toggle('expanded');
+      updateBackdrop();
+    };
+    $('drawerSheetHandle')?.addEventListener('click', toggleSheetExpand);
+    $('btnExpandSheet')?.addEventListener('click', toggleSheetExpand);
+
+    elMobileBackdrop.addEventListener('click', () => {
+      if (window.innerWidth <= 860) elSidebar.classList.add('collapsed');
+      if (window.innerWidth <= 900) {
+        if (window.innerWidth <= 760 && elRightDrawer.classList.contains('expanded')) {
+          elRightDrawer.classList.remove('expanded');
+        } else {
+          closeDrawer();
+        }
+      }
+      updateBackdrop();
+    });
+
+    // Sidebar Tabs
+    document.querySelectorAll('.sidebar-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        app.sidebarTab = btn.dataset.stab;
+        renderSidebar();
+      });
+    });
+
+    elSidebarLawFilter.addEventListener('input', () => renderLawsList());
+
+    // Sidebar Delegation
+    elSidebarBody.addEventListener('click', (e) => {
+      const catBtn = e.target.closest('[data-toggle-cat]');
+      if (catBtn) {
+        const cat = catBtn.dataset.toggleCat;
+        if (app.closedCats.has(cat)) app.closedCats.delete(cat);
+        else app.closedCats.add(cat);
+        catBtn.closest('.cat-group').classList.toggle('closed');
+        return;
+      }
+      const lawBtn = e.target.closest('[data-open-law]');
+      if (lawBtn) {
+        openLaw(lawBtn.dataset.openLaw);
+        return;
+      }
+      const tocBtn = e.target.closest('[data-jump-idx]');
+      if (tocBtn) {
+        const idx = Number(tocBtn.dataset.jumpIdx);
+        if (idx >= app.renderedCount) appendLawItems(idx + 60);
+        const el = elReadingContainer.querySelector(`[data-item-idx="${idx}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.innerWidth <= 860) {
+          elSidebar.classList.add('collapsed');
+          updateBackdrop();
+        }
+        return;
+      }
+      const sfBtn = e.target.closest('[data-study-filter]');
+      if (sfBtn) {
+        app.studyFilter = sfBtn.dataset.studyFilter;
+        renderStudyDashboard();
+        return;
+      }
+      const jumpKeyBtn = e.target.closest('[data-jump-key]');
+      if (jumpKeyBtn) {
+        const [lid, aid] = jumpKeyBtn.dataset.jumpKey.split(':');
+        if (jumpKeyBtn.dataset.openStudy) app.openStudy.set(jumpKeyBtn.dataset.jumpKey, jumpKeyBtn.dataset.openStudy);
+        openLaw(lid, aid);
+      }
+    });
+
+    // Infinite scroll chunk loader
+    elReadingScroll.addEventListener('scroll', () => {
+      const items = app.filteredItems || (app.currentLaw ? app.currentLaw.items : []);
+      if (!app.currentLaw || app.renderedCount >= items.length) return;
+      const dist = elReadingScroll.scrollHeight - elReadingScroll.scrollTop - elReadingScroll.clientHeight;
+      if (dist < 900) {
+        appendLawItems(app.renderedCount + CHUNK_SIZE);
+      }
+    }, { passive: true });
+
+    // Article Filter Bar (Current Law)
+    $('lawFilterBar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-art-filter]');
+      if (!btn) return;
+      app.articleFilter = btn.dataset.artFilter;
+      document.querySelectorAll('[data-art-filter]').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+      rebuildFilteredItemsAndRender();
+    });
+    let inLawTimer = null;
+    $('inLawFilterInput')?.addEventListener('input', (e) => {
+      clearTimeout(inLawTimer);
+      inLawTimer = setTimeout(() => {
+        app.inLawQuery = e.target.value;
+        rebuildFilteredItemsAndRender();
+      }, 140);
+    });
+
+    // Recitation & Cloze Mode Controls
+    const rerenderAllVisible = () => {
+      if (!app.currentLaw) return;
+      const savedScroll = elReadingScroll.scrollTop;
+      const prevCount = Math.max(app.renderedCount, CHUNK_SIZE);
+      elReadingContainer.innerHTML = '';
+      app.renderedCount = 0;
+      appendLawItems(prevCount);
+      elReadingScroll.scrollTop = savedScroll;
+      updateReciteStat();
+    };
+
+    $('btnReciteMode')?.addEventListener('click', () => {
+      app.reciteMode = !app.reciteMode;
+      $('btnReciteMode').classList.toggle('active', app.reciteMode);
+      $('reciteBar').classList.toggle('open', app.reciteMode);
+      if (app.reciteMode) {
+        hideSelectionUI();
+        showToast('🧠 已開啟背誦填空模式（點空格顯示答案）');
+      } else {
+        showToast('已關閉背誦模式');
+      }
+      rerenderAllVisible();
+    });
+
+    $('segReciteMode')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      app.reciteStyle = btn.dataset.rmode;
+      app.reciteRevealAll = false;
+      $('btnReciteRevealAll')?.classList.remove('active');
+      document.querySelectorAll('#segReciteMode .seg-btn').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+      rerenderAllVisible();
+    });
+
+    $('btnReciteTyping')?.addEventListener('click', () => {
+      app.reciteTyping = !app.reciteTyping;
+      $('btnReciteTyping').classList.toggle('active', app.reciteTyping);
+      rerenderAllVisible();
+    });
+
+    $('btnReciteRevealAll')?.addEventListener('click', () => {
+      app.reciteRevealAll = !app.reciteRevealAll;
+      $('btnReciteRevealAll').classList.toggle('active', app.reciteRevealAll);
+      $('btnReciteRevealAll').textContent = app.reciteRevealAll ? '🙈 恢復遮罩' : '👁 全部顯示';
+      rerenderAllVisible();
+    });
+
+    $('btnReciteReset')?.addEventListener('click', () => {
+      app.reciteRevealAll = false;
+      app.reciteRevealedBlanks.clear();
+      app.reciteRevealedArts.clear();
+      $('btnReciteRevealAll')?.classList.remove('active');
+      if ($('btnReciteRevealAll')) $('btnReciteRevealAll').textContent = '👁 全部顯示';
+      rerenderAllVisible();
+      showToast('已重新遮罩全部填空');
+    });
+
+    // Live check for Cloze Typing Inputs
+    elReadingContainer.addEventListener('input', (e) => {
+      const inp = e.target.closest('.cloze-input');
+      if (!inp) return;
+      const val = inp.value.trim();
+      const ans = inp.dataset.answer || '';
+      if (!val) {
+        inp.classList.remove('correct', 'wrong');
+      } else if (val === ans) {
+        inp.classList.add('correct');
+        inp.classList.remove('wrong');
+      } else if (ans.startsWith(val)) {
+        inp.classList.remove('correct', 'wrong');
+      } else {
+        inp.classList.add('wrong');
+        inp.classList.remove('correct');
+      }
+    });
+
+    // Law Subbar Controls
+    $('jumpArtInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const raw = e.target.value.trim().replace(/[第條\s]/g, '').replace(/之/g, '-');
+        if (raw) scrollToArticle(raw);
+      }
+    });
+
+    $('btnToggleTitles').addEventListener('click', () => {
+      const next = !Storage.getSettings().showTitles;
+      Storage.updateSettings({ showTitles: next });
+      applySettingsToDOM();
+    });
+
+    $('btnToggleDeleted').addEventListener('click', () => {
+      const next = !Storage.getSettings().hideDeleted;
+      Storage.updateSettings({ hideDeleted: next });
+      applySettingsToDOM();
+    });
+
+    // Highlighter Mode Topbar Controls
+    $('btnHlMode').addEventListener('click', () => {
+      app.hlMode = !app.hlMode;
+      $('hlModePill').classList.toggle('active', app.hlMode);
+      showToast(app.hlMode ? `螢光筆模式已開啟（選字即畫${COLOR_META[app.hlPresetColor].name}色）` : '已關閉自動螢光筆模式');
+    });
+
+
+    // Omni-Search Events
+    elOmniSearch.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => renderOmniSearch(elOmniSearch.value), 100);
+    });
+    elOmniSearch.addEventListener('focus', () => {
+      if (elOmniSearch.value.trim()) renderOmniSearch(elOmniSearch.value);
+    });
+    elOmniSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = elSearchDropdown.querySelector('.search-item');
+        if (first) first.click();
+      } else if (e.key === 'Escape') {
+        elSearchDropdown.classList.remove('open');
+        elOmniSearch.blur();
+      }
+    });
+    elClearSearch.addEventListener('click', () => {
+      elOmniSearch.value = '';
+      elClearSearch.classList.remove('visible');
+      elSearchDropdown.classList.remove('open');
+      elOmniSearch.focus();
+    });
+    elSearchDropdown.addEventListener('click', (e) => {
+      const termItem = e.target.closest('[data-search-term]');
+      if (termItem) {
+        showTermPopover(termItem);
+        elSearchDropdown.classList.remove('open');
+        return;
+      }
+      const go = e.target.closest('[data-search-go]');
+      if (go) {
+        const [lid, aid] = go.dataset.searchGo.split(':');
+        if (go.dataset.searchStudy) app.openStudy.set(go.dataset.searchGo, go.dataset.searchStudy);
+        elSearchDropdown.classList.remove('open');
+        openLaw(lid, aid);
+        return;
+      }
+      const goLaw = e.target.closest('[data-search-law]');
+      if (goLaw) {
+        elSearchDropdown.classList.remove('open');
+        openLaw(goLaw.dataset.searchLaw);
+      }
+    });
+
+    // Global Keyboard Shortcuts (Mac)
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        elOmniSearch.focus();
+        elOmniSearch.select();
+      } else if (e.key === 'Escape') {
+        elSearchDropdown.classList.remove('open');
+        hideSelectionUI();
+        hideEditHighlightPopover();
+        $('insertMenu').classList.remove('open');
+        $('termPopover').classList.remove('open');
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+      }
+    });
+
+    // Reading Pane Click Delegation
+    elReadingContainer.addEventListener('click', (e) => {
+      // Sticky notes (edit / fold / color / delete)
+      if (e.target.closest('.sticky')) { handleStickyClick(e); return; }
+
+      // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
+      const sChip = e.target.closest('[data-study-toggle]');
+      if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
+      if (e.target.closest('.study-panel') && !e.target.closest('a.xref-link')) {
+        if (handleStudyClick(e)) return;
+      }
+
+      // Attachments (手繪圖 / 心智圖 / 圖片)
+      const attTile = e.target.closest('[data-open-att]');
+      if (attTile) { openAttachment(attTile.dataset.artKey, attTile.dataset.openAtt, attTile.dataset.attType); return; }
+
+      // Glossary term
+      const term = e.target.closest('.gl-term');
+      if (term && window.getSelection().isCollapsed && !e.target.closest('mark.hl')) { showTermPopover(term); return; }
+
+      // Cross-reference link click -> Open Split Peek Drawer
+      const xref = e.target.closest('a.xref-link');
+      if (xref) {
+        e.preventDefault();
+        elXrefTooltip.classList.remove('open');
+        peekArticle(xref.dataset.law, xref.dataset.art);
+        return;
+      }
+
+      // Custom link chip -> Open Split Peek Drawer
+      const clChip = e.target.closest('[data-peek-law]');
+      if (clChip) {
+        peekArticle(clChip.dataset.peekLaw, clChip.dataset.peekArt);
+        return;
+      }
+
+      // Existing highlight clicked (only when no active text selection)
+      const mark = e.target.closest('mark.hl');
+      if (mark && window.getSelection().isCollapsed) {
+        const card = mark.closest('.article-card');
+        if (card) {
+          openEditHighlightPopover(mark, card.dataset.artKey);
+          return;
+        }
+      }
+
+      // Edit 條文主旨
+      const subj = e.target.closest('[data-edit-title]');
+      if (subj) {
+        const key = subj.dataset.editTitle;
+        const [lid, aid] = key.split(':');
+        app.editingTitleTarget = { lawId: lid, artId: aid, key };
+        const lawName = (app.lawMap.get(lid) && app.lawMap.get(lid).name) || lid;
+        $('titleEditArtLabel').textContent = `${lawName} 第 ${aid} 條`;
+        $('titleEditInput').value = getDisplayTitle(lid, aid);
+        openModal('titleEditModal');
+        setTimeout(() => $('titleEditInput').focus(), 50);
+        return;
+      }
+
+      // Highlight memo chip click
+      const hmChip = e.target.closest('[data-open-hl-memo]');
+      if (hmChip) {
+        openHighlightMemoModal(hmChip.dataset.artKey, hmChip.dataset.openHlMemo);
+        return;
+      }
+
+      // Inline note box click
+      const noteBox = e.target.closest('[data-open-note]');
+      if (noteBox) {
+        openInspector(noteBox.dataset.openNote, 'note');
+        return;
+      }
+
+      // Cloze Mode: tap blank or eye to toggle reveal
+      const blankBtn = e.target.closest('[data-reveal-blank]');
+      if (blankBtn) {
+        const bid = blankBtn.dataset.revealBlank;
+        if (app.reciteRevealedBlanks.has(bid)) app.reciteRevealedBlanks.delete(bid);
+        else app.reciteRevealedBlanks.add(bid);
+        const card = blankBtn.closest('.article-card');
+        if (card) rerenderArticleCard(card.dataset.lawId, card.dataset.artId);
+        return;
+      }
+      const fullMask = e.target.closest('[data-toggle-full-reveal]');
+      if (fullMask) {
+        const k = fullMask.dataset.toggleFullReveal;
+        app.reciteRevealedArts.add(k);
+        const [lid, aid] = k.split(':');
+        rerenderArticleCard(lid, aid);
+        return;
+      }
+
+      // Article Action Buttons (📜 / 📋 / ★ / 📝 / 🔗 / 👁 / ✓)
+      const actBtn = e.target.closest('[data-action]');
+      if (actBtn) {
+        const act = actBtn.dataset.action;
+        const key = actBtn.dataset.artKey;
+        const [lid, aid] = key.split(':');
+        if (act === 'bookmark') {
+          const on = Storage.toggleBookmark(key);
+          rerenderArticleCard(lid, aid);
+          showToast(on ? '★ 已加入重點書籤' : '已取消重點書籤');
+        } else if (act === 'note') {
+          openInspector(key, 'note');
+        } else if (act === 'links') {
+          openInspector(key, 'links');
+        } else if (act === 'insert') {
+          openInsertMenu(actBtn, key);
+        } else if (act === 'copy') {
+          copyArticleText(lid, aid, e.shiftKey);
+        } else if (act === 'history') {
+          if (app.expandedHistory.has(key)) {
+            app.expandedHistory.delete(key);
+            rerenderArticleCard(lid, aid);
+          } else {
+            app.expandedHistory.add(key);
+            rerenderArticleCard(lid, aid);
+            Engine.loadHistory(lid).then((histMap) => {
+              const box = elReadingContainer.querySelector(`.history-box[data-hist-box="${key}"] .history-box-content`);
+              const art = app.currentLaw && app.currentLaw._artMap.get(aid);
+              if (box && art) {
+                box.innerHTML = formatHistoryHTML(histMap[aid] || [], art.c);
+              }
+            }).catch(() => {});
+          }
+        } else if (act === 'history-drawer') {
+          openInspector(key, 'history');
+        } else if (act === 'recite-reveal') {
+          if (app.reciteRevealedArts.has(key)) app.reciteRevealedArts.delete(key);
+          else app.reciteRevealedArts.add(key);
+          rerenderArticleCard(lid, aid);
+        } else if (act === 'recite-master') {
+          if (app.reciteMastered.has(key)) app.reciteMastered.delete(key);
+          else app.reciteMastered.add(key);
+          rerenderArticleCard(lid, aid);
+          updateReciteStat();
+        }
+      }
+    });
+
+    // Right Drawer Click Delegation (nested cross-ref links & memo chips)
+    elDrawerBody.addEventListener('click', (e) => {
+      const xref = e.target.closest('a.xref-link');
+      if (xref) {
+        e.preventDefault();
+        peekArticle(xref.dataset.law, xref.dataset.art);
+        return;
+      }
+      const pBtn = e.target.closest('[data-peek-law]');
+      if (pBtn) {
+        peekArticle(pBtn.dataset.peekLaw, pBtn.dataset.peekArt);
+        return;
+      }
+      const hmBtn = e.target.closest('[data-open-hl-memo]');
+      if (hmBtn) {
+        openHighlightMemoModal(hmBtn.dataset.artKey, hmBtn.dataset.openHlMemo);
+        return;
+      }
+      const noteBox = e.target.closest('[data-open-note]');
+      if (noteBox) {
+        openInspector(noteBox.dataset.openNote, 'note');
+      }
+    });
+
+    // Drawer Tabs
+    document.querySelectorAll('.drawer-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        app.drawerTab = btn.dataset.dtab;
+        renderDrawer();
+      });
+    });
+
+    // Desktop Hover Tooltip on Cross-Reference Links
+    if (!app.isCoarsePointer) {
+      elReadingContainer.addEventListener('mouseover', async (e) => {
+        const xref = e.target.closest('a.xref-link');
+        if (!xref) return;
+        const lid = xref.dataset.law;
+        const aid = xref.dataset.art;
+        const lawMeta = app.lawMap.get(lid);
+        if (!lawMeta) return;
+        const title = getDisplayTitle(lid, aid);
+        const cached = Engine.getCachedArticle(lid, aid);
+
+        elXrefTooltip.innerHTML = `
+          <div class="xref-tooltip-head">${Engine.escapeHTML(lawMeta.name)} 第 ${Engine.escapeHTML(aid)} 條</div>
+          ${title ? `<div class="xref-tooltip-title">【${Engine.escapeHTML(title)}】</div>` : ''}
+          <div class="xref-tooltip-body">${cached ? Engine.escapeHTML(cached.c) : '點擊即可於右側對照閱讀全文...'}</div>
+        `;
+        const rect = xref.getBoundingClientRect();
+        elXrefTooltip.classList.add('open');
+        const tw = elXrefTooltip.offsetWidth || 340;
+        let left = Math.max(12, Math.min(window.innerWidth - tw - 12, rect.left));
+        let top = rect.bottom + 8;
+        if (top + 160 > window.innerHeight) top = Math.max(60, rect.top - elXrefTooltip.offsetHeight - 8);
+        elXrefTooltip.style.left = `${left}px`;
+        elXrefTooltip.style.top = `${top}px`;
+
+        if (!cached) {
+          Engine.loadLaw(lid).then((loaded) => {
+            const a = loaded._artMap.get(aid);
+            if (a && elXrefTooltip.classList.contains('open')) {
+              const bodyDiv = elXrefTooltip.querySelector('.xref-tooltip-body');
+              if (bodyDiv) bodyDiv.textContent = a.c;
+            }
+          }).catch(() => {});
+        }
+      });
+
+      elReadingContainer.addEventListener('mouseout', (e) => {
+        if (e.target.closest('a.xref-link')) {
+          elXrefTooltip.classList.remove('open');
+        }
+      });
+    }
+
+    // Text Selection Listeners (Mac mouseup + iPad selectionchange)
+    elReadingContainer.addEventListener('mouseup', () => {
+      setTimeout(() => inspectCurrentSelection(true), 20);
+    });
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selDebounce);
+      selDebounce = setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          hideSelectionUI();
+        } else if (app.isCoarsePointer || window.innerWidth <= 900) {
+          inspectCurrentSelection(false);
+        }
+      }, 140);
+    });
+
+    // Highlight Popover & Touch Bar Color Pickers
+    const onColorPick = (e) => {
+      const btn = e.target.closest('[data-pick-color]');
+      if (!btn) return;
+      e.preventDefault();
+      commitPendingHighlight(btn.dataset.pickColor, false);
+    };
+    elHlPopover.addEventListener('mousedown', (e) => e.preventDefault());
+    elTouchHlBar.addEventListener('mousedown', (e) => e.preventDefault());
+    elHlPopover.addEventListener('click', onColorPick);
+    elTouchHlBar.addEventListener('click', onColorPick);
+
+    $('btnHlAndNote').addEventListener('click', () => commitPendingHighlight(app.hlPresetColor, true));
+    $('btnTouchHlNote').addEventListener('click', () => commitPendingHighlight(app.hlPresetColor, true));
+    $('btnTouchHlCancel').addEventListener('click', () => {
+      window.getSelection().removeAllRanges();
+      hideSelectionUI();
+    });
+    $('btnHlCopy').addEventListener('click', () => {
+      if (app.pendingSel) {
+        Engine.copyTextSafe(app.pendingSel.text).then((ok) => showToast(ok ? '已複製選取文字' : '複製失敗'));
+      }
+      window.getSelection().removeAllRanges();
+      hideSelectionUI();
+    });
+
+    // Existing Highlight Edit Popover
+    elHlEditPopover.addEventListener('click', (e) => {
+      const colBtn = e.target.closest('[data-edit-color]');
+      if (colBtn && app.editingHl) {
+        const { lawId, artId, hlId } = app.editingHl;
+        Storage.updateHighlight(`${lawId}:${artId}`, hlId, { color: colBtn.dataset.editColor });
+        rerenderArticleCard(lawId, artId);
+        hideEditHighlightPopover();
+        showToast('已變更畫線顏色');
+      }
+    });
+    $('btnEditHlMemo').addEventListener('click', () => {
+      if (!app.editingHl) return;
+      const { lawId, artId, hlId } = app.editingHl;
+      hideEditHighlightPopover();
+      openHighlightMemoModal(`${lawId}:${artId}`, hlId);
+    });
+    $('btnDeleteHl').addEventListener('click', () => {
+      if (!app.editingHl) return;
+      const { lawId, artId, hlId } = app.editingHl;
+      Storage.deleteHighlight(`${lawId}:${artId}`, hlId);
+      rerenderArticleCard(lawId, artId);
+      if (app.drawerOpen && app.drawerTab === 'note') renderNoteTab();
+      hideEditHighlightPopover();
+      showToast('已刪除畫線重點');
+    });
+
+    // Highlight Memo Modal Color Picker & Save
+    $('hlMemoColorPicker')?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-memo-color]');
+      if (!dot || !app.memoEditingHl) return;
+      app.memoEditingHl.color = dot.dataset.memoColor;
+      document.querySelectorAll('#hlMemoColorPicker [data-memo-color]').forEach((b) =>
+        b.classList.toggle('selected', b === dot)
+      );
+    });
+    $('btnSaveHlMemo').addEventListener('click', () => {
+      if (!app.memoEditingHl) return;
+      const { lawId, artId, hlId, color } = app.memoEditingHl;
+      const noteText = $('hlMemoTextarea').value.trim();
+      Storage.updateHighlight(`${lawId}:${artId}`, hlId, { note: noteText, color });
+      rerenderArticleCard(lawId, artId);
+      if (app.drawerOpen && app.drawerTab === 'note') renderNoteTab();
+      app.memoEditingHl = null;
+      closeModal('hlMemoModal');
+      showToast(noteText ? '重點註解已儲存' : '已更新畫線（無註解）');
+    });
+
+    // Custom 條文主旨 Modal Save & Reset
+    $('btnSaveTitle').addEventListener('click', () => {
+      if (!app.editingTitleTarget) return;
+      const { lawId, artId, key } = app.editingTitleTarget;
+      Storage.setCustomTitle(key, $('titleEditInput').value.trim());
+      rerenderArticleCard(lawId, artId);
+      closeModal('titleEditModal');
+      showToast('已更新條文主旨');
+    });
+    $('btnResetTitle').addEventListener('click', () => {
+      if (!app.editingTitleTarget) return;
+      const { lawId, artId, key } = app.editingTitleTarget;
+      Storage.setCustomTitle(key, '');
+      rerenderArticleCard(lawId, artId);
+      closeModal('titleEditModal');
+      showToast('已恢復預設條文主旨');
+    });
+
+    // Close popovers when clicking outside
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('.omni-search-wrap')) elSearchDropdown.classList.remove('open');
+      if (elHlEditPopover.classList.contains('open') && !e.target.closest('#hlEditPopover') && !e.target.closest('mark.hl')) {
+        hideEditHighlightPopover();
+      }
+    });
+
+    // Settings Modal
+    $('btnSettingsModal').addEventListener('click', () => {
+      const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
+      const info = $('appVersionInfo');
+      if (info) info.textContent = `目前版本：${build}・收錄 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      openModal('settingsModal');
+    });
+    $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
+
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach((bg) => {
+      bg.addEventListener('click', (e) => {
+        if (e.target === bg) bg.classList.remove('open');
+      });
+    });
+
+    $('segTheme').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      Storage.updateSettings({ theme: btn.dataset.val });
+      applySettingsToDOM();
+    });
+    $('segFont').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      Storage.updateSettings({ font: btn.dataset.val });
+      applySettingsToDOM();
+    });
+    $('fontSizeSlider').addEventListener('input', (e) => {
+      const sz = Number(e.target.value);
+      Storage.updateSettings({ fontSize: sz });
+      applySettingsToDOM();
+    });
+    $('chkParaNums').addEventListener('change', (e) => {
+      Storage.updateSettings({ showParaNums: e.target.checked });
+      applySettingsToDOM();
+      if (app.currentLaw) openLaw(app.currentLaw.id);
+    });
+
+    // Offline Cache All 56 Laws
+    $('btnCacheAllOffline').addEventListener('click', async () => {
+      if (location.protocol === 'file:' || window.AndroidBridge) {
+        showToast('全部法規已內建於本機，無需快取！');
+        return;
+      }
+      if (!('serviceWorker' in navigator)) {
+        showToast('此瀏覽器不支援 Service Worker 離線快取');
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const urls = app.catalog.map((l) => `./data/laws/${l.id}.json`);
+      app.catalog.forEach((l) => {
+        if (l.hasHistory) urls.push(`./data/history/${l.id}.json`);
+        if (l.rulingCount) urls.push(`./data/rulings/${l.id}.json`);
+      });
+      urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
+      if (reg.active) {
+        reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
+        $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
+        showToast('開始快取全部法規、判解與修法理由...');
+      }
+    });
+
+    // Export Scope Selector
+    $('segExportScope')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      app.exportScope = btn.dataset.escope;
+      document.querySelectorAll('#segExportScope .seg-btn').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+    });
+
+    // Backup, Import & Sync
+    $('btnExportJSON').addEventListener('click', () => {
+      Storage.exportJSON().then(() => showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片）'));
+    });
+    $('btnImportJSON').addEventListener('click', () => $('importFileInput').click());
+    $('importFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          Storage.mergeIncoming(parsed, 'merge');
+          await Storage.importAttachments(parsed);
+          Study.rebuildTermIndex(Storage.state.userTerms);
+          Palette.setLabels(Storage.getSettings().colorLabels);
+          renderColorDots();
+          applySettingsToDOM();
+          if (app.currentLaw) openLaw(app.currentLaw.id);
+          renderSidebar();
+          closeModal('syncModal');
+          showToast('✅ 筆記與重點已智慧合併匯入！');
+        } catch (err) {
+          showToast('匯入失敗：檔案格式錯誤');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+    $('btnExportMD').addEventListener('click', () => {
+      const onlyLaw = app.exportScope === 'current' && app.currentLaw ? app.currentLaw.id : null;
+      Storage.exportMarkdown(app.lawMap, (lid, aid) => app.titleMap.get(`${lid}:${aid}`) || '', onlyLaw);
+      showToast('已匯出 Markdown 學習筆記');
+    });
+    $('btnExportHTML')?.addEventListener('click', () => {
+      const onlyLaw = app.exportScope === 'current' && app.currentLaw ? app.currentLaw.id : null;
+      showToast('正在產生複習講義…');
+      Storage.exportPrintableHTML(app.lawMap, (lid, aid) => app.titleMap.get(`${lid}:${aid}`) || '', onlyLaw, renderAttachmentForExport)
+        .then(() => showToast('已匯出可列印複習講義（含手繪圖、心智圖）'));
+    });
+
+    $('btnLocalSyncNow').addEventListener('click', async () => {
+      try {
+        await Storage.syncWithLocalServer();
+        Study.rebuildTermIndex(Storage.state.userTerms);
+        Palette.setLabels(Storage.getSettings().colorLabels);
+        renderColorDots();
+        applySettingsToDOM();
+        if (app.currentLaw) openLaw(app.currentLaw.id);
+        renderSidebar();
+        showToast('✅ 已與 Mac 完成雙向同步！');
+      } catch (err) {
+        showToast(`同步失敗：${err.message}`);
+      }
+    });
+
+    window.addEventListener('resize', updateBackdrop);
+    bindNewFeatureEvents();
+  }
+
+  // =========================================================================
+  // 十色螢光筆色票
+  // =========================================================================
+  const ATT_ICON = { drawing: '✏️', mindmap: '🧠', image: '🖼' };
+  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片' };
+
+  function renderColorDots() {
+    const fill = (id, attr, sel) => { const el = $(id); if (el) el.innerHTML = Palette.dotsHTML(attr, sel); };
+    fill('hlPresetDots', 'data-hl-preset', app.hlPresetColor);
+    fill('hlPopoverDots', 'data-pick-color', null);
+    fill('touchHlDots', 'data-pick-color', null);
+    fill('hlEditDots', 'data-edit-color', null);
+    fill('hlMemoDots', 'data-memo-color', app.memoEditingHl ? app.memoEditingHl.color : null);
+  }
+
+  function renderColorLabelGrid() {
+    const labels = Storage.getSettings().colorLabels || {};
+    $('colorLabelGrid').innerHTML = Palette.COLORS.map((c) => `
+      <label class="color-label-item">
+        <span class="color-dot c-${c.id}" style="cursor:default;"></span>
+        <span class="color-label-name">${c.name}</span>
+        <input type="text" class="text-input" data-color-label="${c.id}" value="${Engine.escapeHTML(labels[c.id] || '')}" placeholder="${Engine.escapeHTML(c.label)}" maxlength="8">
+      </label>`).join('');
+  }
+
+  function applyColorLabels(labels) {
+    Storage.updateSettings({ colorLabels: labels });
+    Palette.setLabels(labels);
+    renderColorDots();
+    if (app.sidebarTab === 'study') renderStudyDashboard();
+  }
+
+  // =========================================================================
+  // 判解 / 大法庭 / 問題意識 / 名詞解釋
+  // =========================================================================
+  function buildStudyRowHTML(lawId, art, key) {
+    const rc = art.rc || 0;
+    const rg = art.rg || 0;
+    const ri = art.ri || 0;
+    const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
+    const tc = Study.termsForArticle(art.c, key).length;
+    const open = app.openStudy.get(key);
+    const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
+    if (!rc && !iq && !tc) return '';
+    return `<div class="study-row">
+      ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
+      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${iq ? chip('issues', '💡 問題意識', iq) : ''}
+      ${tc ? chip('terms', '📖 名詞', tc) : ''}
+    </div>`;
+  }
+
+  function toggleStudyPanel(key, panel) {
+    if (app.openStudy.get(key) === panel) app.openStudy.delete(key);
+    else app.openStudy.set(key, panel);
+    const [lid, aid] = key.split(':');
+    rerenderArticleCard(lid, aid);
+  }
+
+  async function studyPanelInner(lawId, art, key, panel) {
+    if (panel === 'rulings' || panel === 'grand') {
+      const all = await Study.loadRulings(lawId);
+      let list = all[art.id] || [];
+      const filter = panel === 'grand' ? 'G' : (app.rulingFilter.get(key) || 'all');
+      if (!list.length) return '<div class="empty-hint" style="padding:10px;">全國法規資料庫未登載本條之相關判解。</div>';
+      return Study.renderRulingsHTML(list, {
+        filter,
+        hideAbolished: app.hideAbolished,
+        marks: (no) => Storage.getRulingMark(no)
+      });
+    }
+    if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
+    if (panel === 'terms') return Study.renderTermsHTML(art.c, keyLabel, key);
+    return '';
+  }
+
+  function keyLabel(k) {
+    const [l, a] = k.split(':');
+    const law = app.lawMap.get(l);
+    const short = law ? ((law.shorts && law.shorts[0]) || law.name) : l;
+    return `${short}§${a}`;
+  }
+
+  async function fillStudyPanel(card, lawId, art, key, panel) {
+    const html = await studyPanelInner(lawId, art, key, panel);
+    const box = card.querySelector('.study-panel-body');
+    if (box) box.innerHTML = html;
+  }
+
+  async function renderStudyTab() {
+    const key = app.activeInspectorKey;
+    if (!key) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">點條文下方的「⚖️ 判解」「💡 問題意識」「📖 名詞」，或任一條文右上角按鈕，即可在此詳細閱讀。</div>';
+      return;
+    }
+    const [lawId, artId] = key.split(':');
+    const law = await Engine.loadLaw(lawId);
+    const art = law._artMap.get(artId);
+    if (!art) return;
+    const title = getDisplayTitle(lawId, artId, art.ti);
+    const [r, i, t] = await Promise.all([
+      studyPanelInner(lawId, art, key, 'rulings'),
+      studyPanelInner(lawId, art, key, 'issues'),
+      studyPanelInner(lawId, art, key, 'terms')
     ]);
-    D = civ;
-    for (const a of D.articles) { byId.set(a.id, a); order.push(a.id); }
-    for (const [k, v] of Object.entries(saved)) {
-      if (k.startsWith('a:')) notes.set(k.slice(2), v);
-      else if (k === 'settings') settings = { ...settings, ...v };
+    elDrawerBody.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12.5px;color:var(--text-muted);">${Engine.escapeHTML(law.name)}</div>
+        <div style="font-size:16px;font-weight:700;color:var(--accent);">${Engine.escapeHTML(art.no)} ${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+      </div>
+      <div class="section-heading"><span>💡 問題意識</span></div>
+      <div class="study-panel-body" data-panel-kind="issues" data-art-key="${key}">${i}</div>
+      <div class="section-heading"><span>⚖️ 判解（憲法法庭・釋字・大法庭・判例）</span></div>
+      <div class="study-panel-body" data-panel-kind="rulings" data-art-key="${key}">${r}</div>
+      <div class="section-heading"><span>📖 名詞解釋</span></div>
+      <div class="study-panel-body" data-panel-kind="terms" data-art-key="${key}">${t}</div>`;
+  }
+
+  /** Shared click handling inside study panels (inline cards and drawer). */
+  function handleStudyClick(e) {
+    const panelEl = e.target.closest('.study-panel, .study-panel-body');
+    if (!panelEl) return false;
+    const card = e.target.closest('.article-card');
+    const key = card ? card.dataset.artKey : (e.target.closest('[data-art-key]') || {}).dataset?.artKey || app.activeInspectorKey;
+    const refresh = () => {
+      if (!key) return;
+      const [lid, aid] = key.split(':');
+      rerenderArticleCard(lid, aid);
+      if (app.drawerOpen && app.drawerTab === 'study' && app.activeInspectorKey === key) renderStudyTab();
+    };
+    const fBtn = e.target.closest('[data-rfilter]');
+    if (fBtn) { app.rulingFilter.set(key, fBtn.dataset.rfilter); if (app.openStudy.get(key) === 'grand') app.openStudy.set(key, 'rulings'); refresh(); return true; }
+    const hideAb = e.target.closest('[data-rhideab]');
+    if (hideAb) { app.hideAbolished = hideAb.checked; refresh(); return true; }
+    const star = e.target.closest('[data-rstar]');
+    if (star) {
+      const no = star.dataset.rstar;
+      const cur = Storage.getRulingMark(no) || {};
+      Storage.setRulingMark(no, { star: !cur.star });
+      showToast(!cur.star ? '★ 已標為我的重要判解' : '已取消標記');
+      refresh();
+      return true;
     }
-  } catch (e) {
-    $('#loading').textContent = '無法載入條文資料：' + e.message;
-    return;
+    const rnote = e.target.closest('[data-rnote]');
+    if (rnote) {
+      const no = rnote.dataset.rnote;
+      const cur = Storage.getRulingMark(no) || {};
+      openForm({
+        title: '判解筆記', sub: no, l1: '我的筆記（爭點、考點、與他號判解比較…）', v1: cur.note || '', single: true,
+        onSave: (v1) => { Storage.setRulingMark(no, { note: v1 }); refresh(); showToast('已儲存判解筆記'); }
+      });
+      return true;
+    }
+    const exp = e.target.closest('[data-rexpand]');
+    if (exp && !e.target.closest('a')) { exp.classList.toggle('clamp'); return true; }
+    const addIssue = e.target.closest('[data-uissue-add]');
+    if (addIssue && key) { openIssueForm(key); return true; }
+    const edIssue = e.target.closest('[data-uissue-edit]');
+    if (edIssue && key) { openIssueForm(key, edIssue.dataset.uissueEdit); return true; }
+    const delIssue = e.target.closest('[data-uissue-del]');
+    if (delIssue && key) {
+      if (confirm('刪除這則問題意識？')) { Storage.removeFrom('userIssues', key, delIssue.dataset.uissueDel); refresh(); }
+      return true;
+    }
+    const termEd = e.target.closest('[data-term-edit]');
+    if (termEd) { openTermForm(termEd.dataset.termEdit); return true; }
+    return false;
   }
-  applySettings();
-  renderTOC();
-  renderReader();
-  bind();
-  bindInkbar();
-  doSearch('');
-  const m = location.hash.match(/^#a-(\d+(?:-\d+)?)$/);
-  if (m && byId.has(m[1])) gotoArticle(m[1]);
-  else if (!isNarrow() && D.headings.length) tocExpandTo(0);
 
-  // 判解資料延遲載入
-  fetch('data/rulings.json').then((r) => (r.ok ? r.json() : null)).then((data) => {
-    if (!data) return;
-    R = data;
-    for (const aid of Object.keys(R)) refreshChips(aid);
-    if (current) renderDetail();
-  }).catch(() => {});
-
-  store.persist();
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+  function openIssueForm(key, id = null) {
+    const cur = id ? Storage.listFor('userIssues', key).find((x) => x.id === id) : null;
+    const [lid, aid] = key.split(':');
+    const law = app.lawMap.get(lid);
+    openForm({
+      title: id ? '編輯問題意識' : '新增問題意識',
+      sub: `${law ? law.name : lid} 第 ${aid} 條`,
+      l1: '問題（例：本條「權利」是否包含純粹經濟上損失？）', v1: cur ? cur.text : '',
+      l2: '我的解答／思考方向（可留白，支援 [[民184]] 連結）', v2: cur ? (cur.answer || '') : '',
+      onSave: (v1, v2) => {
+        if (!v1.trim()) return;
+        if (cur) Storage.updateIn('userIssues', key, id, { text: v1.trim(), answer: v2.trim() });
+        else Storage.addTo('userIssues', key, { text: v1.trim(), answer: v2.trim() });
+        app.openStudy.set(key, 'issues');
+        rerenderArticleCard(lid, aid);
+        showToast('已儲存問題意識');
+      }
+    });
   }
-}
-boot();
+
+  function openTermForm(term, presetDef = '') {
+    const g = Study.getTerm(term);
+    openForm({
+      title: '名詞解釋', sub: g && g.d ? `收錄解釋：${g.d}` : '自訂名詞（會在所有條文中以虛線標示）',
+      l1: '名詞', v1: term, l2: '我的解釋（留空即刪除自訂解釋）', v2: (Storage.state.userTerms[term] && Storage.state.userTerms[term].def) || presetDef,
+      onSave: (v1, v2) => {
+        const t = v1.trim();
+        if (!t) return;
+        Storage.setUserTerm(t, v2);
+        Study.rebuildTermIndex(Storage.state.userTerms);
+        rerenderVisibleCards();
+        showToast(v2.trim() ? `已儲存名詞「${t}」` : `已移除自訂名詞「${t}」`);
+      }
+    });
+  }
+
+  function openForm({ title, sub = '', l1 = '', v1 = '', l2 = '', v2 = '', single = false, onSave }) {
+    $('formModalTitle').textContent = title;
+    $('formModalSub').textContent = sub;
+    $('formLabel1').textContent = l1;
+    $('formInput1').value = v1;
+    $('formLabel2').textContent = l2;
+    $('formInput2').value = v2;
+    $('formLabel2').style.display = single ? 'none' : '';
+    $('formInput2').style.display = single ? 'none' : '';
+    app.formHandler = onSave;
+    openModal('formModal');
+    setTimeout(() => $('formInput1').focus(), 60);
+  }
+
+  function rerenderVisibleCards() {
+    elReadingContainer.querySelectorAll('.article-card').forEach((c) => rerenderArticleCard(c.dataset.lawId, c.dataset.artId));
+  }
+
+  function showTermPopover(el) {
+    const term = el.dataset.term;
+    const g = Study.getTerm(term);
+    const pop = $('termPopover');
+    const refs = g && g.a && g.a.length ? `<div class="term-refs">${g.a.map((k) => `<a class="xref-link" data-law="${k.split(':')[0]}" data-art="${k.split(':')[1]}" href="#${k}">${Engine.escapeHTML(keyLabel(k))}</a>`).join(' ')}</div>` : '';
+    pop.innerHTML = `
+      <div class="term-h">📖 ${Engine.escapeHTML(g ? g.t : term)}</div>
+      ${g && g.d ? `<div class="term-d">${Engine.escapeHTML(g.d)}</div>` : ''}
+      ${g && g.ud ? `<div class="term-d mine">✍️ ${Engine.escapeHTML(g.ud)}</div>` : ''}
+      ${refs}
+      <div style="text-align:right;margin-top:6px;"><button class="hl-popover-btn" data-term-edit="${Engine.escapeHTML(g ? g.t : term)}">✎ 我的解釋</button></div>`;
+    const r = el.getBoundingClientRect();
+    pop.classList.add('open');
+    const w = pop.offsetWidth || 300;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
+    let top = r.bottom + 8;
+    if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(60, r.top - pop.offsetHeight - 8);
+    pop.style.top = `${top}px`;
+  }
+
+  // ---- Sidebar: 判解索引（大法庭裁定＋判解字號搜尋） ----
+  async function renderRulingsSidebar() {
+    elSidebarBody.innerHTML = '<div class="empty-hint">載入判解索引中...</div>';
+    const grand = await Study.loadGrand();
+    const marks = Storage.state.rulingMarks;
+    const starred = Object.entries(marks).filter(([, v]) => v.star || v.note);
+    const q = (app.rulingSideQuery || '').trim();
+    let searchHTML = '';
+    if (q) {
+      const idx = await Study.loadRulingIndex();
+      const nq = q.replace(/\s/g, '');
+      const hits = idx.filter((r) => r[0].replace(/\s/g, '').includes(nq) || (r[4] && r[4].includes(nq))).slice(0, 80);
+      searchHTML = `<div class="search-group-title">🔎 「${Engine.escapeHTML(q)}」符合 ${hits.length} 筆</div>` + hits.map((r) => {
+        const law = app.lawMap.get(r[2]);
+        return `<button class="study-card" data-jump-key="${r[2]}:${r[3]}" data-open-study="rulings">
+          <div class="study-card-head"><span>${Engine.escapeHTML(r[0])}</span><span class="rbadge ${(Study.TYPE_META[r[1]] || {}).cls}">${(Study.TYPE_META[r[1]] || {}).short || r[1]}</span></div>
+          <div class="study-card-text">${Engine.escapeHTML(law ? law.name : r[2])} 第 ${Engine.escapeHTML(r[3])} 條</div></button>`;
+      }).join('');
+    }
+    const gHTML = grand.map((g) => {
+      const arts = (g.arts || []).slice(0, 4).map((k) => `<span class="mini-ref" data-jump-key="${k}" data-open-study="grand">${Engine.escapeHTML(keyLabel(k))}</span>`).join('');
+      return `<div class="grand-card">
+        <div class="study-card-head"><span>${Engine.escapeHTML(g.sys)}｜${Engine.escapeHTML(g.short)}</span><span style="font-size:11px;color:var(--text-muted);">${Engine.escapeHTML(g.date)}</span></div>
+        <div class="study-card-text clamp3">${Engine.escapeHTML(g.main)}</div>
+        <div class="grand-refs">${arts}<a href="${Engine.escapeHTML(g.url)}" target="_blank" rel="noopener" class="mini-ref ext">全文 ↗</a></div>
+      </div>`;
+    }).join('');
+    elSidebarBody.innerHTML = `
+      <div class="sidebar-filter" style="padding:8px 4px;"><input type="search" id="rulingSideSearch" placeholder="判解字號：釋字748、台上大、憲判字…" value="${Engine.escapeHTML(q)}"></div>
+      ${searchHTML}
+      ${starred.length ? `<div class="search-group-title">★ 我標記的判解 (${starred.length})</div>` + starred.map(([no, v]) => `<div class="grand-card"><div class="study-card-head"><span>${v.star ? '★ ' : ''}${Engine.escapeHTML(no)}</span></div>${v.note ? `<div class="study-card-text">💬 ${Engine.escapeHTML(v.note)}</div>` : ''}</div>`).join('') : ''}
+      <div class="search-group-title">🏛 最高法院大法庭裁定（${grand.length} 則）</div>
+      ${gHTML || '<div class="empty-hint">尚無資料</div>'}`;
+    const inp = $('rulingSideSearch');
+    if (inp) {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { app.rulingSideQuery = inp.value; renderRulingsSidebar(); } });
+      inp.addEventListener('search', () => { app.rulingSideQuery = inp.value; renderRulingsSidebar(); });
+    }
+  }
+
+  // =========================================================================
+  // 便利貼 Sticky Notes
+  // =========================================================================
+  function stickyHTML1(st, key) {
+    const c = Palette.has(st.color) ? st.color : 'yellow';
+    const txt = Engine.escapeHTML(st.text || '');
+    return `<div class="sticky sn-${c}${st.collapsed ? ' collapsed' : ''}" data-sticky-id="${st.id}" data-art-key="${key}"
+        style="left:${Math.max(0, Math.min(92, st.x ?? 62))}%;top:${Math.max(0, st.y ?? 8)}px;width:${st.w || 200}px;">
+      <div class="sticky-head" data-sticky-drag="1">
+        <span class="sticky-pin">📌</span>
+        <span class="sticky-peek">${st.collapsed ? txt.slice(0, 10) || '便利貼' : ''}</span>
+        <span class="sticky-tools">
+          <button data-sticky-color="1" title="換顏色">🎨</button>
+          <button data-sticky-fold="1" title="${st.collapsed ? '展開' : '收合'}">${st.collapsed ? '▢' : '—'}</button>
+          <button data-sticky-del="1" title="刪除">✕</button>
+        </span>
+      </div>
+      <div class="sticky-body" contenteditable="true" spellcheck="false" data-placeholder="寫點什麼…">${txt}</div>
+      <div class="sticky-colors">${Palette.dotsHTML('data-sticky-set-color', c)}</div>
+      <div class="sticky-resize" data-sticky-resize="1"></div>
+    </div>`;
+  }
+
+  function addSticky(key, text = '') {
+    const card = elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
+    const existing = Storage.listFor('stickies', key).length;
+    const narrow = window.innerWidth <= 600;
+    const st = Storage.addTo('stickies', key, {
+      text,
+      color: ['yellow', 'pink', 'cyan', 'lime', 'orange', 'purple'][existing % 6],
+      x: narrow ? 30 : 60 - (existing % 3) * 6,
+      y: ((card && card.querySelector('.article-body')) ? card.querySelector('.article-body').offsetTop : 70) + existing * 24,
+      w: narrow ? 180 : 210,
+      collapsed: false
+    });
+    if (Storage.getSettings().showStickies === false) {
+      Storage.updateSettings({ showStickies: true });
+      applySettingsToDOM();
+    }
+    const [lid, aid] = key.split(':');
+    rerenderArticleCard(lid, aid);
+    setTimeout(() => {
+      const el = elReadingContainer.querySelector(`.sticky[data-sticky-id="${st.id}"] .sticky-body`);
+      if (el) { el.focus(); placeCaretEnd(el); }
+    }, 60);
+    if (!card) openLaw(lid, aid);
+    showToast('📌 已新增便利貼（拖曳標題列可移動）');
+  }
+
+  function placeCaretEnd(el) {
+    try {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+      const s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    } catch (_) {}
+  }
+
+  function bindStickyEvents() {
+    let drag = null;
+    elReadingContainer.addEventListener('pointerdown', (e) => {
+      const sticky = e.target.closest('.sticky');
+      if (!sticky) return;
+      const isHandle = e.target.closest('[data-sticky-drag]') && !e.target.closest('button');
+      const isResize = e.target.closest('[data-sticky-resize]');
+      if (!isHandle && !isResize) return;
+      e.preventDefault();
+      const card = sticky.closest('.article-card');
+      const cr = card.getBoundingClientRect();
+      drag = {
+        sticky, card, cr, resize: !!isResize, id: sticky.dataset.stickyId, key: sticky.dataset.artKey,
+        sx: e.clientX, sy: e.clientY, ox: sticky.offsetLeft, oy: sticky.offsetTop, ow: sticky.offsetWidth, moved: false
+      };
+      sticky.setPointerCapture(e.pointerId);
+      sticky.classList.add('dragging');
+    });
+    elReadingContainer.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (drag.resize) {
+        drag.sticky.style.width = `${Math.max(130, Math.min(drag.cr.width, drag.ow + dx))}px`;
+      } else {
+        const nx = Math.max(-20, Math.min(drag.cr.width - 60, drag.ox + dx));
+        const ny = Math.max(-10, drag.oy + dy);
+        drag.sticky.style.left = `${(nx / drag.cr.width) * 100}%`;
+        drag.sticky.style.top = `${ny}px`;
+      }
+    });
+    const end = () => {
+      if (!drag) return;
+      drag.sticky.classList.remove('dragging');
+      if (drag.moved) {
+        const patch = drag.resize
+          ? { w: drag.sticky.offsetWidth }
+          : { x: Math.round((drag.sticky.offsetLeft / drag.cr.width) * 1000) / 10, y: drag.sticky.offsetTop };
+        Storage.updateIn('stickies', drag.key, drag.id, patch, true);
+      }
+      drag = null;
+    };
+    elReadingContainer.addEventListener('pointerup', end);
+    elReadingContainer.addEventListener('pointercancel', end);
+
+    let typeTimer = null;
+    elReadingContainer.addEventListener('input', (e) => {
+      const body = e.target.closest('.sticky-body');
+      if (!body) return;
+      const st = body.closest('.sticky');
+      clearTimeout(typeTimer);
+      typeTimer = setTimeout(() => {
+        Storage.updateIn('stickies', st.dataset.artKey, st.dataset.stickyId, { text: body.innerText.replace(/\n$/, '') }, true);
+      }, 400);
+    });
+    elReadingContainer.addEventListener('focusout', (e) => {
+      const body = e.target.closest && e.target.closest('.sticky-body');
+      if (!body) return;
+      const st = body.closest('.sticky');
+      clearTimeout(typeTimer);
+      Storage.updateIn('stickies', st.dataset.artKey, st.dataset.stickyId, { text: body.innerText.replace(/\n$/, '') });
+    });
+  }
+
+  function handleStickyClick(e) {
+    const st = e.target.closest('.sticky');
+    if (!st) return false;
+    const key = st.dataset.artKey;
+    const id = st.dataset.stickyId;
+    const [lid, aid] = key.split(':');
+    if (e.target.closest('[data-sticky-del]')) {
+      const item = Storage.listFor('stickies', key).find((x) => x.id === id);
+      if (item && item.text && !confirm('刪除這張便利貼？')) return true;
+      Storage.removeFrom('stickies', key, id);
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    if (e.target.closest('[data-sticky-fold]')) {
+      const item = Storage.listFor('stickies', key).find((x) => x.id === id);
+      Storage.updateIn('stickies', key, id, { collapsed: !(item && item.collapsed) });
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    if (e.target.closest('[data-sticky-color]')) { st.classList.toggle('show-colors'); return true; }
+    const setC = e.target.closest('[data-sticky-set-color]');
+    if (setC) {
+      Storage.updateIn('stickies', key, id, { color: setC.dataset.stickySetColor });
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    if (st.classList.contains('collapsed') && e.target.closest('.sticky-head')) {
+      Storage.updateIn('stickies', key, id, { collapsed: false });
+      rerenderArticleCard(lid, aid);
+      return true;
+    }
+    return true; // swallow clicks inside sticky (editing)
+  }
+
+  // =========================================================================
+  // 附件：手繪圖 / 心智圖 / 圖片
+  // =========================================================================
+  async function hydrateAttachmentThumbs(root) {
+    const slots = root.querySelectorAll('[data-att-thumb]');
+    for (const slot of slots) {
+      const id = slot.dataset.attThumb;
+      const tile = slot.closest('[data-att-type]');
+      const type = tile ? tile.dataset.attType : '';
+      const rec = await Attach.get(id);
+      if (!rec) { slot.innerHTML = '<span class="att-loading">（此裝置尚無附件內容，請同步）</span>'; continue; }
+      if (type === 'drawing') {
+        const cv = document.createElement('canvas');
+        await Draw.preload(rec.data);
+        Draw.render(rec.data, cv);
+        slot.innerHTML = '';
+        slot.appendChild(cv);
+      } else if (type === 'mindmap') {
+        slot.innerHTML = MindMap.toSVG(rec.data, { fit: true, height: 170 }).svg;
+      } else if (type === 'image') {
+        slot.innerHTML = `<img src="${rec.data}" alt="">`;
+      }
+    }
+  }
+
+  function articleText(key) {
+    const [lid, aid] = key.split(':');
+    const law = app.currentLaw && app.currentLaw.id === lid ? app.currentLaw : null;
+    const art = law ? law._artMap.get(aid) : Engine.getCachedArticle(lid, aid);
+    if (!art) return '';
+    const title = getDisplayTitle(lid, aid, art.ti);
+    return `${(app.lawMap.get(lid) || {}).name || ''} ${art.no}${title ? `【${title}】` : ''}\n${art.c}`;
+  }
+
+  async function saveAttachment(key, type, data, title, existingId) {
+    const [lid, aid] = key.split(':');
+    let id = existingId;
+    if (existingId) {
+      Storage.updateIn('attachments', key, existingId, { title });
+    } else {
+      const meta = Storage.addTo('attachments', key, { type, title });
+      id = meta.id;
+    }
+    await Attach.put(id, { type, data, updatedAt: Date.now() });
+    rerenderArticleCard(lid, aid);
+    if (app.drawerOpen && app.drawerTab === 'note' && app.activeInspectorKey === key) renderNoteTab();
+    showToast(`已儲存${ATT_NAME[type] || '附件'}`);
+  }
+
+  async function deleteAttachment(key, id) {
+    const [lid, aid] = key.split(':');
+    Storage.removeFrom('attachments', key, id);
+    await Attach.del(id);
+    rerenderArticleCard(lid, aid);
+    if (app.drawerOpen && app.drawerTab === 'note' && app.activeInspectorKey === key) renderNoteTab();
+    showToast('已刪除附件');
+  }
+
+  function openDrawingEditor(key, id = null, preset = null) {
+    const meta = id ? Storage.listFor('attachments', key).find((a) => a.id === id) : null;
+    const go = (rec) => Draw.open({
+      data: rec ? rec.data : preset,
+      title: meta ? meta.title : (preset && preset.bg === 'article' ? '條文手寫筆記' : ''),
+      bgText: articleText(key),
+      onSave: (data, title) => saveAttachment(key, 'drawing', data, title || '手繪圖', id),
+      onDelete: id ? () => deleteAttachment(key, id) : null
+    });
+    if (id) Attach.get(id).then(go); else go(null);
+  }
+
+  function openMindMapEditor(key, id = null, preset = null) {
+    const meta = id ? Storage.listFor('attachments', key).find((a) => a.id === id) : null;
+    const go = (rec) => MindMap.open({
+      data: rec ? rec.data : preset,
+      title: meta ? meta.title : '',
+      onSave: (data, title) => saveAttachment(key, 'mindmap', data, title || (data.root.text || '心智圖').split('\n')[0], id),
+      onDelete: id ? () => deleteAttachment(key, id) : null,
+      onOpenLink: (link) => {
+        const sh = link.includes(':') ? { lawId: link.split(':')[0], artId: link.split(':')[1] } : Engine.parseShorthand(link, app.catalog);
+        if (sh && app.lawMap.has(sh.lawId)) peekArticle(sh.lawId, sh.artId);
+        else showToast('無法辨識的法條連結：' + link);
+      }
+    });
+    if (id) Attach.get(id).then(go); else go(null);
+  }
+
+  function openImageViewer(key, id) {
+    const meta = Storage.listFor('attachments', key).find((a) => a.id === id);
+    Attach.get(id).then((rec) => {
+      if (!rec) { showToast('此裝置尚無圖片內容'); return; }
+      app.imageEditing = { key, id, rec };
+      $('imageModalImg').src = rec.data;
+      $('imageTitleInput').value = meta ? meta.title || '' : '';
+      openModal('imageModal');
+    });
+  }
+
+  function openAttachment(key, id, type) {
+    if (type === 'drawing') openDrawingEditor(key, id);
+    else if (type === 'mindmap') openMindMapEditor(key, id);
+    else if (type === 'image') openImageViewer(key, id);
+  }
+
+  function readImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 1600;
+          const sc = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc);
+          c.height = Math.round(img.height * sc);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = reject;
+        img.src = fr.result;
+      };
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function openInsertMenu(btn, key) {
+    app.insertTarget = key;
+    const m = $('insertMenu');
+    m.classList.add('open');
+    const r = btn.getBoundingClientRect();
+    const w = m.offsetWidth || 200;
+    m.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+    let top = r.bottom + 6;
+    if (top + m.offsetHeight > window.innerHeight - 8) top = Math.max(60, r.top - m.offsetHeight - 6);
+    m.style.top = `${top}px`;
+  }
+
+  async function doInsert(kind, key) {
+    $('insertMenu').classList.remove('open');
+    if (!key) return;
+    const [lid, aid] = key.split(':');
+    if (kind === 'sticky') addSticky(key);
+    else if (kind === 'drawing') openDrawingEditor(key, null, null);
+    else if (kind === 'drawing-article') openDrawingEditor(key, null, { w: Draw.W, h: Draw.H, bg: 'article', strokes: [] });
+    else if (kind === 'mindmap') openMindMapEditor(key, null, null);
+    else if (kind === 'mindmap-skel') {
+      const law = await Engine.loadLaw(lid);
+      const art = law._artMap.get(aid);
+      if (art) openMindMapEditor(key, null, MindMap.skeletonFromArticle(law.name, art, getDisplayTitle(lid, aid, art.ti)));
+    } else if (kind === 'image') { app.insertTarget = key; $('imageFileInput').click(); }
+    else if (kind === 'issue') openIssueForm(key);
+    else if (kind === 'note') openInspector(key, 'note');
+  }
+
+  async function renderAttachmentForExport(meta, rec) {
+    if (meta.type === 'drawing') { await Draw.preload(rec.data); return `<img src="${Draw.toPNG(rec.data)}" alt="">`; }
+    if (meta.type === 'image') return `<img src="${rec.data}" alt="">`;
+    if (meta.type === 'mindmap') return MindMap.toSVG(rec.data).svg;
+    return '';
+  }
+
+  function bindNewFeatureEvents() {
+    // Topbar highlighter preset (delegated so dots can be re-rendered)
+    $('hlPresetDots').addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-hl-preset]');
+      if (!dot) return;
+      app.hlPresetColor = dot.dataset.hlPreset;
+      document.querySelectorAll('[data-hl-preset]').forEach((d) => d.classList.toggle('selected', d === dot));
+      if (!app.hlMode) { app.hlMode = true; $('hlModePill').classList.add('active'); }
+      showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`);
+    });
+
+    bindStickyEvents();
+
+    $('btnToggleStickies').addEventListener('click', () => {
+      Storage.updateSettings({ showStickies: Storage.getSettings().showStickies === false });
+      applySettingsToDOM();
+    });
+    $('btnToggleStudy').addEventListener('click', () => {
+      Storage.updateSettings({ showStudyChips: Storage.getSettings().showStudyChips === false });
+      applySettingsToDOM();
+    });
+    $('chkShowTerms').addEventListener('change', (e) => {
+      Storage.updateSettings({ showTerms: e.target.checked });
+      rerenderVisibleCards();
+    });
+
+    // Color label editor
+    $('btnSettingsModal').addEventListener('click', renderColorLabelGrid);
+    $('colorLabelGrid').addEventListener('input', () => {
+      const labels = {};
+      $('colorLabelGrid').querySelectorAll('[data-color-label]').forEach((inp) => {
+        if (inp.value.trim()) labels[inp.dataset.colorLabel] = inp.value.trim();
+      });
+      applyColorLabels(labels);
+    });
+    $('btnResetColorLabels').addEventListener('click', () => { applyColorLabels({}); renderColorLabelGrid(); showToast('已恢復預設顏色意義'); });
+
+    // Insert menu
+    $('insertMenu').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-insert-kind]');
+      if (b) doInsert(b.dataset.insertKind, app.insertTarget);
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('#insertMenu') && !e.target.closest('[data-action="insert"]') && !e.target.closest('[data-drawer-insert]')) $('insertMenu').classList.remove('open');
+      if (!e.target.closest('#termPopover') && !e.target.closest('.gl-term')) $('termPopover').classList.remove('open');
+    });
+    $('termPopover').addEventListener('click', (e) => {
+      const x = e.target.closest('a.xref-link');
+      if (x) { e.preventDefault(); $('termPopover').classList.remove('open'); peekArticle(x.dataset.law, x.dataset.art); return; }
+      const ed = e.target.closest('[data-term-edit]');
+      if (ed) { $('termPopover').classList.remove('open'); openTermForm(ed.dataset.termEdit); }
+    });
+
+    $('imageFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !app.insertTarget) return;
+      try {
+        const data = await readImageFile(file);
+        await saveAttachment(app.insertTarget, 'image', data, file.name.replace(/\.[^.]+$/, ''), null);
+      } catch (_) {
+        showToast('無法讀取圖片');
+      }
+    });
+    $('btnImageSave').addEventListener('click', () => {
+      const ie = app.imageEditing; if (!ie) return;
+      Storage.updateIn('attachments', ie.key, ie.id, { title: $('imageTitleInput').value.trim() });
+      const [lid, aid] = ie.key.split(':');
+      rerenderArticleCard(lid, aid);
+      closeModal('imageModal');
+    });
+    $('btnImageDelete').addEventListener('click', () => {
+      const ie = app.imageEditing; if (!ie) return;
+      if (!confirm('刪除這張圖片？')) return;
+      closeModal('imageModal');
+      deleteAttachment(ie.key, ie.id);
+    });
+    $('btnImageAnnotate').addEventListener('click', () => {
+      const ie = app.imageEditing; if (!ie) return;
+      closeModal('imageModal');
+      const img = new Image();
+      img.onload = () => {
+        // Convert the photo into a drawing background by embedding it as the first stroke layer
+        Draw.open({
+          data: { w: Draw.W, h: Draw.H, bg: 'blank', strokes: [], img: ie.rec.data },
+          title: ($('imageTitleInput').value || '圖片') + '（手繪註記）',
+          onSave: (data, title) => saveAttachment(ie.key, 'drawing', data, title, null)
+        });
+      };
+      img.src = ie.rec.data;
+    });
+
+    $('btnFormSave').addEventListener('click', () => {
+      const h = app.formHandler;
+      closeModal('formModal');
+      app.formHandler = null;
+      if (h) h($('formInput1').value, $('formInput2').value);
+    });
+
+    // Selection → sticky / glossary term
+    const selToSticky = () => {
+      if (!app.pendingSel) return;
+      const { lawId, artId, text } = app.pendingSel;
+      window.getSelection().removeAllRanges();
+      hideSelectionUI();
+      addSticky(`${lawId}:${artId}`, `「${text}」\n`);
+    };
+    const selToTerm = () => {
+      if (!app.pendingSel) return;
+      const t = app.pendingSel.text.trim().slice(0, 20);
+      window.getSelection().removeAllRanges();
+      hideSelectionUI();
+      openTermForm(t);
+    };
+    $('btnHlSticky').addEventListener('click', selToSticky);
+    $('btnTouchHlSticky').addEventListener('click', selToSticky);
+    $('btnHlTerm').addEventListener('click', selToTerm);
+    $('btnTouchHlTerm').addEventListener('click', selToTerm);
+
+    // Drawer: study tab clicks
+    elDrawerBody.addEventListener('click', (e) => {
+      if (e.target.closest('.study-panel-body')) {
+        const kind = e.target.closest('[data-art-key]');
+        if (kind && !app.activeInspectorKey) app.activeInspectorKey = kind.dataset.artKey;
+        handleStudyClick(e);
+      }
+      const ins = e.target.closest('[data-drawer-insert]');
+      if (ins) doInsert(ins.dataset.drawerInsert, app.activeInspectorKey);
+      const att = e.target.closest('[data-open-att]');
+      if (att) openAttachment(att.dataset.artKey, att.dataset.openAtt, att.dataset.attType);
+    }, true);
+  }
+
+  init();
+})();

@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>互動法典｜使用說明</title>
+<style>
+  :root {
+    --bg: #f6f1e7; --surface: #fffdf8; --text: #2b2b2b; --muted: #6b6457; --accent: #1e3a5f;
+    --gold: #9a6b1f; --border: #e4dccb; --tip: #eef6ee; --tip-bd: #6aa36f; --warn: #fff4e5; --warn-bd: #d98b2b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.8 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  .layout { display: grid; grid-template-columns: 280px 1fr; max-width: 1280px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28px 18px 40px 22px; border-right: 1px solid var(--border); background: #f1eadc; }
+  nav.toc h2 { font-size: 15px; margin: 0 0 10px; color: var(--accent); letter-spacing: .05em; }
+  nav.toc ol { margin: 0; padding-left: 20px; font-size: 14.5px; }
+  nav.toc ol ol { padding-left: 16px; font-size: 13.5px; }
+  nav.toc li { margin: 3px 0; }
+  nav.toc a { color: var(--text); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); text-decoration: underline; }
+  main { padding: 36px 48px 80px; min-width: 0; }
+  header.hero { display: flex; gap: 18px; align-items: center; margin-bottom: 8px; }
+  header.hero .logo { width: 56px; height: 56px; border-radius: 12px; background: var(--accent); color: #f5d68a; display: grid; place-items: center; font-weight: 800; font-size: 20px; }
+  h1 { font-size: 30px; margin: 0; color: var(--accent); }
+  .sub { color: var(--muted); margin: 2px 0 0; }
+  h2 { font-size: 24px; color: var(--accent); border-bottom: 2px solid var(--border); padding-bottom: 6px; margin: 56px 0 14px; }
+  h3 { font-size: 19px; color: var(--gold); margin: 30px 0 8px; }
+  p, li { max-width: 52em; }
+  figure { margin: 14px 0 22px; }
+  figure img { display: block; max-width: 100%; border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 4px 18px rgba(60,40,10,.10); background: #fff; }
+  figure.narrow img { max-width: 420px; }
+  figure.phone img { max-width: 300px; }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .row figure { flex: 0 1 auto; }
+  kbd { font: 13px/1 ui-monospace, Menlo, monospace; padding: 3px 6px; border: 1px solid #cfc6b3; border-bottom-width: 2px; border-radius: 5px; background: #fff; }
+  .btn { display: inline-block; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 13.5px; color: var(--accent); background: #eef2f7; white-space: nowrap; line-height: 1.7; }
+  .tip, .warn { border-left: 4px solid var(--tip-bd); background: var(--tip); padding: 10px 14px; border-radius: 6px; margin: 12px 0; max-width: 52em; }
+  .warn { border-color: var(--warn-bd); background: var(--warn); }
+  table { border-collapse: collapse; margin: 10px 0 18px; font-size: 14.5px; background: var(--surface); }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #efe7d6; }
+  .dots span { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
+  ol.steps > li { margin: 4px 0; }
+  .back { font-size: 13px; float: right; color: var(--muted); text-decoration: none; }
+  footer { margin-top: 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .home-btn { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 16px; z-index: 50; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 999px; font-size: 16px; font-weight: 600; box-shadow: 0 4px 14px rgba(30,58,95,.3); }
+  .home-btn:hover { filter: brightness(1.1); }
+  .to-top { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; z-index: 50; background: #fffdf8; color: var(--accent); border: 1px solid var(--border); text-decoration: none; padding: 8px 14px; border-radius: 999px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  @media (max-width: 900px) {
+    .layout { display: block; }
+    nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    main { padding: 24px 18px 60px; }
+  }
+  @media print { .home-btn, .to-top { display: none; } nav.toc { display: none; } .layout { display: block; } h2 { break-before: page; } figure { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="home-btn" href="../../index.html" id="homeBtn">← 回到法典</a>
+<a class="to-top" href="#">↑ 目錄</a>
+<div class="layout">
+<nav class="toc" aria-label="目錄">
+  <h2>📘 目錄</h2>
+  <ol>
+    <li><a href="#start">開始使用</a>
+      <ol>
+        <li><a href="#install-mac">Mac 安裝</a></li>
+        <li><a href="#install-ios">iPhone／iPad 安裝</a></li>
+        <li><a href="#install-win">Windows 安裝</a></li>
+        <li><a href="#install-android">Android 安裝</a></li>
+        <li><a href="#version">確認版本與更新</a></li>
+      </ol></li>
+    <li><a href="#screen">畫面導覽</a></li>
+    <li><a href="#find">找法條</a>
+      <ol>
+        <li><a href="#sidebar-laws">法典清單與篩選</a></li>
+        <li><a href="#toc-tab">編章目錄</a></li>
+        <li><a href="#jump">跳條號</a></li>
+        <li><a href="#search">速查搜尋</a></li>
+        <li><a href="#filters">條文篩選列</a></li>
+      </ol></li>
+    <li><a href="#read">閱讀條文</a>
+      <ol>
+        <li><a href="#card">條文卡片的構造</a></li>
+        <li><a href="#toggles">顯示開關</a></li>
+        <li><a href="#xref">法條互連與母法</a></li>
+        <li><a href="#drawer">右側對照欄</a></li>
+      </ol></li>
+    <li><a href="#study">學習資料</a>
+      <ol>
+        <li><a href="#rulings">⚖️ 判解</a></li>
+        <li><a href="#grand">🏛 大法庭裁定</a></li>
+        <li><a href="#issues">💡 問題意識</a></li>
+        <li><a href="#terms">📖 名詞解釋</a></li>
+        <li><a href="#history">📜 修法沿革與立法理由</a></li>
+        <li><a href="#rulings-tab">判解分頁</a></li>
+      </ol></li>
+    <li><a href="#notes">筆記工具</a>
+      <ol>
+        <li><a href="#highlight">🖍 十色螢光筆</a></li>
+        <li><a href="#annotate">📝 條文註解</a></li>
+        <li><a href="#bookmark">★ 書籤</a></li>
+        <li><a href="#links">🔗 自訂雙向連結</a></li>
+        <li><a href="#insert">＋ 插入選單</a></li>
+        <li><a href="#sticky">📌 便利貼</a></li>
+        <li><a href="#drawing">✏️ 手繪圖</a></li>
+        <li><a href="#mindmap">🧠 心智圖</a></li>
+        <li><a href="#notes-tab">筆記分頁</a></li>
+      </ol></li>
+    <li><a href="#recite">🧠 背誦模式</a></li>
+    <li><a href="#sync">☁️ 同步、備份與匯出</a></li>
+    <li><a href="#settings">Aa 設定</a></li>
+    <li><a href="#mobile">iPhone／iPad 版面</a></li>
+    <li><a href="#faq">常見問題</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="logo">六法</div>
+  <div>
+    <h1>互動法典｜使用說明</h1>
+    <p class="sub">收錄 272 部法規，以及判解、大法庭、問題意識、名詞解釋、立法理由；另有十色螢光筆、便利貼、手繪圖、心智圖、背誦模式。</p>
+  </div>
+</header>
+<p>本說明依 App 實際畫面撰寫；以下截圖中的畫線、註解、便利貼都只是示範用的筆記。左側目錄可以直接跳到任一功能。</p>
+
+<!-- ===================================================== -->
+<h2 id="start">1. 開始使用</h2>
+
+<h3 id="install-mac">1-1 Mac 安裝</h3>
+<ol class="steps">
+  <li>下載 <b>六法全書_Mac安裝版.zip</b>，按兩下解壓縮。<br>如果「下載項目」裡已有舊的同名資料夾，請先刪除，免得新資料夾被命名成「…安裝版 2」。</li>
+  <li>按兩下資料夾內的 <b>「一鍵安裝到應用程式.command」</b>，App 會安裝到「應用程式」並自動開啟。</li>
+  <li>App 會在本機啟動小型伺服器（<code>http://localhost:8640</code>），並以瀏覽器視窗顯示。</li>
+</ol>
+<div class="warn"><b>出現「無法打開／無法驗證開發者」時</b>（App 沒有向 Apple 付費簽署，與內容是否安全無關），任選一種方法：
+  <ul>
+    <li>先按「完成」關掉警告，再打開 <b> 選單 → 系統設定 → 隱私權與安全性</b>。往下捲到「安全性」，在被阻擋的項目旁按 <b>強制打開</b>（或「仍要打開」），輸入密碼。</li>
+    <li>打開「終端機」，執行 <code>xattr -dr com.apple.quarantine ~/Downloads/六法全書_Mac安裝版</code>，之後再按兩下安裝檔即可。</li>
+  </ul>
+  macOS 15 起已不能用「按右鍵 → 打開」略過這個警告。</div>
+
+<h3 id="install-ios">1-2 iPad／iPhone 安裝</h3>
+<p><b>方法一：網址安裝（建議，可以單獨離線使用，不必開 Mac）</b></p>
+<ol class="steps">
+  <li>在 iPad 用 <b>Safari</b> 開啟 <a href="https://arnycafe.github.io/Civil-Code/">https://arnycafe.github.io/Civil-Code/</a>。</li>
+  <li>按 Safari 的 <b>分享 → 加入主畫面</b>。</li>
+  <li>從<b>主畫面的圖示</b>開啟，到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>，等進度跑完（約 70 MB，請在 Wi-Fi 下進行）。</li>
+  <li>完成後，沒有網路、沒有 Mac 也能完整使用全部法規、判解與立法理由。</li>
+</ol>
+<div class="warn">主畫面圖示和 Safari 分頁的資料是<b>分開存的</b>：「全部快取」和筆記都請在主畫面開啟的 App 裡操作。iPad 與 Mac 之間的筆記，用「匯出 JSON」存到 iCloud Drive，再到另一台「選擇檔案匯入」交換。</div>
+<p><b>方法二：連到 Mac（需要 Mac 的 App 開著、同一個 Wi-Fi）</b></p>
+<ol class="steps">
+  <li>在 Mac 上開啟 App，按 <span class="btn">☁️ 同步備份</span>，用 iPad 相機掃描 QR Code。</li>
+  <li>這種方式可以用「與 Mac 立即雙向同步」直接合併筆記，但<b>不能離線</b>：Mac 沒開或不在同一個 Wi-Fi 時就打不開。</li>
+</ol>
+
+<h3 id="install-win">1-3 Windows 安裝</h3>
+<p><b>方法一：網址安裝（建議）</b></p>
+<ol class="steps">
+  <li>用 <b>Chrome</b> 或 <b>Edge</b> 開啟 <a href="https://arnycafe.github.io/Civil-Code/">https://arnycafe.github.io/Civil-Code/</a>。</li>
+  <li>點網址列右邊的 <b>「安裝」小圖示</b>（或選單 → 「安裝互動法典」／「應用程式 → 將此網站安裝為應用程式」）。之後會出現在開始功能表與桌面，像一般程式一樣開啟。</li>
+  <li>開啟後到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>，之後沒有網路也能用。</li>
+</ol>
+<p><b>方法二：直接開檔案（完全不需網路）</b>：把 Mac 安裝包裡 <code>六法全書.app/Contents/Resources/web</code> 資料夾複製到 Windows，將其中的 <code>index.html</code> 拖進 Chrome 開啟即可。這種開法的筆記與方法一分開存放。</p>
+
+<h3 id="install-android">1-4 Android 手機／平板安裝</h3>
+<p><b>方法一：網址安裝</b></p>
+<ol class="steps">
+  <li>用 <b>Chrome</b> 開啟 <a href="https://arnycafe.github.io/Civil-Code/">https://arnycafe.github.io/Civil-Code/</a>。</li>
+  <li>點右上角 <b>⋮ → 安裝應用程式</b>（或「加到主畫面」）。</li>
+  <li>從<b>主畫面圖示</b>開啟，到 <span class="btn">Aa 設定</span> → <span class="btn">📥 全部快取</span>（約 70 MB，請在 Wi-Fi 下進行），之後即可單獨離線使用。</li>
+</ol>
+<p><b>方法二：安裝 APK（不需網址，全部內容內建）</b></p>
+<ol class="steps">
+  <li>把 <b>六法全書_Android.apk</b> 傳到手機（例如存到 Google Drive 再從手機下載）。</li>
+  <li>在手機點開 APK，依提示允許「安裝不明來源的應用程式」，按「安裝」。若出現 Play 安全防護的提醒，選「仍要安裝」。</li>
+  <li>開啟「六法全書」即可使用，法規、判解、立法理由都已內建，不需要「全部快取」。</li>
+  <li>「匯出 JSON／.md／講義」會跳出存檔視窗，可存到手機或 Google Drive；「選擇檔案匯入」可從 Google Drive 選取備份檔。</li>
+</ol>
+<div class="warn">更新 APK 時直接安裝新版即可，筆記會保留。<b>不要先移除舊版</b>，移除會一併刪除 App 內的筆記；保險起見，更新前先「匯出 JSON」。</div>
+<div class="tip">Windows、Android 與其他裝置之間交換筆記：在一台按 <span class="btn">☁️ 同步備份</span> → <b>匯出 JSON</b>，存到 Google Drive／OneDrive／iCloud，再到另一台「選擇檔案匯入」，兩邊的筆記會智慧合併，不會互相覆蓋。</div>
+
+<h3 id="version">1-5 確認版本與更新</h3>
+<p>按 <span class="btn">Aa 設定</span>，視窗標題下方會顯示「目前版本：v15・收錄 272 部法規」。新版的畫面特徵：</p>
+<ul>
+  <li>左側分頁是「法典／目錄／筆記／判解」四個。</li>
+  <li>螢光筆有 10 色。</li>
+  <li>標題列有 <span class="btn">📌 便利貼</span> 和 <span class="btn">⚖️ 判解列</span>。</li>
+</ul>
+<p>更新時，重新下載並安裝即可。筆記存在瀏覽器裡，換版本不會遺失。</p>
+
+<!-- ===================================================== -->
+<h2 id="screen">2. 畫面導覽</h2>
+<figure><img src="img/01-overview.jpg" alt="主畫面"><figcaption>主畫面：上方工具列、左側側欄、中間條文閱讀區。</figcaption></figure>
+<table>
+  <tr><th>位置</th><th>內容</th></tr>
+  <tr><td>上方工具列</td><td>
+    <ul>
+      <li>☰：切換側欄</li>
+      <li>速查搜尋框</li>
+      <li>🧠 背誦</li>
+      <li>🖍 螢光筆（10 色）</li>
+      <li>☁️ 同步備份</li>
+      <li>Aa 設定</li>
+      <li>◫ 對照欄</li>
+    </ul></td></tr>
+  <tr><td>左側側欄</td><td>四個分頁：
+    <ul>
+      <li><b>法典</b>：法規清單</li>
+      <li><b>目錄</b>：本法的編章節</li>
+      <li><b>筆記</b>：你的所有筆記</li>
+      <li><b>判解</b>：大法庭裁定與判解字號查詢</li>
+    </ul></td></tr>
+  <tr><td>法規標題列</td><td>法規名稱、有效條文數、修正日期、備註；另有跳條號、條文主旨、隱藏刪除、便利貼、判解列等開關。</td></tr>
+  <tr><td>篩選列</td><td>只顯示有書籤、畫重點、註解、判解……的條文（<a href="#filters">3-5</a>）。</td></tr>
+  <tr><td>條文卡片</td><td>一條一張卡，含條號、題旨、條文、學習資料按鈕與你的筆記（<a href="#card">4-1</a>）。</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2 id="find">3. 找法條</h2>
+
+<h3 id="sidebar-laws">3-1 法典清單與篩選</h3>
+<p>側欄「法典」分頁會依分類列出全部法規，例如憲法及基本法、民法及商事法、勞動法規……，右側數字是條數。在上方篩選框輸入名稱或簡稱（如「勞安」「民訴」「勞動」），清單會即時縮小。</p>
+<div class="row">
+  <figure class="narrow"><img src="img/02-laws-filter.jpg" alt="篩選法規"><figcaption>輸入「勞動」，只留下相關法規。</figcaption></figure>
+  <figure class="narrow"><img src="img/02-toc.jpg" alt="編章目錄"><figcaption>「目錄」分頁：本法的編、章、節，點一下就跳過去。</figcaption></figure>
+</div>
+
+<h3 id="toc-tab">3-2 編章目錄</h3>
+<p>切到「目錄」分頁，可以看到目前法規的編章節結構（見上圖右），點任一章節就會捲到該處。</p>
+
+<h3 id="jump">3-3 跳條號</h3>
+<p>在法規標題列的 <span class="btn">跳條號 (如 184)</span> 輸入條號，按 Enter 即可。條之一請輸入 <code>191-3</code> 這種格式。</p>
+
+<h3 id="search">3-4 速查搜尋（<kbd>⌘</kbd> <kbd>K</kbd>）</h3>
+<p>最上方的速查框可以輸入：</p>
+<ul>
+  <li><b>法條</b>：<code>民184</code>、<code>刑法第271條</code>，直接跳到該條。</li>
+  <li><b>判解字號</b>：<code>釋字748</code>、<code>112年憲判字第4號</code>、<code>台上大</code>，列出相關條文。</li>
+  <li><b>名詞</b>：例如「表見代理」。</li>
+  <li><b>多個關鍵字</b>（用空白隔開）：例如 <code>侵權 故意</code>，同時符合才列出；下方還可以「在全部 272 部法典內文搜尋」。</li>
+</ul>
+<div class="row">
+  <figure><img src="img/03-search-ruling.jpg" alt="判解字號搜尋"><figcaption>搜尋「釋字748」：列出引用該號解釋的條文。</figcaption></figure>
+  <figure><img src="img/03-search-keywords.jpg" alt="多關鍵字搜尋"><figcaption>搜尋「侵權 故意」：條文主旨與全文同時比對。</figcaption></figure>
+</div>
+
+<h3 id="filters">3-5 條文篩選列</h3>
+<p>閱讀區上方的篩選列，可以只顯示特定的條文：</p>
+<table>
+  <tr><th>按鈕</th><th>只顯示</th></tr>
+  <tr><td>★ 書籤</td><td>你加了書籤的條文</td></tr>
+  <tr><td>🖍 有畫重點／📝 有註解／📌 有便利貼／🎨 有圖／🔗 有自訂連結</td><td>有你這類筆記的條文</td></tr>
+  <tr><td>📜 有修法／理由</td><td>有修法沿革或立法理由的條文（只在有資料的法規出現）</td></tr>
+  <tr><td>⚖️ 有判解／🏛 有大法庭／💡 有問題意識</td><td>有這類學習資料的條文</td></tr>
+  <tr><td>本法篩選（輸入框）</td><td>在本法內以多個關鍵字過濾條文</td></tr>
+</table>
+<figure><img src="img/16-filter-bookmarks.jpg" alt="書籤篩選"><figcaption>按「★ 書籤」：只剩加了書籤的第 1 條與第 184 條。</figcaption></figure>
+
+<!-- ===================================================== -->
+<h2 id="read">4. 閱讀條文</h2>
+
+<h3 id="card">4-1 條文卡片的構造</h3>
+<figure><img src="img/04-card.jpg" alt="條文卡片"><figcaption>民法第 184 條：畫線、註解、便利貼、自訂連結都顯示在卡片上。</figcaption></figure>
+<table>
+  <tr><th>部位</th><th>說明</th></tr>
+  <tr><td>條號＋【題旨】</td><td>題旨是條文主旨，可點「＋題旨」自訂，或在已有的題旨上修改。</td></tr>
+  <tr><td>右上按鈕</td><td>
+    <ul>
+      <li>📜 修法／理由：見 <a href="#history">5-5</a></li>
+      <li>📋 複製條文</li>
+      <li>★ 書籤</li>
+      <li>📝 註解（數字是筆記數）</li>
+      <li>🔗 互連</li>
+      <li>＋ 插入選單：見 <a href="#insert">6-5</a></li>
+    </ul></td></tr>
+  <tr><td>學習按鈕列</td><td>⚖️ 判解（★ 表示重要判解數）、🏛 大法庭、💡 問題意識、📖 名詞。點一下就在卡片內展開。</td></tr>
+  <tr><td>條文</td><td>①②③ 是項次。虛線底的詞是名詞解釋；藍色字是法條連結。</td></tr>
+  <tr><td>筆記區</td><td>條文註解、畫線註解（依顏色意義分類）、自訂連結、便利貼、圖。</td></tr>
+</table>
+
+<h3 id="toggles">4-2 顯示開關</h3>
+<p>法規標題列的幾個按鈕可以切換顯示，讓畫面更簡潔：</p>
+<ul>
+  <li><span class="btn">條文主旨</span>：顯示或隱藏【題旨】。背誦時可以先關掉。</li>
+  <li><span class="btn">隱藏刪除</span>：隱藏已刪除的條文。</li>
+  <li><span class="btn">📌 便利貼</span>：顯示或隱藏所有便利貼。</li>
+  <li><span class="btn">⚖️ 判解列</span>：顯示或隱藏每條下方的判解／問題意識／名詞按鈕。</li>
+</ul>
+
+<h3 id="xref">4-3 法條互連與母法</h3>
+<ul>
+  <li>條文中引用的條號（如「第一百八十五條」「民事訴訟法第二百七十七條」）會自動變成連結，點一下就能查看。</li>
+  <li>右側對照欄的「互連」分頁，會列出本條<b>主動引用</b>的條文，以及<b>被哪些條文引用</b>（反向連結）。</li>
+  <li><b>母法連結</b>：施行細則、注意事項這類子法規，標題列會出現 <span class="btn">母法：強制執行法 ↗</span>，文中「本法」也會連到母法。</li>
+</ul>
+<figure><img src="img/20-parent-law.jpg" alt="母法連結"><figcaption>辦理強制執行事件應行注意事項：標題列的「母法：強制執行法」與備註。</figcaption></figure>
+
+<h3 id="drawer">4-4 右側對照欄</h3>
+<p>按右上角 <span class="btn">◫ 對照欄</span>，或卡片上的 📝／🔗 按鈕，會打開右側欄。它有五個分頁：</p>
+<ul>
+  <li><b>對照</b>：同時看另一條。可選法規、輸入條號，用 ▲上條／▼下條 移動；「⇄ 對調」可與主畫面互換，「主視窗開啟」可在主畫面打開這條。</li>
+  <li><b>筆記</b>：編輯本條的文字註解。可一鍵插入【爭點】【實務見解】【學說】【構成要件】或法條連結（輸入 <code>[[民法:185]]</code> 就會變成可點的連結）。</li>
+  <li><b>判解・爭點</b>：本條的問題意識、判解、名詞一次看完。</li>
+  <li><b>互連</b>：自訂雙向連結，以及引用／被引用清單。</li>
+  <li><b>修法</b>：修法沿革與立法理由。</li>
+</ul>
+<div class="row">
+  <figure><img src="img/11-drawer-peek.jpg" alt="對照欄"><figcaption>「對照」：左邊讀第 184 條，右邊同時看第 185 條。</figcaption></figure>
+  <figure><img src="img/11-drawer-links.jpg" alt="互連分頁"><figcaption>「互連」：建立自訂雙向連結，並列出引用與被引用。</figcaption></figure>
+</div>
+<figure><img src="img/11-drawer-note.jpg" alt="筆記分頁"><figcaption>「筆記」：編輯條文註解，可一鍵插入爭點、實務、學說、要件標籤。</figcaption></figure>
+
+<!-- ===================================================== -->
+<h2 id="study">5. 學習資料</h2>
+
+<h3 id="rulings">5-1 ⚖️ 判解</h3>
+<p>點條文下方的 <span class="btn">⚖️ 判解</span>，展開全國法規資料庫登載的本條相關判解，包括：</p>
+<ul>
+  <li><b>憲判</b>：憲法法庭判決</li>
+  <li><b>釋字</b>：大法官解釋。重要的會標「重要」並計入 ★ 數。</li>
+  <li><b>大法庭</b>：最高法院大法庭裁定</li>
+  <li><b>判例</b>：已廢止的判例可以勾選「隱藏已廢止判例」。</li>
+</ul>
+<p>上方可依類別篩選。每筆右側的 ☆ 可標成「我的重要判解」，💬 可寫判解筆記；點內文可展開全文。</p>
+<figure><img src="img/06-rulings.jpg" alt="判解面板"><figcaption>民法第 184 條共 64 筆判解，可依全部／重要／釋字／判例篩選。</figcaption></figure>
+
+<h3 id="grand">5-2 🏛 大法庭裁定</h3>
+<p>最高法院刑事、民事大法庭裁定，會自動對應到所涉的條文。點條文下方的 <span class="btn">🏛 大法庭</span>，會顯示「法律問題」與「主文」；大法庭的法律問題也會自動列入該條的問題意識。</p>
+<figure><img src="img/07-grand.jpg" alt="大法庭"><figcaption>刑法第 55 條（想像競合）：108 年度台上大字第 2306 號刑事大法庭裁定。</figcaption></figure>
+
+<h3 id="issues">5-3 💡 問題意識</h3>
+<p>整理常考的爭點，每題都有標籤：爭點、學說、實務、大法庭。點「💡 解析」可以看參考答案。你也可以按 <span class="btn">＋ 新增我的問題意識</span>，自己出題並寫解答，事後還能編輯（✎）或刪除（✕）。</p>
+<figure><img src="img/08-issues.jpg" alt="問題意識"><figcaption>第 184 條的問題意識：編者整理的 3 題，加上「我的」1 題。</figcaption></figure>
+
+<h3 id="terms">5-4 📖 名詞解釋</h3>
+<p>條文中下方有虛線的詞是名詞解釋，點一下就會顯示定義和相關條文（可點擊跳過去）。用 <span class="btn">✎ 我的解釋</span> 可以加上自己的說明。選取條文中的任何文字後，按「📖 名詞」也能自訂新名詞。</p>
+<figure><img src="img/09-term-popover.jpg" alt="名詞解釋"><figcaption>點第 185 條的「不法侵害」，顯示定義與相關條文。</figcaption></figure>
+<div class="tip">不想看到虛線標示的話，可以在 <a href="#settings">設定</a> 關掉「條文中標示名詞解釋」。</div>
+
+<h3 id="history">5-5 📜 修法沿革與立法理由</h3>
+<p>條文右上角有 <span class="btn">📜 理由</span>（只有立法理由）或 <span class="btn">📜 修法</span>（有修正紀錄）時，點一下就會展開：</p>
+<ul>
+  <li>歷次條文與<b>立法理由／修正理由</b>，資料來源是立法院法律系統。</li>
+  <li><b>新舊條文對照</b>：紅線是修正時刪除的文字，綠線是新增的文字。</li>
+  <li>目前收錄：民法、勞動基準法、憲法訴訟法、勞動事件法、職業安全衛生法。</li>
+</ul>
+<figure><img src="img/10-history-diff.jpg" alt="修法沿革"><figcaption>憲法訴訟法第 59 條：107 年全文修正的理由，以及 112 年修正前後的條文差異。</figcaption></figure>
+<p><b>憲法訴訟法 ↔ 司法院大法官審理案件法對照</b>：憲訴法每條理由的開頭都會註明「【舊法對照】本條由司法院大法官審理案件法第 X 條修正移列」，並附上那條舊法的原文。</p>
+<figure><img src="img/10-history-oldlaw.jpg" alt="舊法對照"><figcaption>灰色「舊法」項目：大審法第 5 條原文，可展開看舊法當時的理由。</figcaption></figure>
+
+<h3 id="rulings-tab">5-6 判解分頁</h3>
+<p>側欄的「判解」分頁會列出全部最高法院大法庭裁定，每則都附相關條文與全文連結。上方輸入框可查判解字號，例如「釋字748」「台上大」「憲判字」。</p>
+<figure class="narrow"><img src="img/17-sidebar-rulings.jpg" alt="判解分頁"><figcaption>側欄「判解」：最高法院大法庭裁定（53 則）。</figcaption></figure>
+
+<!-- ===================================================== -->
+<h2 id="notes">6. 筆記工具</h2>
+
+<h3 id="highlight">6-1 🖍 十色螢光筆</h3>
+<figure class="narrow"><img src="img/05-hl-colors.jpg" alt="十色螢光筆"><figcaption>工具列上的十色螢光筆。</figcaption></figure>
+<p>用法：先在工具列點一個顏色，再在條文上<b>拖曳選取文字</b>，就會畫上重點。</p>
+<p>每個顏色都有預設意義，可以在 <a href="#settings">設定</a> 改成你自己的分類：</p>
+<p class="dots">
+  <span style="background:#ffe052"></span>重點　<span style="background:#ffba76"></span>例外　<span style="background:#ff8a80"></span>必背　<span style="background:#ffa0b8"></span>爭點　<span style="background:#c9a7ff"></span>學說<br>
+  <span style="background:#8ac8ff"></span>實務　<span style="background:#7fe3e0"></span>定義　<span style="background:#8ce09e"></span>要件　<span style="background:#cdeb6b"></span>效果　<span style="background:#c3c7cf"></span>補充
+</p>
+<p>點一下已畫的重點，會跳出選單，可以<b>換顏色</b>、加 <span class="btn">💬 註解</span> 或 <span class="btn">刪除</span>。加了註解的重點會帶 💬 小圖示，註解內容依顏色意義歸類到卡片下方（例如「要件註解」「爭點註解」）。</p>
+<figure><img src="img/05-hl-popover.jpg" alt="螢光筆選單"><figcaption>點已畫的重點：換色、註解、刪除。</figcaption></figure>
+<div class="tip">選取文字後，跳出的選單裡也有「📝 加註解」「📌 便利貼」「📖 名詞」「複製」，可以直接把選取的文字做成便利貼或自訂名詞。</div>
+
+<h3 id="annotate">6-2 📝 條文註解</h3>
+<p>點卡片右上的 📝，在右側「筆記」分頁輸入整條條文的註解。註解中可以：</p>
+<ul>
+  <li>用【爭點】【實務見解】【學說】等標籤分段。</li>
+  <li>用 <code>[[民法:185]]</code> 插入可點擊的法條連結。</li>
+</ul>
+<p>註解會顯示在卡片下方的「條文註解」框，按「編輯」即可修改。</p>
+
+<h3 id="bookmark">6-3 ★ 書籤</h3>
+<p>點卡片右上的 ★ 就能加書籤。之後可以用篩選列的「★ 書籤」只看這些條文，也可以在側欄「筆記」分頁找到它們。</p>
+
+<h3 id="links">6-4 🔗 自訂雙向連結</h3>
+<p>在右側「互連」分頁選好法規、輸入條號，並加上關聯標籤（如「舉證責任」），按「建立雙向連結」。兩條條文都會出現互相連結的標籤，例如第 184 條下方的 <span class="btn">🔗 民法 第 185 條 共同侵權</span>。</p>
+
+<h3 id="insert">6-5 ＋ 插入選單</h3>
+<p>點卡片右上的 ＋，可以在本條插入以下內容：</p>
+<div class="row">
+  <figure class="narrow"><img src="img/12-insert-menu.jpg" alt="插入選單"><figcaption>＋ 插入選單</figcaption></figure>
+  <div style="flex:1;min-width:260px">
+    <ul>
+      <li>📌 <b>便利貼</b>：見 <a href="#sticky">6-6</a></li>
+      <li>✏️ <b>手繪圖</b>：見 <a href="#drawing">6-7</a></li>
+      <li>🖊 <b>在條文上手寫</b>：以本條條文為底直接圈畫</li>
+      <li>🧠 <b>心智圖</b>：空白心智圖</li>
+      <li>🌳 <b>以本條產生心智圖</b>：自動帶入本條各項作為骨架</li>
+      <li>🖼 <b>圖片／照片</b>：插入圖片並加上說明，也可以在圖上手繪</li>
+      <li>💡 <b>問題意識</b>：新增我的問題意識</li>
+      <li>📝 <b>文字筆記</b>：打開條文註解</li>
+    </ul>
+  </div>
+</div>
+
+<h3 id="sticky">6-6 📌 便利貼</h3>
+<p>便利貼會浮在條文卡片上，用法：</p>
+<ul>
+  <li><b>移動</b>：拖曳便利貼。</li>
+  <li><b>縮放</b>：拖曳右下角。</li>
+  <li><b>其他操作</b>：用便利貼右上的按鈕換顏色（🎨）、收合（—）或刪除（✕）。</li>
+</ul>
+<p>標題列的 <span class="btn">📌 便利貼</span> 可以一次隱藏所有便利貼。</p>
+
+<h3 id="drawing">6-7 ✏️ 手繪圖</h3>
+<p>手繪圖的工具：</p>
+<ul>
+  <li><b>畫筆與圖形</b>：原子筆、螢光筆、直線、箭頭、方框、圓圈、文字、橡皮擦。</li>
+  <li><b>樣式</b>：多種顏色、三種粗細，背景可選空白、方格等。</li>
+  <li><b>編輯</b>：可復原、重做、清除。</li>
+</ul>
+<p>iPad 搭配 Apple Pencil 有壓力感應，用 Pencil 書寫時，手掌碰到螢幕也不會畫出線。完成後填上標題，按「儲存並插入」。</p>
+<figure><img src="img/14-drawing.jpg" alt="手繪圖"><figcaption>手繪圖編輯器</figcaption></figure>
+
+<h3 id="mindmap">6-8 🧠 心智圖</h3>
+<p>選「🌳 以本條產生心智圖」，會自動建好骨架：本條的各項，加上「構成要件」「法律效果」「實務／學說爭點」節點，你再往下補充即可。</p>
+<p><b>操作方式：</b></p>
+<ul>
+  <li><b>新增節點</b>：點選節點後，按 <kbd>Tab</kbd> 新增子節點、按 <kbd>Enter</kbd> 新增同層節點。</li>
+  <li><b>編輯</b>：雙擊節點修改文字。</li>
+  <li><b>移動與縮放</b>：拖曳空白處平移，用雙指或滾輪縮放。</li>
+  <li><b>上色</b>：用上方色盤替節點上色。</li>
+  <li><b>連結法條</b>：用「🔗 法條」把節點連到法條，點一下即可開啟。</li>
+</ul>
+<figure><img src="img/13-mindmap.jpg" alt="心智圖"><figcaption>以民法第 184 條自動產生的心智圖骨架。</figcaption></figure>
+
+<h3 id="notes-tab">6-9 筆記分頁</h3>
+<p>側欄的「筆記」分頁會集中列出你所有的筆記，可以依類型篩選：</p>
+<ul>
+  <li>書籤、註解、便利貼、手繪／心智圖、問題意識、自訂連結。</li>
+  <li>十種螢光筆顏色（重點、例外、必背……）。</li>
+</ul>
+<p>點任一筆就會跳到該條文。</p>
+<figure class="narrow"><img src="img/17-sidebar-notes.jpg" alt="筆記分頁"><figcaption>側欄「筆記」：依類型或顏色篩選你的筆記。</figcaption></figure>
+
+<!-- ===================================================== -->
+<h2 id="recite">7. 🧠 背誦模式</h2>
+<p>按工具列的 <span class="btn">🧠 背誦</span>，條文的關鍵字會被遮起來。有三種遮罩方式：</p>
+<ul>
+  <li><b>智慧填空</b>：自動挑選關鍵詞遮住。</li>
+  <li><b>重點畫線填空</b>：只遮你用螢光筆畫過的地方。</li>
+  <li><b>全文遮罩</b>：整條遮住，練習默寫。</li>
+</ul>
+<p>作答方式：</p>
+<ul>
+  <li><b>點空格</b>：顯示答案。</li>
+  <li><b>✍️ 打字作答</b>：直接輸入答案，即時批改。</li>
+  <li><b>👁 全部顯示</b>：一次看全部答案。</li>
+  <li><b>↻ 重新遮罩</b>：再練一次。</li>
+</ul>
+<p>背熟的條文可以在卡片上按 ✓ 標記，右上角會統計「本法已熟記 N 條」。再按一次 🧠 背誦就會離開。</p>
+<figure><img src="img/15-recite.jpg" alt="背誦模式"><figcaption>背誦模式（智慧填空）</figcaption></figure>
+<div class="tip">背誦前可以先關掉 <span class="btn">條文主旨</span>，連題旨一起測。</div>
+
+<!-- ===================================================== -->
+<h2 id="sync">8. ☁️ 同步、備份與匯出</h2>
+<p>按工具列的 <span class="btn">☁️ 同步備份</span>：</p>
+<ul>
+  <li><b>與 Mac 立即雙向同步</b>：iPhone／iPad 回到和 Mac 同一個 Wi-Fi 時按這個，兩邊的筆記會合併（含便利貼、手繪圖、心智圖）。</li>
+  <li><b>QR Code</b>：iPhone／iPad 掃描後即可連到 Mac 開啟；要單獨離線使用請改用網址安裝（見 <a href="#install-ios">1-2</a>）。</li>
+  <li><b>匯出 JSON</b>：完整備份筆記與畫線。存到 iCloud Drive，就能在其他裝置用「選擇檔案匯入」<b>智慧合併</b>，不會覆蓋任何一邊。</li>
+  <li><b>匯出 .md</b>：依法律整理畫線重點、條文註解與互連清單，方便貼到其他筆記軟體。</li>
+  <li><b>匯出講義</b>：產生排版好的彩色重點講義，可以直接列印或存成 PDF。</li>
+  <li><b>匯出範圍</b>：可選「全部法典」或「僅目前法典」。</li>
+</ul>
+<figure><img src="img/19-sync.jpg" alt="同步備份"><figcaption>同步、備份與 iPad 使用</figcaption></figure>
+<div class="warn">筆記存在<b>瀏覽器</b>裡，同一台電腦換瀏覽器（例如 Chrome 換成 Safari）就看不到。換電腦、換瀏覽器或重灌之前，請先「匯出 JSON」。</div>
+
+<!-- ===================================================== -->
+<h2 id="settings">9. Aa 設定</h2>
+<figure><img src="img/18-settings.jpg" alt="設定"><figcaption>閱讀設定、螢光筆與離線快取</figcaption></figure>
+<ul>
+  <li><b>外觀主題</b>：紙張（適合長時間閱讀）、明亮、深色。</li>
+  <li><b>條文字體、字體大小</b>。</li>
+  <li><b>顯示項次標號</b>（① ② ③）。</li>
+  <li><b>條文中標示名詞解釋</b>：開啟或關閉虛線標示。</li>
+  <li><b>十色螢光筆代表意義</b>：自訂每個顏色的名稱，例如把「紫」改成「考古題」；可按「恢復預設意義」。</li>
+  <li><b>全部快取</b>：把全部法規、判解、理由下載到本機，iPhone／iPad 離線也能用。</li>
+  <li>標題下方會顯示<b>目前版本</b>。</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="mobile">10. iPhone／iPad 版面</h2>
+<p>手機上的版面會自動調整：</p>
+<ul>
+  <li>工具列與篩選列可以左右滑動。</li>
+  <li>條文卡片改成單欄。</li>
+  <li>按左上角 ☰ 打開側欄；側欄和右側對照欄都改成從底部滑出的面板。</li>
+</ul>
+<p>iPad 搭配 Apple Pencil，可以直接在條文上手寫。</p>
+<div class="row">
+  <figure class="phone"><img src="img/21-iphone.jpg" alt="iPhone 版面"><figcaption>iPhone 閱讀畫面</figcaption></figure>
+  <figure class="phone"><img src="img/21-iphone-sidebar.jpg" alt="iPhone 側欄"><figcaption>點 ☰ 開啟側欄</figcaption></figure>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="faq">11. 常見問題</h2>
+<h3>裝了新版，開啟後卻還是舊畫面（例如「法典 (56)」、只有五色）？</h3>
+<p>這是瀏覽器還在使用舊版的離線快取。v12 起會自動更新；如果仍是舊畫面：</p>
+<ol>
+  <li>在該分頁按 <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>R</kbd> 強制重新整理。</li>
+  <li>還是不行時，在 Chrome 按 <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd> 打開開發者工具 → Application：
+    <ul>
+      <li>在 Service workers 按 Unregister。</li>
+      <li>把 Cache storage 裡的每一項刪除。</li>
+    </ul>
+    最後再強制重新整理一次。</li>
+</ol>
+<p class="warn">⚠️ 不要按「Clear site data」，也不要刪 Local storage、IndexedDB，那裡存著你的筆記。</p>
+<h3>筆記會不會因為更新或移除 App 而消失？</h3>
+<p>不會。筆記存在瀏覽器資料中，不在 App 檔案裡。但清除瀏覽器的網站資料會刪掉筆記，所以請定期「匯出 JSON」備份。</p>
+<h3>可以在 Windows 或 Android 上用嗎？</h3>
+<p>可以，見 <a href="#install-win">1-3 Windows</a> 與 <a href="#install-android">1-4 Android</a>。</p>
+<h3>iPad 一定要開著 Mac 才能用嗎？</h3>
+<p>不用。用 <a href="#install-ios">1-2 方法一</a> 的網址安裝並按「全部快取」後，iPad 可以完全單獨離線使用。只有掃 QR Code 連到 Mac 的方式才需要 Mac 開著。</p>
+<h3>iPhone 掃了 QR Code 卻打不開？</h3>
+<p>請確認：</p>
+<ul>
+  <li>iPhone 和 Mac 連的是同一個 Wi-Fi。</li>
+  <li>Mac 上的 App 正在執行。</li>
+</ul>
+<p>公司或學校的網路有時會阻擋裝置之間互連，可以改用手機熱點試試。</p>
+<h3>資料來源？</h3>
+<ul>
+  <li>法規全文與相關判解：全國法規資料庫。</li>
+  <li>大法庭裁定：司法院裁判書系統。</li>
+  <li>立法理由：立法院法律系統。</li>
+  <li>倫理規範：律師倫理規範取自全國律師聯合會，檢察官、法官倫理規範由主管機關公布。</li>
+</ul>
+<p>問題意識與名詞解釋是學習整理，僅供參考，請以最新法令與官方判解全文為準。</p>
+
+<p style="margin-top:40px"><a href="../../index.html">← 回到互動法典</a></p>
+<footer>互動法典 使用說明・對應版本 v15・共 272 部法規</footer>
+</main>
+</div>
+</body>
+</html>
