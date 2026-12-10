@@ -8,6 +8,7 @@
 
   const Palette = window.SixLawsPalette;
   const Study = window.SixLawsStudy;
+  const Exams = window.SixLawsExams;
   const Attach = window.SixLawsAttach;
   const Draw = window.SixLawsDraw;
   const MindMap = window.SixLawsMindMap;
@@ -151,7 +152,7 @@
     ]);
 
     try {
-      await Study.loadStudyBase();
+      await Promise.all([Study.loadStudyBase(), Exams.loadRefs(), Exams.loadIndex()]);
       Study.rebuildTermIndex(Storage.state.userTerms);
     } catch (_) {}
 
@@ -258,6 +259,7 @@
     if (app.sidebarTab === 'laws') renderLawsList();
     else if (app.sidebarTab === 'toc') renderLawTOC();
     else if (app.sidebarTab === 'rulings') renderRulingsSidebar();
+    else if (app.sidebarTab === 'exams') renderExamsSidebar();
     else renderStudyDashboard();
   }
 
@@ -1830,9 +1832,11 @@
     });
 
     elSidebarLawFilter.addEventListener('input', () => renderLawsList());
+    bindExamModal();
 
     // Sidebar Delegation
     elSidebarBody.addEventListener('click', (e) => {
+      if (app.sidebarTab === 'exams' && handleExamSidebarClick(e)) return;
       const catBtn = e.target.closest('[data-toggle-cat]');
       if (catBtn) {
         const cat = catBtn.dataset.toggleCat;
@@ -2077,6 +2081,7 @@
       // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
       const sChip = e.target.closest('[data-study-toggle]');
       if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
+      if (e.target.closest('.exam-q, [data-exam-open]') && handleExamClick(e)) return;
       if (e.target.closest('.study-panel') && !e.target.closest('a.xref-link')) {
         if (handleStudyClick(e)) return;
       }
@@ -2460,6 +2465,7 @@
         if (l.rulingCount) urls.push(`./data/rulings/${l.id}.json`);
       });
       urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
+      urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
         $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
@@ -2578,14 +2584,16 @@
     const ri = art.ri || 0;
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
     const tc = Study.termsForArticle(art.c, key).length;
+    const ec = Exams.countFor(key);
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
-    if (!rc && !iq && !tc) return '';
+    if (!rc && !iq && !tc && !ec) return '';
     return `<div class="study-row">
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq) : ''}
       ${tc ? chip('terms', '📖 名詞', tc) : ''}
+      ${ec ? chip('exams', '📝 考題', ec) : ''}
     </div>`;
   }
 
@@ -2610,7 +2618,13 @@
     }
     if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
     if (panel === 'terms') return Study.renderTermsHTML(art.c, keyLabel, key);
+    if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
     return '';
+  }
+
+  function lawShortName(l) {
+    const law = app.lawMap.get(l);
+    return law ? ((law.shorts && law.shorts.find((x) => x.length >= 2)) || law.name) : l;
   }
 
   function keyLabel(k) {
@@ -2818,6 +2832,255 @@
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { app.rulingSideQuery = inp.value; renderRulingsSidebar(); } });
       inp.addEventListener('search', () => { app.rulingSideQuery = inp.value; renderRulingsSidebar(); });
     }
+  }
+
+  // =========================================================================
+  // 📝 歷屆律師考題
+  // =========================================================================
+  const EXAM_GROUPS = ['公法', '民事', '刑事', '商事', '選試'];
+
+  function examMarkCounts() {
+    let star = 0, picks = 0;
+    for (const v of Object.values(Storage.state.examMarks || {})) { if (v.star) star++; if (v.pick) picks++; }
+    return { star, picks };
+  }
+
+  async function renderExamsSidebar() {
+    elSidebarBody.innerHTML = '<div class="empty-hint">載入歷屆考題中...</div>';
+    const idx = await Exams.loadIndex();
+    const f = app.examFilter || (app.examFilter = { test: 0, group: '' });
+    const marks = Storage.state.examMarks || {};
+    const mc = examMarkCounts();
+    const list = idx.filter((m) => (!f.test || m.test === f.test) && (!f.group || m.group === f.group));
+    const years = [...new Set(list.map((m) => m.roc))];
+    const seg = (v, l) => `<button class="filter-chip${f.test === v ? ' active' : ''}" data-exam-test="${v}">${l}</button>`;
+    const grp = (g) => `<button class="filter-chip${f.group === g ? ' active' : ''}" data-exam-group="${g}">${g || '全部科目'}</button>`;
+    const nMC = idx.filter((m) => m.test === 1).reduce((a, m) => a + m.n, 0);
+    const nES = idx.filter((m) => m.test === 2).reduce((a, m) => a + m.n, 0);
+    elSidebarBody.innerHTML = `
+      <div class="sidebar-filter" style="padding:8px 4px;"><input type="search" id="examSideSearch" placeholder="搜尋考題：表見代理、侵權 故意…" value="${Engine.escapeHTML(app.examQuery || '')}"></div>
+      <div class="exam-side-intro">${Engine.escapeHTML(idx.length ? `${idx[idx.length - 1].roc}～${idx[0].roc} 年律師考試：選擇題 ${nMC} 題（附答案）、申論題 ${nES} 題` : '')}</div>
+      <div class="exam-side-quick">
+        <button class="study-card" data-exam-list="wrong"><div class="study-card-head"><span>✗ 錯題本</span></div><div class="study-card-text">一試答錯的題目，重新練習</div></button>
+        <button class="study-card" data-exam-list="star"><div class="study-card-head"><span>★ 我標記的考題</span><span>${mc.star}</span></div><div class="study-card-text">按題目右上 ☆ 標記</div></button>
+      </div>
+      <div class="filter-chips exam-side-filters">${seg(0, '全部')}${seg(1, '一試選擇題')}${seg(2, '二試申論題')}</div>
+      <div class="filter-chips exam-side-filters">${grp('')}${EXAM_GROUPS.map(grp).join('')}</div>
+      ${years.map((y) => `<div class="search-group-title">${y} 年</div>` + list.filter((m) => m.roc === y).map((m) => {
+        const st = Exams.statsFromMarks(m, marks);
+        const prog = m.test === 1 && st.answered ? `<span class="exam-prog">已答 ${st.answered}/${m.n}</span>` : '';
+        return `<button class="study-card exam-paper-card" data-exam-open="${m.id}">
+          <div class="study-card-head"><span><span class="exam-badge t${m.test}">${m.test === 1 ? '一試' : '二試'}</span> ${Engine.escapeHTML(Exams.shortSubject(m.subject))}</span>${prog}</div>
+          <div class="study-card-text">${m.test === 1 ? `選擇題 ${m.n} 題` : `申論題 ${m.n} 題`}</div></button>`;
+      }).join('')).join('') || '<div class="empty-hint">沒有符合的試卷</div>'}
+      <div class="exam-side-src">資料來源：考選部考畢試題查詢。條文對應僅限題目明文引用之條文。</div>`;
+    const inp = $('examSideSearch');
+    if (inp) {
+      const go = () => { app.examQuery = inp.value.trim(); if (app.examQuery) openExamSearch(app.examQuery); };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      inp.addEventListener('search', go);
+    }
+  }
+
+  function handleExamSidebarClick(e) {
+    const t = e.target.closest('[data-exam-test]');
+    if (t) { app.examFilter.test = Number(t.dataset.examTest); renderExamsSidebar(); return true; }
+    const g = e.target.closest('[data-exam-group]');
+    if (g) { app.examFilter.group = g.dataset.examGroup; renderExamsSidebar(); return true; }
+    const l = e.target.closest('[data-exam-list]');
+    if (l) { openExamList(l.dataset.examList); return true; }
+    const o = e.target.closest('[data-exam-open]');
+    if (o) { openExamPaper(o.dataset.examOpen); return true; }
+    return false;
+  }
+
+  function examOpts(extra = {}) {
+    return { lawName: lawShortName, ...extra };
+  }
+
+  function renderExamHeader() {
+    const ex = app.exam;
+    const head = $('examModalHead');
+    if (!ex) return;
+    let tools = '';
+    if (ex.mode === 'paper' && ex.paper.test === 1) {
+      const st = Exams.stats(ex.paper, Storage.getExamMark);
+      const rate = st.answered ? Math.round((st.correct / st.answered) * 100) : 0;
+      tools = `<div class="exam-tools">
+        <span class="exam-score">已答 ${st.answered}/${st.total}・答對 ${st.correct}${st.answered ? `（${rate}%）` : ''}</span>
+        <label class="exam-toggle"><input type="checkbox" data-exam-revealall ${ex.revealAll ? 'checked' : ''}> 顯示全部答案</label>
+        <label class="exam-toggle"><input type="checkbox" data-exam-onlywrong ${ex.onlyWrong ? 'checked' : ''}> 只看錯題</label>
+        <button class="btn-secondary btn-sm" data-exam-reset>重新作答</button>
+      </div>`;
+    } else if (ex.mode === 'paper') {
+      tools = '<div class="exam-tools"><span class="exam-score">申論題：按 📝 可寫作答架構與筆記</span></div>';
+    }
+    head.innerHTML = `<div><div class="exam-title">${Engine.escapeHTML(ex.title)}</div>${ex.sub ? `<div class="exam-sub">${Engine.escapeHTML(ex.sub)}</div>` : ''}</div>${tools}`;
+  }
+
+  function renderExamBody() {
+    const ex = app.exam;
+    const body = $('examModalBody');
+    if (!ex) return;
+    let html = '';
+    if (ex.mode === 'paper') {
+      let qs = ex.paper.qs;
+      if (ex.onlyWrong) qs = qs.filter((q) => Exams.isCorrect(q, (Storage.getExamMark(Exams.qid(ex.paper.id, q.n)) || {}).pick) === false);
+      html = qs.map((q) => Exams.questionHTML(ex.paper, q, examOpts({ mark: Storage.getExamMark(Exams.qid(ex.paper.id, q.n)), reveal: ex.revealAll }))).join('')
+        || '<div class="empty-hint">沒有答錯的題目</div>';
+    } else {
+      html = ex.items.map(({ paper, q }) => Exams.questionHTML(paper, q, examOpts({ mark: Storage.getExamMark(Exams.qid(paper.id, q.n)), showSource: true }))).join('')
+        || `<div class="empty-hint">${Engine.escapeHTML(ex.empty || '沒有題目')}</div>`;
+    }
+    body.innerHTML = html;
+  }
+
+  async function openExamPaper(pid, n) {
+    const paper = await Exams.loadPaper(pid);
+    if (!paper) { showToast('無法載入試卷'); return; }
+    app.exam = { mode: 'paper', paper, title: Exams.paperLabel(paper), sub: paper.test === 1 ? `選擇題 ${paper.qs.length} 題・點選項作答，立即批改` : `申論題 ${paper.qs.length} 題`, revealAll: false, onlyWrong: false };
+    renderExamHeader();
+    renderExamBody();
+    openModal('examModal');
+    const body = $('examModalBody');
+    if (n) {
+      const el = body.querySelector(`[data-qid="${pid}#${n}"]`);
+      if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash-focus'); setTimeout(() => el.classList.remove('flash-focus'), 2000); }
+    } else body.scrollTop = 0;
+  }
+
+  async function openExamList(kind) {
+    const items = await Exams.collectMarked(Storage.state.examMarks || {}, kind);
+    app.exam = { mode: 'list', kind, items, title: kind === 'wrong' ? '✗ 錯題本' : '★ 我標記的考題', sub: `${items.length} 題`, empty: kind === 'wrong' ? '目前沒有答錯的題目。到一試試卷作答後，答錯的題目會出現在這裡。' : '還沒有標記的考題。按題目右上的 ☆ 即可標記。' };
+    renderExamHeader();
+    renderExamBody();
+    openModal('examModal');
+    $('examModalBody').scrollTop = 0;
+  }
+
+  async function openExamSearch(q) {
+    const tokens = q.split(/\s+/).filter(Boolean);
+    app.exam = { mode: 'list', items: [], title: `🔎 搜尋考題「${q}」`, sub: '載入全部考題中…' };
+    renderExamHeader();
+    $('examModalBody').innerHTML = '<div class="empty-hint">載入全部考題中…</div>';
+    openModal('examModal');
+    const all = await Exams.loadAll((d, t) => { const s = $('examModalBody').querySelector('.empty-hint'); if (s) s.textContent = `載入全部考題中… ${d}/${t}`; });
+    const hits = Exams.search(all, tokens, 200);
+    app.exam = { mode: 'list', items: hits, title: `🔎 搜尋考題「${q}」`, sub: `${hits.length >= 200 ? '前 200' : hits.length} 題`, empty: '沒有符合的考題' };
+    renderExamHeader();
+    renderExamBody();
+  }
+
+  async function rerenderExamQuestion(el) {
+    const id = el.dataset.qid;
+    const [pid, n] = id.split('#');
+    const paper = await Exams.loadPaper(pid);
+    const q = paper && paper.qs.find((x) => x.n === Number(n));
+    if (!q) return;
+    const inModal = Boolean(el.closest('#examModal'));
+    const noteOpen = !el.querySelector('[data-note-box]')?.classList.contains('hidden');
+    const refBox = el.querySelector('[data-ref-box]')?.innerHTML || '';
+    const tmp = document.createElement('div');
+    tmp.innerHTML = Exams.questionHTML(paper, q, examOpts({
+      mark: Storage.getExamMark(id), showSource: el.dataset.src === '1',
+      reveal: (inModal && app.exam && app.exam.revealAll) || el.dataset.revealed === '1', noteOpen
+    }));
+    const fresh = tmp.firstElementChild;
+    if (el.dataset.revealed === '1') fresh.dataset.revealed = '1';
+    fresh.querySelector('[data-ref-box]').innerHTML = refBox;
+    el.replaceWith(fresh);
+    if (inModal) renderExamHeader();
+    if (app.sidebarTab === 'exams') renderExamsSidebar();
+  }
+
+  function handleExamClick(e) {
+    if (e.target.closest('textarea[data-exam-note]')) return true;
+    const open = e.target.closest('[data-exam-open]');
+    if (open) { openExamPaper(open.dataset.examOpen, Number(open.dataset.examQ) || null); return true; }
+    const qEl = e.target.closest('.exam-q');
+    if (!qEl) return false;
+    const id = qEl.dataset.qid;
+    const pick = e.target.closest('[data-exam-pick]');
+    if (pick) {
+      const cur = Storage.getExamMark(id) || {};
+      Storage.setExamMark(id, { pick: cur.pick === pick.dataset.opt ? null : pick.dataset.opt });
+      rerenderExamQuestion(qEl);
+      return true;
+    }
+    if (e.target.closest('[data-exam-reveal]')) { qEl.dataset.revealed = '1'; rerenderExamQuestion(qEl); return true; }
+    if (e.target.closest('[data-exam-star]')) {
+      const cur = Storage.getExamMark(id) || {};
+      Storage.setExamMark(id, { star: !cur.star });
+      showToast(!cur.star ? '★ 已標記此題' : '已取消標記');
+      rerenderExamQuestion(qEl);
+      return true;
+    }
+    if (e.target.closest('[data-exam-note-toggle]')) {
+      const box = qEl.querySelector('[data-note-box]');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) box.querySelector('textarea').focus();
+      return true;
+    }
+    const ref = e.target.closest('[data-exam-ref]');
+    if (ref) { toggleExamRef(qEl, ref.dataset.examRef, ref); return true; }
+    const go = e.target.closest('[data-exam-goto]');
+    if (go) {
+      const [l, a] = go.dataset.examGoto.split(':');
+      closeModal('examModal');
+      openLaw(l, a);
+      return true;
+    }
+    return Boolean(e.target.closest('.exam-q'));
+  }
+
+  async function toggleExamRef(qEl, key, btn) {
+    const box = qEl.querySelector('[data-ref-box]');
+    if (box.dataset.key === key && box.innerHTML) { box.innerHTML = ''; box.dataset.key = ''; btn.classList.remove('active'); return; }
+    qEl.querySelectorAll('[data-exam-ref]').forEach((b) => b.classList.toggle('active', b === btn));
+    const [l, a] = key.split(':');
+    box.dataset.key = key;
+    box.innerHTML = '<div class="empty-hint" style="padding:6px;">載入條文中…</div>';
+    try {
+      const law = await Engine.loadLaw(l);
+      const art = law._artMap.get(a);
+      const title = app.titleMap.get(key) || Storage.getCustomTitle(key);
+      box.innerHTML = `<div class="exam-ref-art">
+        <div class="exam-ref-title">${Engine.escapeHTML(law.name)} ${Engine.escapeHTML(art.no)}${title ? `【${Engine.escapeHTML(title)}】` : ''}</div>
+        <div class="exam-ref-body">${Engine.renderArticleBodyHTML(art.c, [], [], true, [])}</div>
+        <button class="btn-secondary btn-sm" data-exam-goto="${Engine.escapeHTML(key)}">在主畫面開啟本條 ›</button>
+      </div>`;
+    } catch (_) {
+      box.innerHTML = '<div class="empty-hint" style="padding:6px;">無法載入條文</div>';
+    }
+  }
+
+  function bindExamModal() {
+    const modal = $('examModal');
+    modal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-exam-reset]')) {
+        if (!confirm('清除本份試卷的作答紀錄，重新作答？（★ 標記與筆記會保留）')) return;
+        Storage.clearExamPicks(app.exam.paper.id);
+        renderExamHeader(); renderExamBody();
+        if (app.sidebarTab === 'exams') renderExamsSidebar();
+        return;
+      }
+      if (e.target.closest('.exam-q, [data-exam-open]')) handleExamClick(e);
+    });
+    modal.addEventListener('change', (e) => {
+      if (e.target.matches('[data-exam-revealall]')) { app.exam.revealAll = e.target.checked; renderExamBody(); }
+      if (e.target.matches('[data-exam-onlywrong]')) { app.exam.onlyWrong = e.target.checked; renderExamBody(); }
+    });
+    let t = null;
+    document.addEventListener('input', (e) => {
+      const ta = e.target.closest && e.target.closest('textarea[data-exam-note]');
+      if (!ta) return;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        Storage.setExamMark(ta.dataset.examNote, { note: ta.value });
+        const btn = ta.closest('.exam-q')?.querySelector('[data-exam-note-toggle]');
+        if (btn) btn.classList.toggle('on', Boolean(ta.value.trim()));
+      }, 500);
+    });
   }
 
   // =========================================================================

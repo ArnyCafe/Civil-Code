@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v15">
+  <meta name="app-build" content="v16">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1e3a5f">
@@ -82,6 +82,7 @@
         <button class="sidebar-tab" data-stab="toc">目錄</button>
         <button class="sidebar-tab" data-stab="study">筆記</button>
         <button class="sidebar-tab" data-stab="rulings">判解</button>
+        <button class="sidebar-tab" data-stab="exams">考題</button>
       </div>
       <div class="sidebar-filter" id="sidebarFilterWrap">
         <input type="search" id="sidebarLawFilter" placeholder="篩選法規名稱或簡稱（如：勞安、民訴）...">
@@ -339,6 +340,16 @@
   </div>
 
   <!-- Modal: Highlight Memo Editor -->
+  <div class="modal-backdrop" id="examModal">
+    <div class="modal-card exam-modal-card">
+      <div class="modal-head exam-modal-head">
+        <div id="examModalHead" class="exam-head-inner"></div>
+        <button class="icon-btn" data-close-modal="examModal">✕</button>
+      </div>
+      <div id="examModalBody" class="exam-modal-body"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="hlMemoModal">
     <div class="modal-card">
       <div class="modal-head">
@@ -442,6 +453,7 @@
   <script src="./js/study.js"></script>
   <script src="./js/draw.js"></script>
   <script src="./js/mindmap.js"></script>
+  <script src="./js/exams.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

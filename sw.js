@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-v15';
+const CACHE_NAME = 'six-laws-v16';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,12 +12,15 @@ const APP_SHELL = [
   './js/study.js',
   './js/draw.js',
   './js/mindmap.js',
+  './js/exams.js',
   './js/app.js',
   './data/index.json',
   './data/search-index.json',
   './data/issues.json',
   './data/glossary.json',
   './data/grand.json',
+  './data/exams/index.json',
+  './data/exams/refs.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'

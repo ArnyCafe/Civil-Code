@@ -38,6 +38,7 @@
       userIssues: {},     // { "lawId:artId": [ { id, text, answer, updatedAt } ] } 自訂問題意識
       rulingMarks: {},    // { "判解字號": { star, note, updatedAt } }
       userTerms: {},      // { "名詞": { def, updatedAt } } 自訂名詞解釋
+      examMarks: {},      // { "113-1-0201#5": { pick, star, note, updatedAt } } 律師考題作答紀錄、標記與筆記
       tombstones: {},     // { itemId: deletedAt } 讓刪除也能跨裝置同步
       settings: { ...DEFAULT_SETTINGS }
     };
@@ -61,6 +62,7 @@
       userIssues: isObj(raw.userIssues) ? raw.userIssues : {},
       rulingMarks: isObj(raw.rulingMarks) ? raw.rulingMarks : {},
       userTerms: isObj(raw.userTerms) ? raw.userTerms : {},
+      examMarks: isObj(raw.examMarks) ? raw.examMarks : {},
       tombstones: isObj(raw.tombstones) ? raw.tombstones : {},
       settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) }
     };
@@ -307,6 +309,34 @@
     persistNow();
   }
 
+  // ---- 律師考題：作答、★ 標記、筆記 ----
+  function getExamMark(qid) { return state.examMarks[qid] || null; }
+  function setExamMark(qid, patch) {
+    const cur = state.examMarks[qid] || {};
+    const next = { ...cur, ...patch, updatedAt: Date.now() };
+    for (const k of Object.keys(next)) if (next[k] === null || next[k] === '' || next[k] === false) delete next[k];
+    if (!next.pick && !next.star && !(next.note || '').trim()) {
+      delete state.examMarks[qid];
+      state.tombstones['ex:' + qid] = Date.now();
+    } else {
+      state.examMarks[qid] = next;
+    }
+    persistNow();
+  }
+  function clearExamPicks(prefix) {
+    const now = Date.now();
+    for (const [qid, v] of Object.entries(state.examMarks)) {
+      if (!qid.startsWith(prefix + '#') || !v.pick) continue;
+      const next = { ...v, updatedAt: now };
+      delete next.pick;
+      if (!next.star && !(next.note || '').trim()) {
+        delete state.examMarks[qid];
+        state.tombstones['ex:' + qid] = now;
+      } else state.examMarks[qid] = next;
+    }
+    persistNow();
+  }
+
   // ---- User glossary terms ----
   function setUserTerm(term, def) {
     const t = (term || '').trim();
@@ -402,6 +432,14 @@
     for (const no of Object.keys(state.rulingMarks)) {
       const t = tomb['rm:' + no];
       if (t && t >= (state.rulingMarks[no].updatedAt || 0)) delete state.rulingMarks[no];
+    }
+    for (const [qid, v] of Object.entries(inc.examMarks)) {
+      const ex = state.examMarks[qid];
+      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.examMarks[qid] = v;
+    }
+    for (const qid of Object.keys(state.examMarks)) {
+      const t = tomb['ex:' + qid];
+      if (t && t >= (state.examMarks[qid].updatedAt || 0)) delete state.examMarks[qid];
     }
     for (const [term, v] of Object.entries(inc.userTerms)) {
       const ex = state.userTerms[term];
@@ -751,6 +789,9 @@
     removeFrom,
     getRulingMark,
     setRulingMark,
+    getExamMark,
+    setExamMark,
+    clearExamPicks,
     setUserTerm,
     uid,
     exportJSON,
