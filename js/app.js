@@ -440,6 +440,7 @@
       // Show/hide history filter chip for laws with legislative history (民法, 勞動基準法)
       const histChip = $('btnFilterHistory');
       if (histChip) histChip.style.display = law.hasHistory ? 'inline-block' : 'none';
+      $('btnOldNew').style.display = law.pred ? '' : 'none';
 
       $('currentLawName').textContent = law.name;
       $('currentLawMeta').textContent = `${law.activeCount} 條有效條文${law.modifiedDate ? ` · ${formatDate(law.modifiedDate)}` : ''}`
@@ -1833,6 +1834,7 @@
 
     elSidebarLawFilter.addEventListener('input', () => renderLawsList());
     bindExamModal();
+    bindOldNew();
 
     // Sidebar Delegation
     elSidebarBody.addEventListener('click', (e) => {
@@ -2832,6 +2834,76 @@
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { app.rulingSideQuery = inp.value; renderRulingsSidebar(); } });
       inp.addEventListener('search', () => { app.rulingSideQuery = inp.value; renderRulingsSidebar(); });
     }
+  }
+
+  // =========================================================================
+  // 🔁 新舊條文對照（全文修正、重新編號之法律）
+  // =========================================================================
+  function oldNums(list) {
+    const out = [];
+    for (const s of list || []) {
+      const m = s.match(/^第(\d+(?:-\d+)?)條/);
+      if (m && !out.includes(m[1])) out.push(m[1]);
+    }
+    return out;
+  }
+  const artLabel = (n) => `第 ${n.replace('-', ' 條之 ')} 條`.replace(/條之 (\d+) 條$/, '條之 $1');
+
+  function renderOldNew() {
+    const law = app.currentLaw;
+    const pd = law && law.pred;
+    if (!pd) return;
+    const mode = app.oldNewMode || 'new';
+    const seg = (v, l) => `<button class="filter-chip${mode === v ? ' active' : ''}" data-oldnew-mode="${v}">${l}</button>`;
+    const arts = law.items.filter((it) => it.t === 'A');
+    const esc = Engine.escapeHTML;
+    const title = (id) => app.titleMap.get(`${law.id}:${id}`) || '';
+    const goNew = (id) => `<button class="on-new" data-oldnew-go="${esc(id)}">${esc(artLabel(id))}</button>`;
+    let moved = 0, added = 0;
+    arts.forEach((a) => { if (pd.src[a.id]) moved++; else added++; });
+    $('oldNewHead').innerHTML = `<div class="exam-title">🔁 ${esc(law.name)}・新舊條文對照</div>
+      <div class="exam-sub">${esc(pd.date.slice(0, 4) - 1911 + '')} 年全文修正、重新編號。舊法＝${esc(pd.name)}。新法 ${arts.length} 條：由舊法移列 ${moved} 條、新增 ${added} 條；舊法刪除（未移列）${Object.keys(pd.gone).length} 條。</div>
+      <div class="exam-tools">${seg('new', '依新法條次')}${seg('old', '依舊法條次（舊→新）')}</div>`;
+    let html = '';
+    if (mode === 'new') {
+      html = `<table class="on-table"><thead><tr><th>新法</th><th>來源（舊法）</th></tr></thead><tbody>` + arts.map((a) => {
+        const src = pd.src[a.id], ref = pd.ref[a.id];
+        const from = src ? src.map((x) => `<span class="on-old">${esc(x)}</span>`).join('、')
+          : ref ? `<span class="on-tag new">新增</span> 參照 ${ref.map((x) => `<span class="on-old">${esc(x)}</span>`).join('、')}`
+            : '<span class="on-tag new">新增</span>';
+        return `<tr><td>${goNew(a.id)}${title(a.id) ? `<div class="on-title">${esc(title(a.id))}</div>` : ''}</td><td>${from}</td></tr>`;
+      }).join('') + '</tbody></table>';
+    } else {
+      const map = new Map();
+      for (const a of arts) {
+        for (const n of oldNums(pd.src[a.id])) { if (!map.has(n)) map.set(n, []); map.get(n).push({ id: a.id, parts: pd.src[a.id].filter((x) => x.startsWith(`第${n}條`)) }); }
+      }
+      for (const n of Object.keys(pd.gone)) map.set(n, null);
+      const keys = [...map.keys()].sort((x, y) => { const a = x.split('-').map(Number), b = y.split('-').map(Number); return a[0] - b[0] || (a[1] || 0) - (b[1] || 0); });
+      html = `<table class="on-table"><thead><tr><th>舊法</th><th>新法</th></tr></thead><tbody>` + keys.map((n) => {
+        const to = map.get(n);
+        if (!to) {
+          return `<tr class="on-gone"><td><span class="on-old">${esc(artLabel(n))}</span></td><td><span class="on-tag del">刪除／未移列</span>
+            <details class="on-oldtext"><summary>舊法條文</summary><div>${esc(pd.gone[n]).replace(/\n/g, '<br>')}</div></details></td></tr>`;
+        }
+        return `<tr><td><span class="on-old">${esc(artLabel(n))}</span></td><td>${to.map((t) => {
+          const parts = t.parts.map((x) => x.replace(`第${n}條`, '')).filter(Boolean);
+          return `${goNew(t.id)}${parts.length ? `<span class="on-part">（${esc(parts.join('、'))}）</span>` : ''}${title(t.id) ? ` <span class="on-title-inline">${esc(title(t.id))}</span>` : ''}`;
+        }).join('<br>')}</td></tr>`;
+      }).join('') + '</tbody></table>';
+    }
+    html += `<p class="exam-side-src">依據：立法院法律系統「法條沿革」之全文修正理由（「本條為原條文第X條移列」等）；理由未明載者依條文內容比對。各條的舊法條文與舊法理由，可在條文的「📜 理由／修法」中查看。</p>`;
+    $('oldNewBody').innerHTML = html;
+  }
+
+  function bindOldNew() {
+    $('btnOldNew').addEventListener('click', () => { renderOldNew(); openModal('oldNewModal'); $('oldNewBody').scrollTop = 0; });
+    $('oldNewModal').addEventListener('click', (e) => {
+      const m = e.target.closest('[data-oldnew-mode]');
+      if (m) { app.oldNewMode = m.dataset.oldnewMode; renderOldNew(); $('oldNewBody').scrollTop = 0; return; }
+      const g = e.target.closest('[data-oldnew-go]');
+      if (g) { closeModal('oldNewModal'); openLaw(app.currentLaw.id, g.dataset.oldnewGo); }
+    });
   }
 
   // =========================================================================

@@ -142,10 +142,14 @@ def apply_predecessor(lid, arts, out, cutoff):
     conf = json.load(open(p, encoding="utf-8")).get(lid) if os.path.exists(p) else None
     if not conf:
         return
+    # 舊法＝本次全文修正前施行之版本：只取前一次全文修正（含）以後的條文，排除更早已失效之條號
+    prev = sorted({v["d"] for vs in arts.values() for v in vs
+                   if v["k"] == "全文修正" and dkey(v["d"]) < dkey(cutoff)}, key=dkey)
+    pf = prev[-1] if prev else None
     old = {}
     for a, vs in arts.items():
-        before = [v for v in vs if dkey(v["d"]) < dkey(cutoff)]
-        if before:
+        before = [v for v in vs if dkey(v["d"]) < dkey(cutoff) and (not pf or dkey(v["d"]) >= dkey(pf))]
+        if before and "".join(before[-1]["c"]).strip() not in ("（刪除）", "(刪除)"):
             old[a] = before[-1]
     name = conf["name"]
     used = set()
@@ -180,6 +184,10 @@ def apply_predecessor(lid, arts, out, cutoff):
                        "c": "\n".join(v["c"]), "r": "\n".join(v["r"])})
     gone = sorted((n for n in old if n not in used), key=lambda x: [int(p) for p in x.split("-")])
     print(f"  {name}未移列至新法之條文：第{'、'.join(gone)}條")
+    # 供 App「新舊條文對照表」使用
+    return {"name": name, "short": conf.get("short", ""), "date": iso(cutoff),
+            "src": conf.get("src", {}), "ref": conf.get("ref", {}),
+            "gone": {n: "\n".join(old[n]["c"]) for n in gone}}
 
 
 def fetch(lid):
@@ -202,8 +210,7 @@ def fetch(lid):
             keep.append({"d": f"{y + 1911:04d}-{m:02d}-{dd:02d}", "a": v["k"], "c": "\n".join(v["c"]), "r": "\n".join(v["r"])})
         if keep:
             out[a] = keep[::-1]
-    if cutoff:
-        apply_predecessor(lid, arts, out, cutoff)
+    pred = apply_predecessor(lid, arts, out, cutoff) if cutoff else None
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from build_study import jsave
     jsave(os.path.join(D, "history", lid + ".json"), out, "__LAW_HISTORY__", lid)
@@ -222,12 +229,18 @@ def fetch(lid):
             if len(h) > 1:
                 it["ho"] = 1
     law["hasHistory"] = True
+    law.pop("pred", None)
+    if pred:
+        law["pred"] = pred
     jsave(os.path.join(D, "laws", lid + ".json"), law, "__LAW_DATA__", lid)
     ip = os.path.join(D, "index.json")
     index = json.load(open(ip, encoding="utf-8"))
     for l in index["laws"]:
         if l["id"] == lid:
             l["hasHistory"] = True
+            l.pop("hasPred", None)
+            if pred:
+                l["hasPred"] = True
     jsave(ip, index, "__LAWS_INDEX__")
     miss = [a for a in out if a not in valid]
     nr = sum(1 for vs in out.values() for v in vs if v["r"])
