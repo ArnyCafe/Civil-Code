@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --c: #2b6cb0; --bg: #f6f7f9; --ok: #2f855a; --warn: #c05621; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background: var(--bg); color: #222; }
+  header { background: var(--c); color: #fff; padding: 14px 16px; font-size: 20px; font-weight: 600; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid #ddd; position: sticky; top: 0; }
+  nav button { flex: 1; border: 0; background: none; padding: 12px; font-size: 16px; color: #555; }
+  nav button.on { color: var(--c); border-bottom: 3px solid var(--c); font-weight: 600; }
+  .badge { background: var(--warn); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 13px; margin-left: 4px; }
+  main { padding: 14px; max-width: 640px; margin: 0 auto; }
+  .big { display: block; width: 100%; padding: 18px; font-size: 18px; border: 0; border-radius: 12px;
+         background: var(--c); color: #fff; margin-bottom: 10px; text-align: center; }
+  .big.alt { background: #fff; color: var(--c); border: 2px solid var(--c); }
+  .card { background: #fff; border-radius: 12px; padding: 12px; margin: 10px 0; display: flex; gap: 12px;
+          box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card img { width: 84px; height: 112px; object-fit: cover; border-radius: 6px; background: #eee; flex: none; }
+  .card .info { flex: 1; min-width: 0; }
+  .t { font-weight: 600; font-size: 16px; }
+  .s { color: #666; font-size: 14px; margin-top: 3px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; color: #fff; margin-top: 6px; }
+  .tag.ok { background: var(--ok); } .tag.no { background: var(--warn); } .tag.wait { background: #999; }
+  input[type=text], select { width: 100%; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; margin-top: 6px; }
+  .row { display: flex; gap: 6px; margin-top: 8px; }
+  .row button { flex: 1; padding: 10px; font-size: 15px; border: 0; border-radius: 8px; background: var(--c); color: #fff; }
+  .row button.sec { background: #e2e8f0; color: #333; }
+  .muted { color: #888; font-size: 14px; text-align: center; margin: 20px 0; }
+  .links a { color: var(--c); margin-right: 14px; font-size: 14px; }
+  .hidden { display: none; }
+  details { margin-top: 6px; } summary { color: var(--c); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>📚 書籍管理</header>
+<nav>
+  <button id="tabScan" class="on" onclick="showTab('scan')">拍照辨識</button>
+  <button id="tabPending" onclick="showTab('pending')">待確認<span id="pendingBadge" class="badge hidden">0</span></button>
+</nav>
+
+<main>
+  <section id="scan">
+    <label class="big">📷 拍照
+      <input id="camera" type="file" accept="image/*" capture="environment" class="hidden">
+    </label>
+    <label class="big alt">🖼️ 從相簿選（可多張）
+      <input id="album" type="file" accept="image/*" multiple class="hidden">
+    </label>
+    <button id="inboxBtn" class="big alt" onclick="runInbox()">📥 處理雲端「收件匣」</button>
+    <div id="results"></div>
+    <p class="links" id="links"></p>
+  </section>
+
+  <section id="pending" class="hidden">
+    <p class="s">程式認不出來的書放在這裡。用一句話告訴程式（例如「金庸的射鵰英雄傳」），或直接填書名並選分類。</p>
+    <div id="pendingList"><p class="muted">載入中…</p></div>
+  </section>
+</main>
+
+<script>
+var categories = [];
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r, args);
+  });
+}
+
+function showTab(name) {
+  document.getElementById('scan').classList.toggle('hidden', name !== 'scan');
+  document.getElementById('pending').classList.toggle('hidden', name !== 'pending');
+  document.getElementById('tabScan').classList.toggle('on', name === 'scan');
+  document.getElementById('tabPending').classList.toggle('on', name === 'pending');
+  if (name === 'pending') loadPending();
+}
+
+function refreshInfo() {
+  return call('getAppInfo').then(function (info) {
+    categories = info.categories;
+    var b = document.getElementById('pendingBadge');
+    b.textContent = info.pendingCount;
+    b.classList.toggle('hidden', !info.pendingCount);
+    document.getElementById('inboxBtn').textContent = '📥 處理雲端「收件匣」（' + info.inboxCount + ' 張）';
+    document.getElementById('links').innerHTML =
+      '<a href="' + info.rootUrl + '" target="_blank">開啟雲端資料夾</a>' +
+      '<a href="' + info.sheetUrl + '" target="_blank">開啟書籍清單</a>';
+  });
+}
+
+// 手機照片很大：先在手機上縮到長邊 1600px 再上傳，速度快也省費用
+function resizeImage(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var max = 1600, w = img.naturalWidth, h = img.naturalHeight;
+      var k = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = function () { reject(new Error('無法讀取這張照片')); };
+    img.src = url;
+  });
+}
+
+function resultCard(thumb, r) {
+  var tag = !r ? '<span class="tag wait">辨識中…</span>'
+    : r.error ? '<span class="tag no">失敗：' + esc(r.error) + '</span>'
+    : r.classified ? '<span class="tag ok">已放入「' + esc(r.folder) + '」</span>'
+    : '<span class="tag no">認不出來 → 待確認</span>';
+  var title = r && r.title ? esc(r.title) : (r ? '（未知書名）' : '');
+  var sub = r && !r.error ? esc(r.author || '') + (r.reason ? '<br>' + esc(r.reason) : '') : '';
+  return '<img src="' + (thumb || '') + '"><div class="info"><div class="t">' + title +
+         '</div><div class="s">' + sub + '</div>' + tag + '</div>';
+}
+
+async function handleFiles(files) {
+  var box = document.getElementById('results');
+  for (var i = 0; i < files.length; i++) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    box.prepend(card);
+    try {
+      var dataUrl = await resizeImage(files[i]);
+      card.innerHTML = resultCard(dataUrl, null);
+      var r = await call('uploadPhoto', dataUrl, files[i].name);
+      card.innerHTML = resultCard(dataUrl, r);
+    } catch (e) {
+      card.innerHTML = resultCard('', { error: e.message || String(e) });
+    }
+  }
+  refreshInfo();
+}
+
+document.getElementById('camera').onchange = function (e) { handleFiles(e.target.files); e.target.value = ''; };
+document.getElementById('album').onchange = function (e) { handleFiles(e.target.files); e.target.value = ''; };
+
+function runInbox() {
+  var btn = document.getElementById('inboxBtn');
+  btn.disabled = true; btn.textContent = '處理中…（每張約數秒）';
+  call('processInbox').then(function (res) {
+    var box = document.getElementById('results');
+    if (res.busy) alert('收件匣正在處理中，請稍後再試');
+    res.results.forEach(function (r) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = resultCard('', r);
+      box.prepend(card);
+    });
+    if (!res.busy && !res.processed) alert('收件匣是空的');
+  }).catch(function (e) { alert(e.message || e); })
+    .finally(function () { btn.disabled = false; refreshInfo(); });
+}
+
+function categoryOptions() {
+  return '<option value="">選擇分類…</option>' +
+    categories.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') +
+    '<option value="__new">＋ 新增分類…</option>';
+}
+
+function loadPending() {
+  var list = document.getElementById('pendingList');
+  list.innerHTML = '<p class="muted">載入中…</p>';
+  call('listPending').then(function (items) {
+    if (!items.length) { list.innerHTML = '<p class="muted">沒有待確認的書 🎉</p>'; return; }
+    list.innerHTML = '';
+    items.forEach(function (it) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML =
+        '<a href="' + it.url + '" target="_blank"><img src="' + it.thumb + '"></a>' +
+        '<div class="info">' +
+          (it.note ? '<div class="s">' + esc(it.note) + '</div>' : '') +
+          '<input type="text" class="hint" placeholder="告訴程式這是什麼書">' +
+          '<details><summary>或直接填寫</summary>' +
+            '<input type="text" class="title" placeholder="書名" value="' + esc(it.title) + '">' +
+            '<input type="text" class="author" placeholder="作者" value="' + esc(it.author) + '">' +
+          '</details>' +
+          '<select class="cat">' + categoryOptions() + '</select>' +
+          '<div class="row"><button class="go">確定</button></div>' +
+          '<div class="s msg"></div>' +
+        '</div>';
+      var sel = card.querySelector('.cat');
+      sel.onchange = function () {
+        if (sel.value !== '__new') return;
+        var name = (prompt('新分類名稱') || '').trim();
+        if (!name) { sel.value = ''; return; }
+        call('addCategory', name).then(function (cats) {
+          categories = cats;
+          document.querySelectorAll('select.cat').forEach(function (s) {
+            var v = s === sel ? name : s.value;
+            s.innerHTML = categoryOptions(); s.value = v;
+          });
+        });
+      };
+      card.querySelector('.go').onclick = function () {
+        var info = {
+          hint: card.querySelector('.hint').value.trim(),
+          title: card.querySelector('.title').value.trim(),
+          author: card.querySelector('.author').value.trim(),
+          category: sel.value === '__new' ? '' : sel.value
+        };
+        if (!info.hint && !info.title) { alert('請描述這本書，或填寫書名'); return; }
+        var btn = this, msg = card.querySelector('.msg');
+        btn.disabled = true; msg.textContent = '處理中…';
+        call('resolvePending', it.id, info).then(function (r) {
+          card.querySelector('.info').innerHTML =
+            '<div class="t">' + esc(r.title) + '</div><div class="s">' + esc(r.author) + '</div>' +
+            '<span class="tag ok">已放入「' + esc(r.folder) + '」</span>';
+          refreshInfo();
+        }).catch(function (e) {
+          msg.textContent = e.message || e; btn.disabled = false;
+        });
+      };
+      list.appendChild(card);
+    });
+  }).catch(function (e) { list.innerHTML = '<p class="muted">' + esc(e.message || e) + '</p>'; });
+}
+
+refreshInfo().catch(function (e) { alert('載入失敗：' + (e.message || e)); });
+</script>
+</body>
+</html>
