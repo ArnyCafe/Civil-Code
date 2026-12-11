@@ -161,6 +161,7 @@ for lid, law in laws.items():
     pid, why = find_parent(law)
     if pid:
         law["parent"] = pid
+        law["note"] = re.sub(r"；?訂定依據：[^；]*（母法本 App 未收錄）", "", law.get("note", "")).strip("；")
         changed.add(lid)
         log.append(f"母法 {law['name']} → {laws[pid]['name']}（{why}）")
     else:
