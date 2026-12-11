@@ -1976,3 +1976,15 @@ mark.search-hit {
 .law-compare .cmp-diff { margin: 4px 0 0 1.2em; padding: 0; font-size: 13px; line-height: 1.6; }
 .law-compare .cmp-diff li { margin: 2px 0; }
 .law-compare .ip-no { margin-left: 8px; font-weight: normal; }
+
+/* 尚未施行之修正條文標示 */
+.para-line.pending-banner {
+  display: block;
+  margin-top: 10px;
+  padding: 4px 10px;
+  border-left: 3px solid var(--danger, #c0392b);
+  background: rgba(192, 57, 43, 0.07);
+  color: var(--danger, #c0392b);
+  font-size: 0.88em;
+  font-weight: 600;
+}
