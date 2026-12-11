@@ -323,7 +323,7 @@
         return `
           <button class="law-nav-item${sub ? ' sub' : ''}${active}" data-open-law="${law.id}">
             <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
-            <span class="law-nav-meta">${badge}<span>${law.activeCount}條</span></span>
+            <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${badge}<span>${law.activeCount}條</span></span>
           </button>
         `;
       };
@@ -475,11 +475,12 @@
       if (anchor) anchor.insertAdjacentElement('afterend', box);
     }
     const meta = app.lawMap.get(law.id) || {};
-    if ((!law.parent && !meta.regs) || !window.SixLawsInterp) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    if ((!law.parent && !meta.regs && !meta.cmp) || !window.SixLawsInterp) { box.style.display = 'none'; box.innerHTML = ''; return; }
     if (law.parent) await SixLawsInterp.load('basis');
     if (meta.regs) await SixLawsInterp.loadRegs(law.id);
+    if (meta.cmp) await SixLawsInterp.load('compare');
     if (!app.currentLaw || app.currentLaw.id !== law.id) return;
-    const html = (law.parent ? SixLawsInterp.basisHTML(law.id) : '') + (meta.regs ? SixLawsInterp.childrenHTML(law.id) : '');
+    const html = (meta.cmp ? SixLawsInterp.compareHTML(law.id) : '') + (law.parent ? SixLawsInterp.basisHTML(law.id) : '') + (meta.regs ? SixLawsInterp.childrenHTML(law.id) : '');
     box.innerHTML = html;
     box.style.display = html ? '' : 'none';
   }
@@ -2685,7 +2686,7 @@
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
     if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc) return '';
     return `<div class="study-row">
-      ${scc ? chip('scope', '🏭 適用行業', scc) : ''}
+      ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq) : ''}

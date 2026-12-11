@@ -1968,3 +1968,11 @@ mark.search-hit {
 .on-gone td { background: rgba(185, 56, 44, 0.04); }
 .on-oldtext { margin-top: 4px; font-size: 13px; color: var(--text-secondary); }
 .on-oldtext summary { cursor: pointer; }
+
+/* 舊法／新法對照、停用標示 */
+.stale-tag { font-size: 10px; padding: 0 4px; margin-right: 4px; border-radius: 4px; color: var(--text-muted); border: 1px solid currentColor; opacity: .8; }
+.law-compare .cmp-item { padding: 8px 0; border-top: 1px dashed var(--border, #ddd); }
+.law-compare .cmp-item:first-of-type { border-top: 0; }
+.law-compare .cmp-diff { margin: 4px 0 0 1.2em; padding: 0; font-size: 13px; line-height: 1.6; }
+.law-compare .cmp-diff li { margin: 2px 0; }
+.law-compare .ip-no { margin-left: 8px; font-weight: normal; }
