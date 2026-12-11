@@ -361,8 +361,10 @@
 
       const trimmed = pText.trimStart();
       const isSubItem = /^([一二三四五六七八九十]+、|（[一二三四五六七八九十]+）|\(\d+\)|\d+\.)/.test(trimmed);
+      const isBanner = /^【[^】]*尚未施行[^】]*】$/.test(trimmed);
+      if (isBanner) paraIndex = 0;
       let paraBadge = '';
-      if (isMultiPara && showParaNums && trimmed.length > 0 && !isSubItem) {
+      if (isMultiPara && showParaNums && trimmed.length > 0 && !isSubItem && !isBanner) {
         paraIndex++;
         const sym = CIRCLED_NUMS[paraIndex] || `(${paraIndex})`;
         paraBadge = `<span class="para-num" data-skip-offset="1">${sym}</span>`;
@@ -388,7 +390,7 @@
         pos = e;
       }
       if (pos < pEnd) seg += escapeHTML(content.slice(pos, pEnd));
-      htmlParts.push(`<span class="para-line" data-pidx="${pIdx}">${paraBadge}${seg}</span>`);
+      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}" data-pidx="${pIdx}">${paraBadge}${seg}</span>`);
     }
 
     return htmlParts.join('');
@@ -515,8 +517,10 @@
       // Determine if this paragraph is a true 項 (not an indented款/目 sub-item like "一、...")
       const trimmed = pText.trimStart();
       const isSubItem = /^([一二三四五六七八九十]+、|（[一二三四五六七八九十]+）|\(\d+\)|\d+\.)/.test(trimmed);
+      const isBanner = /^【[^】]*尚未施行[^】]*】$/.test(trimmed);
+      if (isBanner) paraIndex = 0;
       let paraBadge = '';
-      if (isMultiPara && showParaNums && trimmed.length > 0 && !isSubItem) {
+      if (isMultiPara && showParaNums && trimmed.length > 0 && !isSubItem && !isBanner) {
         paraIndex++;
         const sym = CIRCLED_NUMS[paraIndex] || `(${paraIndex})`;
         paraBadge = `<span class="para-num" data-skip-offset="1" title="第 ${paraIndex} 項">${sym}</span>`;
@@ -606,7 +610,7 @@
         segHTML += chunk;
       }
 
-      htmlParts.push(`<span class="para-line" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
+      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
     }
 
     return htmlParts.join('');
