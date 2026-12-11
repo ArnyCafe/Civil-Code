@@ -130,11 +130,12 @@
 [data-theme="dark"][data-font="heavy"] .article-body, [data-theme="dark"][data-font="heavy"] .peek-body { color: #fff; }
 
 /* 條文關鍵字加粗 */
-b.kw { font-weight: 700; }
-[data-font="heavy"] b.kw { font-weight: 900; }
-b.kw-logic { color: var(--accent); }
-b.kw-scope { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
-b.kw-general { text-decoration: underline dotted; text-decoration-color: var(--text-muted); text-underline-offset: 3px; }
+/* 關鍵字只做輕微強化：略深一階字重＋淡色提示，仔細看才察覺 */
+b.kw { font-weight: 500; }
+[data-font="heavy"] b.kw { font-weight: 600; }
+b.kw-logic { color: color-mix(in srgb, var(--accent) 45%, currentColor); }
+b.kw-scope { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gold) 45%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+b.kw-general { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, var(--text-muted) 50%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .kw-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
 
 
