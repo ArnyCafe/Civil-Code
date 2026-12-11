@@ -148,6 +148,25 @@
     return `<div class="ip-note"><b>${esc(s.title)}</b><br>${esc(s.intro)}</div>${secs}<div class="ip-note" style="margin-top:8px;">${esc(s.foot || '')}${s.src ? `<br><a href="${esc(s.src)}" target="_blank" rel="noopener">資料來源 ↗</a>` : ''}</div>`;
   }
 
+  // 舊法／新法對照（舊職保法體系 ↔ 災保法體系）：data/interp/compare.json，由 tools/build_compare.py 產生
+  function compareHTML(lid) {
+    const list = (data('compare') || {})[lid];
+    if (!list || !list.length) return '';
+    const isOld = list.every((e) => e.side === 'old');
+    const head = list.every((e) => !e.other.length) ? '🔁 新舊制說明' : isOld ? '🔁 新法對照' : '🔁 舊法對照';
+    const body = list.map((e) => {
+      const tag = e.rel === '取代' ? (e.side === 'old' ? '已由下列規定取代' : '取代下列舊規定') : e.rel;
+      const others = e.other.length
+        ? `<ul class="ip-reglist">${e.other.map(([o, name, lab]) => `<li><button class="ip-reg" data-open-basis="${esc(o)}">${esc(name)}${lab && lab !== '全文' && lab !== '全法' ? `（${esc(lab)}）` : ''} ›</button></li>`).join('')}</ul>`
+        : '';
+      return `<div class="cmp-item"><div class="ip-subj">${esc(e.gist)}${e.self && e.self !== '全文' && e.self !== '全法' ? `<span class="ip-no">本法規：${esc(e.self)}</span>` : ''}</div>
+        ${e.other.length ? `<div class="ip-foot">${esc(tag)}：</div>${others}` : `<div class="ip-foot">${esc(tag)}</div>`}
+        <ul class="cmp-diff">${e.diff.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    }).join('');
+    return `<details class="law-children law-compare"${isOld ? ' open' : ''}><summary>${head} ${list.length} 項</summary><div class="lc-body">
+      <div class="ip-note">以規範意旨為主軸對照。災保法自111.05.01施行；依同法第103～106條，施行前事故仍可能適用舊規定。</div>${body}</div></details>`;
+  }
+
   // 母法依據（勞基法子法）：data/interp/basis.json，由 tools/build_basis.py 產生
   function basisHTML(lid) {
     const d = data('basis');
@@ -167,5 +186,5 @@
       <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
   }
 
-  window.SixLawsInterp = { load, countFor, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML };
+  window.SixLawsInterp = { load, countFor, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
 })();
