@@ -2081,6 +2081,10 @@
       // Sticky notes (edit / fold / color / delete)
       if (e.target.closest('.sticky')) { handleStickyClick(e); return; }
 
+      // 命令連結（勞基法條文 → 施行細則、請假規則等）
+      const regLink = e.target.closest('[data-open-reg]');
+      if (regLink) { const [rl, ra] = regLink.dataset.openReg.split(':'); openLaw(rl, ra); return; }
+
       // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
       const sChip = e.target.closest('[data-study-toggle]');
       if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
@@ -2590,15 +2594,17 @@
     const tc = Study.termsForArticle(art.c, key).length;
     const ec = Exams.countFor(key);
     const ic = window.SixLawsInterp ? SixLawsInterp.countFor(lawId, art.id) : 0;
+    const rgc = window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0;
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
-    if (!rc && !iq && !tc && !ec && !ic) return '';
+    if (!rc && !iq && !tc && !ec && !ic && !rgc) return '';
     return `<div class="study-row">
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq) : ''}
       ${tc ? chip('terms', '📖 名詞', tc) : ''}
       ${ic ? chip('interp', '🏛 函釋', ic) : ''}
+      ${rgc ? chip('regs', '📜 命令', rgc) : ''}
       ${ec ? chip('exams', '📝 考題', ec) : ''}
     </div>`;
   }
@@ -2626,6 +2632,7 @@
     if (panel === 'terms') return Study.renderTermsHTML(art.c, keyLabel, key);
     if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
+    if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
     return '';
   }
 

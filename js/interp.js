@@ -47,6 +47,22 @@
     return idsFor(lid, artId).length;
   }
 
+  function regsFor(lid, artId) {
+    const d = data(lid);
+    return (d && d.regs && d.regs[artId]) || [];
+  }
+
+  function regsCountFor(lid, artId) {
+    return regsFor(lid, artId).length;
+  }
+
+  function regsPanelHTML(lid, artId) {
+    const list = regsFor(lid, artId);
+    if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有其他法規命令引用。</div>';
+    const rows = list.map((r) => `<li><button class="ip-reg" data-open-reg="${esc(r.law)}:${esc(r.art)}">${esc(r.name)} ${esc(r.no)} ›</button></li>`).join('');
+    return `<div class="ip-note">下列勞動部命令的條文引用了本條（依 App 內的條文交叉參照）：</div><ul class="ip-reglist">${rows}</ul>`;
+  }
+
   function panelHTML(lid, artId) {
     const d = data(lid);
     const ids = idsFor(lid, artId);
@@ -64,5 +80,5 @@
     return `<div class="ip-note">勞動部行政函釋（${ids.length} 份，依發文日期由新到舊）。內容摘自勞動部法令查詢系統；點開可看主旨與說明。</div>${items}`;
   }
 
-  window.SixLawsInterp = { load, countFor, panelHTML };
+  window.SixLawsInterp = { load, countFor, panelHTML, regsCountFor, regsPanelHTML };
 })();
