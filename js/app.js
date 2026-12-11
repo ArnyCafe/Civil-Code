@@ -419,6 +419,28 @@
   // =========================================================================
   const CHUNK_SIZE = 180;
 
+  // 勞基法子法：顯示母法依據條文與其立法院修正理由（data/interp/basis.json）
+  async function renderBasisBox(law) {
+    let box = $('currentLawBasis');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'currentLawBasis';
+      box.className = 'law-basis';
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-open-basis]');
+        if (b) openLaw(b.dataset.openBasis, b.dataset.art);
+      });
+      const anchor = $('currentLawParent') || $('currentLawNote');
+      if (anchor) anchor.insertAdjacentElement('afterend', box);
+    }
+    if (!law.parent || !window.SixLawsInterp) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    await SixLawsInterp.load('basis');
+    if (!app.currentLaw || app.currentLaw.id !== law.id) return;
+    const html = SixLawsInterp.basisHTML(law.id);
+    box.innerHTML = html;
+    box.style.display = html ? '' : 'none';
+  }
+
   async function openLaw(lawId, targetArtId = null, targetIdx = null) {
     try {
       const law = await Engine.loadLaw(lawId);
@@ -468,6 +490,7 @@
         parentEl.dataset.law = pm ? law.parent : '';
         parentEl.textContent = pm ? `母法：${pm.name} ↗` : '';
       }
+      renderBasisBox(law);
 
       // Preload history in background if available
       if (law.hasHistory) {
@@ -2473,7 +2496,7 @@
       });
       urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
       urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
-      urls.push('./data/interp/labor_std.json');
+      urls.push('./data/interp/labor_std.json', './data/interp/basis.json');
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
         $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';

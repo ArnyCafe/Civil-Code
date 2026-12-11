@@ -80,5 +80,24 @@
     return `<div class="ip-note">勞動部行政函釋（${ids.length} 份，依發文日期由新到舊）。內容摘自勞動部法令查詢系統；點開可看主旨與說明。</div>${items}`;
   }
 
-  window.SixLawsInterp = { load, countFor, panelHTML, regsCountFor, regsPanelHTML };
+  // 母法依據（勞基法子法）：data/interp/basis.json，由 tools/build_basis.py 產生
+  function basisHTML(lid) {
+    const d = data('basis');
+    const b = d && d[lid];
+    if (!b) return '';
+    const rows = (b.hist || []).map((h) => {
+      const head = `<span class="ip-date">${esc(h.mod)}</span> 公布（${h.a === '制定' ? '制定' : '修正'}）`;
+      if (h.miss) {
+        return `<div class="ip-item"><div class="ip-subj">${head} <span class="ip-miss">理由缺</span></div>
+          <div class="ip-foot">查無立法院修正理由。</div></div>`;
+      }
+      return `<details class="ip-item"><summary>${head}${h.d ? `<span class="ip-no">立法院議決 ${esc(h.d)}</span>` : ''}</summary>
+        <div class="ip-body">${esc(h.r || '（無內容）').replace(/\n/g, '<br>')}</div></details>`;
+    }).join('');
+    return `<div class="ip-note">母法依據：勞動基準法第 ${esc(b.art)} 條${esc(b.para ? ' ' + b.para : '')}
+      <button class="ip-reg" data-open-basis="labor_std" data-art="${esc(b.art)}">查看勞基法第 ${esc(b.art)} 條 ›</button>
+      <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
+  }
+
+  window.SixLawsInterp = { load, countFor, panelHTML, regsCountFor, regsPanelHTML, basisHTML };
 })();
