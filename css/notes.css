@@ -275,3 +275,17 @@
 .law-children .ip-reglist li { margin: 0; }
 .law-children .ip-reg { padding: 3px 8px; font-size: 12.5px; }
 .law-title-block .law-basis:has(.law-children[open]) { flex-basis: 100%; }
+
+/* 適用範圍整理表（勞基法第3條） */
+.sc-h { margin: 10px 0 4px; font-weight: 700; color: var(--accent); font-size: 13.5px; }
+.sc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sc-table th, .sc-table td { border-bottom: 1px solid var(--border); padding: 5px 6px; text-align: left; vertical-align: top; }
+.sc-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+.sc-memo { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.sc-eff { white-space: nowrap; }
+.sc-basis summary { cursor: pointer; color: var(--link); font-size: 12px; }
+.sc-basis .ip-body { font-size: 12.5px; max-height: 240px; overflow: auto; }
+.sc-st { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.sc-yes { background: #e3f4e8; color: #1d6b3a; }
+.sc-no { background: #fde8e8; color: #9b1c1c; }
+.sc-part { background: var(--gold-bg); color: var(--gold); }

@@ -209,6 +209,9 @@
     document.querySelectorAll('#segFont .seg-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.val === (s.font || 'sans'))
     );
+    const kwCats = Array.isArray(s.kwCats) ? s.kwCats : ['logic', 'scope', 'general', 'time', 'place', 'subj', 'obj'];
+    if (Engine.setKeywordCats) Engine.setKeywordCats(kwCats);
+    document.querySelectorAll('#kwCatGroup [data-kw]').forEach((b) => b.classList.toggle('active', kwCats.includes(b.dataset.kw)));
   }
 
   function registerServiceWorker() {
@@ -2516,6 +2519,15 @@
       Storage.updateSettings({ font: btn.dataset.val });
       applySettingsToDOM();
     });
+    $('kwCatGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-kw]');
+      if (!btn) return;
+      const cur = new Set(Array.isArray(Storage.getSettings().kwCats) ? Storage.getSettings().kwCats : ['logic', 'scope', 'general', 'time', 'place', 'subj', 'obj']);
+      if (cur.has(btn.dataset.kw)) cur.delete(btn.dataset.kw); else cur.add(btn.dataset.kw);
+      Storage.updateSettings({ kwCats: Array.from(cur) });
+      applySettingsToDOM();
+      if (app.currentLaw) openLaw(app.currentLaw.id, null);
+    });
     $('fontSizeSlider').addEventListener('input', (e) => {
       const sz = Number(e.target.value);
       Storage.updateSettings({ fontSize: sz });
@@ -2668,10 +2680,12 @@
     const ec = Exams.countFor(key);
     const ic = window.SixLawsInterp ? SixLawsInterp.countFor(lawId, art.id) : 0;
     const rgc = window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0;
+    const scc = window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0;
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
-    if (!rc && !iq && !tc && !ec && !ic && !rgc) return '';
+    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc) return '';
     return `<div class="study-row">
+      ${scc ? chip('scope', '🏭 適用行業', scc) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq) : ''}
@@ -2706,6 +2720,7 @@
     if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
     if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
+    if (panel === 'scope') return window.SixLawsInterp ? SixLawsInterp.scopeHTML(lawId, art.id) : '';
     return '';
   }
 

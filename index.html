@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v28">
+  <meta name="app-build" content="v29">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1e3a5f">
@@ -219,11 +219,28 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">條文字體</div>
-          <div class="setting-desc">黑體清晰俐落、明體貼近紙本小六法</div>
+          <div class="setting-desc">黑體清晰俐落、明體貼近紙本小六法、粗黑字最黑最清楚</div>
         </div>
         <div class="seg-group" id="segFont">
           <button class="seg-btn" data-val="sans">黑體</button>
           <button class="seg-btn" data-val="serif">明體</button>
+          <button class="seg-btn" data-val="heavy">粗黑</button>
+        </div>
+      </div>
+
+      <div class="setting-row" style="align-items:flex-start;">
+        <div>
+          <div class="setting-label">條文關鍵字加粗</div>
+          <div class="setting-desc">任何字型都適用。點選開關各類：<b class="kw kw-subj">主體</b>、<b class="kw kw-obj">客體</b>、<b class="kw kw-time">時間</b>、<b class="kw kw-place">地點</b>、<b class="kw kw-logic">但書／視為／準用</b>、<b class="kw kw-scope">以上／以下等範圍</b>、<b class="kw kw-general">其他…等概括特徵</b></div>
+        </div>
+        <div class="kw-toggle-group" id="kwCatGroup">
+          <button class="filter-chip" data-kw="subj">主體</button>
+          <button class="filter-chip" data-kw="obj">客體</button>
+          <button class="filter-chip" data-kw="time">時間</button>
+          <button class="filter-chip" data-kw="place">地點</button>
+          <button class="filter-chip" data-kw="logic">但書／擬制／準用</button>
+          <button class="filter-chip" data-kw="scope">範圍界限</button>
+          <button class="filter-chip" data-kw="general">概括特徵</button>
         </div>
       </div>
 

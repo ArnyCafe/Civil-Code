@@ -118,6 +118,25 @@
 [data-font="serif"] {
   --font-reading: var(--font-serif);
 }
+/* 粗黑：較粗的黑體並加深字色 */
+[data-font="heavy"] {
+  --font-reading: var(--font-sans);
+}
+[data-font="heavy"] .article-body, [data-font="heavy"] .peek-body, [data-font="heavy"] .exam-ref-body {
+  font-weight: 500;
+  color: #000;
+  -webkit-font-smoothing: auto;
+}
+[data-theme="dark"][data-font="heavy"] .article-body, [data-theme="dark"][data-font="heavy"] .peek-body { color: #fff; }
+
+/* 條文關鍵字加粗 */
+b.kw { font-weight: 700; }
+[data-font="heavy"] b.kw { font-weight: 900; }
+b.kw-logic { color: var(--accent); }
+b.kw-scope { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+b.kw-general { text-decoration: underline dotted; text-decoration-color: var(--text-muted); text-underline-offset: 3px; }
+.kw-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
+
 
 *, *::before, *::after { box-sizing: border-box; }
 

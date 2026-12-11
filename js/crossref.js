@@ -444,6 +444,72 @@
     return { lawId: best.id, lawName: best.name, artId };
   }
 
+
+  // =========================================================================
+  // 條文關鍵字加粗：主體、客體、時間、地點、但書／擬制／準用、範圍界限、概括描述
+  // 只在顯示層包 <b class="kw kw-類別">，不改變文字，畫線位置不受影響。
+  // =========================================================================
+  const KW_ALT = (arr) => arr.slice().sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const CNUM = '[零〇一二三四五六七八九十百千兩\\d]+';
+  const KW_DEFS = {
+    logic: new RegExp([
+      '(?:^|(?<=[。；，：、\\s）]))但(?!書)',
+      '但書', '(?<![監注審檢重忽仇敵凝監坐])視為', '推定', '準用', '不適用', '不在此限', '除外', '例外', '不得', '從其規定', '優先適用', '亦同', '免除', '撤銷', '無效', '不生效力'
+    ].join('|'), 'g'),
+    scope: new RegExp([
+      '以(?:上|下)(?![簡稱])', '未滿', '未逾', '逾', '超過', '不足', '至少', '最長', '最高', '最低', '以內', '以外',
+      '下列(?:各款)?(?:情形|事由|情事|規定)?之一', '左列(?:各款)?(?:情形|事由)?之一', '各款', '全部或一部', '全部', '一部', CNUM + '分之' + CNUM, '比例',
+    ].join('|'), 'g'),
+    general: new RegExp([
+      '(?:及|或)?其他[^，。；：、\\n]{1,16}?(?:經常性給與|正當理由|事由|情形|情事|行為|給與|給付|方法|方式|事項|原因|必要|利益|損害|處置|措施|關係|人員|物品|資料|文件|工作|活動|狀況|者)',
+      '經常性', '從屬性', '從屬關係', '顯失公平', '不可抗力', '正當理由', '重大事由', '重大', '相當', '適當', '必要', '合理', '類似', '同等', '之類'
+    ].join('|'), 'g'),
+    time: new RegExp([
+      '(?:中華民國)?' + CNUM + '年' + CNUM + '月' + CNUM + '日',
+      CNUM + '(?:個)?(?:年|月|星期|週|日|天|小時|分鐘|工作天)(?:內|以內|間)?',
+      '每(?:日|週|月|年|次|星期|小時)', '期間', '期限', '期滿', '屆滿', '起算', '之日起', '時起', '即時', '立即', '隨時', '儘速', '事先', '事後', '繼續', '夜間', '休息日', '例假', '假日'
+    ].join('|'), 'g'),
+    place: new RegExp(KW_ALT([
+      '工作場所', '事業場所', '勞務提供地', '勞動場所', '作業場所', '住所', '居所', '所在地', '營業所', '事務所', '境內', '境外', '國內', '國外', '中華民國領域', '臺灣地區', '大陸地區', '現場', '處所', '場所', '轄區', '當地'
+    ]), 'g'),
+    subj: new RegExp(KW_ALT([
+      '雇主', '勞工', '受僱者', '受僱人', '僱用人', '求職者', '事業單位', '中央主管機關', '地方主管機關', '目的事業主管機關', '主管機關', '勞動檢查機構', '勞動檢查員', '法院', '當事人', '工會', '會員', '理事', '監事', '被保險人', '投保單位', '保險人', '受益人', '遺屬', '家屬', '配偶', '子女', '父母', '繼承人', '被繼承人', '債權人', '債務人', '行為人', '被害人', '公務員', '原告', '被告', '承攬人', '定作人', '再承攬人', '原事業單位', '派遣勞工', '派遣事業單位', '要派單位', '外國人', '技術生', '童工', '未成年人', '監護人', '法定代理人', '代理人', '第三人', '申請人', '申訴人', '被申訴人', '最高負責人', '外送員', '外送平臺業者', '調解委員', '仲裁委員', '裁決委員', '勞資雙方', '勞方', '資方', '職工福利委員會'
+    ]), 'g'),
+    obj: new RegExp(KW_ALT([
+      '工資', '平均工資', '基本工資', '最低工資', '資遣費', '退休金', '加班費', '延長工作時間之工資', '職業災害補償', '補償', '損害賠償', '賠償', '津貼', '獎金', '保險費', '保險給付', '傷病給付', '失能給付', '死亡給付', '老年給付', '生育給付', '失業給付', '罰鍰', '罰金', '報酬', '費用', '利息', '勞動契約', '工作規則', '團體協約', '服務證明書', '出勤紀錄', '工資清冊', '勞工名卡', '特別休假', '產假', '病假', '工作時間', '正常工作時間', '延長工作時間', '休息時間', '保險年資', '工作年資'
+    ]), 'g')
+  };
+  const KW_PRI = ['logic', 'scope', 'general', 'time', 'place', 'subj', 'obj'];
+  let kwEnabled = new Set(KW_PRI);
+  function setKeywordCats(cats) { kwEnabled = new Set(cats || []); }
+  function keywordRanges(content) {
+    if (!kwEnabled.size || !content) return [];
+    const cands = [];
+    for (const cat of KW_PRI) {
+      if (!kwEnabled.has(cat)) continue;
+      const re = KW_DEFS[cat];
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(content))) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        if (m[0].includes('\n')) continue;
+        cands.push([m.index, m.index + m[0].length, cat]);
+      }
+    }
+    // 長者優先、同長依類別優先順序；不重疊
+    cands.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || KW_PRI.indexOf(a[2]) - KW_PRI.indexOf(b[2]));
+    const taken = new Uint8Array(content.length);
+    const out = [];
+    for (const c of cands) {
+      let free = true;
+      for (let i = c[0]; i < c[1]; i++) if (taken[i]) { free = false; break; }
+      if (!free) continue;
+      for (let i = c[0]; i < c[1]; i++) taken[i] = 1;
+      out.push(c);
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  }
+
   /**
    * Render article content with BOTH inline cross-references AND multi-color highlights.
    * Uses exact boundary partitioning so overlapping highlights & cross-refs render cleanly
@@ -453,6 +519,7 @@
     const paragraphs = content.split('\n');
     const isMultiPara = paragraphs.filter((p) => p.trim().length > 0).length > 1;
     let cursor = 0;
+    const kws = keywordRanges(content);
     let paraIndex = 0;
     const htmlParts = [];
 
@@ -492,6 +559,14 @@
           pTerms.push(t);
         }
       }
+      const pKws = [];
+      for (const k of kws) {
+        if (k[0] >= pStart && k[1] <= pEnd) {
+          pts.add(k[0]);
+          pts.add(k[1]);
+          pKws.push(k);
+        }
+      }
       const pHls = [];
       for (const h of highlights) {
         if (h.end > pStart && h.start < pEnd) {
@@ -511,6 +586,9 @@
         if (s >= e) continue;
         const sliceText = content.slice(s, e);
         let chunk = escapeHTML(sliceText);
+        for (const k of pKws) {
+          if (k[0] <= s && k[1] >= e) { chunk = `<b class="kw kw-${k[2]}">${chunk}</b>`; break; }
+        }
 
         // Check cross-ref covering [s, e)
         let refMatch = null;
@@ -637,6 +715,8 @@
     highlightQueryHTML,
     renderSimpleDiff,
     renderArticleBodyHTML,
+    keywordRanges,
+    setKeywordCats,
     renderClozeBodyHTML,
     getSelectionOffsets,
     renderNoteHTML,
