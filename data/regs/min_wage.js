@@ -1,1 +1,1 @@
-window.__REGS__=window.__REGS__||{};window.__REGS__["min_wage"]={"arts":{},"children":[]};
+window.__REGS__=window.__REGS__||{};window.__REGS__["min_wage"]={"arts":{"5":[{"law":"work_rules_review","name":"工作規則審核要點","art":"表2","no":"附表訂立事項二、"}]},"children":[]};
