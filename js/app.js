@@ -422,6 +422,7 @@
   async function openLaw(lawId, targetArtId = null, targetIdx = null) {
     try {
       const law = await Engine.loadLaw(lawId);
+      if (lawId === 'labor_std' && window.SixLawsInterp) await SixLawsInterp.load(lawId);
       const isSameLaw = app.currentLaw && app.currentLaw.id === lawId;
       app.currentLaw = law;
       Storage.updateSettings({ lastLawId: lawId, lastArtId: targetArtId });
@@ -2468,6 +2469,7 @@
       });
       urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
       urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
+      urls.push('./data/interp/labor_std.json');
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
         $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
@@ -2587,14 +2589,16 @@
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
     const tc = Study.termsForArticle(art.c, key).length;
     const ec = Exams.countFor(key);
+    const ic = window.SixLawsInterp ? SixLawsInterp.countFor(lawId, art.id) : 0;
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
-    if (!rc && !iq && !tc && !ec) return '';
+    if (!rc && !iq && !tc && !ec && !ic) return '';
     return `<div class="study-row">
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq) : ''}
       ${tc ? chip('terms', '📖 名詞', tc) : ''}
+      ${ic ? chip('interp', '🏛 函釋', ic) : ''}
       ${ec ? chip('exams', '📝 考題', ec) : ''}
     </div>`;
   }
@@ -2621,6 +2625,7 @@
     if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
     if (panel === 'terms') return Study.renderTermsHTML(art.c, keyLabel, key);
     if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
+    if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
     return '';
   }
 
