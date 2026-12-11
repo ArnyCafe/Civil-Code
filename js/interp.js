@@ -1,0 +1,103 @@
+/* 行政函釋（勞動部法令查詢系統）：依條文顯示相關函釋
+ * 資料：data/interp/<法規 id>.json（或 .js），由 tools/build_interp.py 產生。
+ * 結構：{ docs: { id: {unit,no,date,subject,body,src} }, arts: { 條號: [id, …] } }
+ */
+(function () {
+  const cache = {};   // lid → Promise
+  const values = {};  // lid → 已載入的資料
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function load(lid) {
+    if (cache[lid]) return cache[lid];
+    cache[lid] = (async () => {
+      try {
+        const r = await fetch(`./data/interp/${lid}.json`);
+        if (!r.ok) throw new Error(String(r.status));
+        return await r.json();
+      } catch (_) {
+        // file:// 或離線時，改用 .js 版
+        await loadScript(`./data/interp/${lid}.js`);
+        return (window.__INTERP__ || {})[lid] || { docs: {}, arts: {} };
+      }
+    })().then((d) => { values[lid] = d; return d; })
+      .catch(() => { delete cache[lid]; return { docs: {}, arts: {} }; });
+    return cache[lid];
+  }
+
+  function data(lid) {
+    return values[lid] || null;
+  }
+
+  function idsFor(lid, artId) {
+    const d = data(lid);
+    return (d && d.arts && d.arts[artId]) || [];
+  }
+
+  function countFor(lid, artId) {
+    return idsFor(lid, artId).length;
+  }
+
+  function regsFor(lid, artId) {
+    const d = data(lid);
+    return (d && d.regs && d.regs[artId]) || [];
+  }
+
+  function regsCountFor(lid, artId) {
+    return regsFor(lid, artId).length;
+  }
+
+  function regsPanelHTML(lid, artId) {
+    const list = regsFor(lid, artId);
+    if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有其他法規命令引用。</div>';
+    const rows = list.map((r) => `<li><button class="ip-reg" data-open-reg="${esc(r.law)}:${esc(r.art)}">${esc(r.name)} ${esc(r.no)} ›</button></li>`).join('');
+    return `<div class="ip-note">下列勞動部命令的條文引用了本條（依 App 內的條文交叉參照）：</div><ul class="ip-reglist">${rows}</ul>`;
+  }
+
+  function panelHTML(lid, artId) {
+    const d = data(lid);
+    const ids = idsFor(lid, artId);
+    if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有勞動部行政函釋。</div>';
+    const items = ids.map((id) => {
+      const x = d.docs[id] || {};
+      const body = esc(x.body || '（無內容，請按原文連結）').replace(/\n/g, '<br>');
+      return `<details class="ip-item">
+        <summary><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>
+          <div class="ip-subj">${esc(x.subject || '')}</div></summary>
+        <div class="ip-body">${body}</div>
+        <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
+      </details>`;
+    }).join('');
+    return `<div class="ip-note">勞動部行政函釋（${ids.length} 份，依發文日期由新到舊）。內容摘自勞動部法令查詢系統；點開可看主旨與說明。</div>${items}`;
+  }
+
+  // 母法依據（勞基法子法）：data/interp/basis.json，由 tools/build_basis.py 產生
+  function basisHTML(lid) {
+    const d = data('basis');
+    const b = d && d[lid];
+    if (!b) return '';
+    const rows = (b.hist || []).map((h) => {
+      const head = `<span class="ip-date">${esc(h.mod)}</span> 公布（${h.a === '制定' ? '制定' : '修正'}）`;
+      if (h.miss) {
+        return `<div class="ip-item"><div class="ip-subj">${head} <span class="ip-miss">理由缺</span></div>
+          <div class="ip-foot">查無立法院修正理由。</div></div>`;
+      }
+      return `<details class="ip-item"><summary>${head}${h.d ? `<span class="ip-no">立法院議決 ${esc(h.d)}</span>` : ''}</summary>
+        <div class="ip-body">${esc(h.r || '（無內容）').replace(/\n/g, '<br>')}</div></details>`;
+    }).join('');
+    return `<div class="ip-note">母法依據：勞動基準法第 ${esc(b.art)} 條${esc(b.para ? ' ' + b.para : '')}
+      <button class="ip-reg" data-open-basis="labor_std" data-art="${esc(b.art)}">查看勞基法第 ${esc(b.art)} 條 ›</button>
+      <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
+  }
+
+  window.SixLawsInterp = { load, countFor, panelHTML, regsCountFor, regsPanelHTML, basisHTML };
+})();

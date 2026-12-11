@@ -239,3 +239,27 @@
 /* 法規命令之母法連結 */
 .law-parent-link { font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--accent, #1e3a5f); color: var(--accent, #1e3a5f); background: transparent; cursor: pointer; margin-left: 6px; }
 .law-parent-link:hover { background: var(--accent, #1e3a5f); color: #fff; }
+
+/* ===================== 🏛 行政函釋 ===================== */
+.ip-note { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 8px; line-height: 1.6; }
+.ip-item { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--surface); }
+.ip-item summary { cursor: pointer; list-style: none; }
+.ip-item summary::-webkit-details-marker { display: none; }
+.ip-item summary::before { content: '▸ '; color: var(--text-secondary); }
+.ip-item[open] summary::before { content: '▾ '; }
+.ip-date { font-weight: 700; color: var(--accent); font-size: 13px; }
+.ip-no { font-size: 12px; color: var(--text-secondary); }
+.ip-subj { font-size: 14px; margin-top: 3px; line-height: 1.6; }
+.ip-body { margin-top: 8px; font-size: 13.5px; line-height: 1.8; padding: 8px 10px; background: var(--bg-subtle); border-radius: 6px; }
+.ip-foot { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+.ip-foot a { color: var(--accent); }
+
+.ip-reglist { list-style: none; padding: 0; margin: 6px 0; }
+.ip-reglist li { margin: 4px 0; }
+.ip-reg { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; color: var(--accent); cursor: pointer; text-align: left; }
+.ip-reg:hover { border-color: var(--accent); }
+
+/* 勞基法子法：母法依據與立法院修正理由 */
+.law-basis { margin: 8px 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-subtle); font-size: 13px; }
+.law-basis .ip-note { margin: 0 0 6px; }
+.law-basis .ip-miss { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fde8e8; color: #9b1c1c; font-size: 12px; }
