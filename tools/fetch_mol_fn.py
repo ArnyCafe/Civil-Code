@@ -112,9 +112,10 @@ while miss < 3 and flno < 400:
         continue
     name, val, declared = cb
     form = hidden_fields(page)
-    form["__EVENTTARGET"] = name
+    form["__EVENTTARGET"] = ""
     form["__EVENTARGUMENT"] = ""
     form[name] = val
+    form["ctl00$cph_content$btnSend"] = "送出查詢"  # 頁面上的「送出查詢」按鈕，必須一併送出
     res_raw = get(url, form)
     if res_raw is None:
         print(f"第 {flno} 條：送出勾選失敗")
