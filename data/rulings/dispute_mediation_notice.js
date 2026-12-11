@@ -1,0 +1,1 @@
+window.__RULINGS__=window.__RULINGS__||{};window.__RULINGS__["dispute_mediation_notice"]={};

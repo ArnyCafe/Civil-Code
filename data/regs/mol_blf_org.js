@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["mol_blf_org"]={"arts":{},"children":[{"law":"mol_fl073053","name":"勞動部勞動基金運用局處務規程","cat":"勞動法規命令"},{"law":"mol_fl073070","name":"勞動部勞動基金運用局編制表","cat":"勞動法規命令"}]};

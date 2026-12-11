@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["mol_bli_org"]={"arts":{"7":[{"law":"mol_fl078264","name":"勞工保險局作業基金收支保管及運用辦法","art":"1","no":"第 1 條"}]},"children":[{"law":"mol_fl073051","name":"勞動部勞工保險局處務規程","cat":"勞動法規命令"},{"law":"mol_fl073067","name":"勞動部勞工保險局編制表","cat":"勞動法規命令"},{"law":"mol_fl078264","name":"勞工保險局作業基金收支保管及運用辦法","cat":"勞動法規命令"}]};

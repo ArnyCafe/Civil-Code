@@ -454,6 +454,14 @@ button {
 .cat-chevron { transition: transform 0.15s; font-size: 10px; }
 .cat-group.closed .cat-chevron { transform: rotate(-90deg); }
 .cat-group.closed .cat-list { display: none; }
+/* 勞動法規命令：依母法二級分組 */
+.sub-header { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 14px 7px 16px; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-align: left; }
+.sub-header:hover { background: var(--bg-subtle); color: var(--text); }
+.sub-header .sub-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-header .sub-count { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+.sub-group.closed .cat-chevron { transform: rotate(-90deg); }
+.sub-group.closed .sub-list { display: none; }
+.law-nav-item.sub { padding-left: 32px; font-size: 13.5px; }
 
 .law-nav-item {
   display: flex;

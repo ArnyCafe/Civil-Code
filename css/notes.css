@@ -263,3 +263,15 @@
 .law-basis { margin: 8px 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-subtle); font-size: 13px; }
 .law-basis .ip-note { margin: 0 0 6px; }
 .law-basis .ip-miss { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fde8e8; color: #9b1c1c; font-size: 12px; }
+
+/* 本條文有附件 */
+.article-att { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border); white-space: nowrap; align-self: center; }
+
+/* 母法頁：本法之子法命令一覽 */
+.law-children { margin-top: 6px; }
+.law-children > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.law-children .lc-body { max-height: 45vh; overflow: auto; margin-top: 4px; }
+.law-children .ip-reglist { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0; }
+.law-children .ip-reglist li { margin: 0; }
+.law-children .ip-reg { padding: 3px 8px; font-size: 12.5px; }
+.law-title-block .law-basis:has(.law-children[open]) { flex-basis: 100%; }

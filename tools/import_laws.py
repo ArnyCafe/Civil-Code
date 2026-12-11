@@ -106,7 +106,11 @@ def parse_lawall(t):
         lines = [x for x in lines if x]
         if not lines:
             lines = [clean(m.group(3)).strip()]
-        items.append({"t": "A", "id": aid, "no": no, "c": "\n".join(lines)})
+        it = {"t": "A", "id": aid, "no": no, "c": "\n".join(lines).replace(":::", "").strip()}
+        if "本條文有附件" in no:
+            it["no"] = no.replace("本條文有附件", "").strip()
+            it["att"] = 1
+        items.append(it)
     return mod, items
 
 
@@ -240,7 +244,7 @@ def main():
         if not parent and not re.search(r"((?<!辦)法|條例)$", law["name"]):
             cands = [law["name"][:-4]] if law["name"].endswith("施行細則") else []
             first = next((it["c"] for it in law["items"] if it["t"] == "A"), "")
-            m = re.search(r"依(.{2,40}?)(?:（以下簡稱本法）)?第[" + NUM + r"]+條", first)
+            m = re.search(r"依(?:據)?\s*(.{2,40}?)\s*(?:[（(]以下(?:簡)?稱[^）)]{1,8}[）)])?\s*第\s*[" + NUM + r"\d]+\s*條", first)
             if m:
                 cands.append(m.group(1))
             for cand in cands:

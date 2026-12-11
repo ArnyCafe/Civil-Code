@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["mol_osha_org"]={"arts":{},"children":[{"law":"mol_fl073054","name":"勞動部職業安全衛生署處務規程","cat":"勞動法規命令"},{"law":"mol_fl073071","name":"勞動部職業安全衛生署編制表","cat":"勞動法規命令"}]};

@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["labor_leave"]={"arts":{"4":[{"law":"occ_victim","name":"職業災害勞工保護法","art":"29","no":"第 29 條"}]},"children":[]};
