@@ -118,6 +118,24 @@
 [data-font="serif"] {
   --font-reading: var(--font-serif);
 }
+/* 粗黑：較粗的黑體並加深字色 */
+[data-font="heavy"] {
+  --font-reading: var(--font-sans);
+}
+[data-font="heavy"] .article-body, [data-font="heavy"] .peek-body, [data-font="heavy"] .exam-ref-body {
+  font-weight: 500;
+  color: #000;
+  -webkit-font-smoothing: auto;
+}
+[data-theme="dark"][data-font="heavy"] .article-body, [data-theme="dark"][data-font="heavy"] .peek-body { color: #fff; }
+
+/* 條文關鍵字加粗 */
+/* 關鍵字只做輕微強化：略深一階字重＋淡色提示，仔細看才察覺 */
+b.kw { font-weight: 500; }
+[data-font="heavy"] b.kw { font-weight: 600; }
+b.kw-logic { color: color-mix(in srgb, var(--accent) 45%, currentColor); }
+.kw-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
+
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -454,6 +472,14 @@ button {
 .cat-chevron { transition: transform 0.15s; font-size: 10px; }
 .cat-group.closed .cat-chevron { transform: rotate(-90deg); }
 .cat-group.closed .cat-list { display: none; }
+/* 勞動法規命令：依母法二級分組 */
+.sub-header { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 14px 7px 16px; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-align: left; }
+.sub-header:hover { background: var(--bg-subtle); color: var(--text); }
+.sub-header .sub-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-header .sub-count { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+.sub-group.closed .cat-chevron { transform: rotate(-90deg); }
+.sub-group.closed .sub-list { display: none; }
+.law-nav-item.sub { padding-left: 32px; font-size: 13.5px; }
 
 .law-nav-item {
   display: flex;

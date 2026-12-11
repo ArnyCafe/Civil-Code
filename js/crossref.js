@@ -444,6 +444,55 @@
     return { lawId: best.id, lawName: best.name, artId };
   }
 
+
+  // =========================================================================
+  // 條文關鍵字加粗：主體、客體、時間、地點、但書／擬制／準用、範圍界限、概括描述
+  // 只在顯示層包 <b class="kw kw-類別">，不改變文字，畫線位置不受影響。
+  // =========================================================================
+    const CNUM = '[零〇一二三四五六七八九十百千兩\\d]+';
+  // 只強化兩類：法律效果（但書、視為、準用等）與日期／時間
+  const KW_DEFS = {
+    logic: new RegExp([
+      '(?:^|(?<=[。；，：、\\s）]))但(?!書)',
+      '但書', '(?<![監注審檢重忽仇敵凝監坐])視為', '推定', '準用', '不適用', '不在此限', '除外', '例外'
+    ].join('|'), 'g'),
+    time: new RegExp([
+      '(?:中華民國)?' + CNUM + '年' + CNUM + '月' + CNUM + '日',
+      CNUM + '(?:個)?(?:年|月|星期|週|日|天|小時|分鐘|工作天)(?:內|以內|間)?',
+      '每(?:日|週|月|年|星期|小時)', '期間', '期限', '期滿', '屆滿', '起算', '之日起', '時起'
+    ].join('|'), 'g')
+  };
+  const KW_PRI = ['logic', 'time'];
+  let kwEnabled = new Set(KW_PRI);
+  function setKeywordCats(cats) { kwEnabled = new Set(cats || []); }
+  function keywordRanges(content) {
+    if (!kwEnabled.size || !content) return [];
+    const cands = [];
+    for (const cat of KW_PRI) {
+      if (!kwEnabled.has(cat)) continue;
+      const re = KW_DEFS[cat];
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(content))) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        if (m[0].includes('\n')) continue;
+        cands.push([m.index, m.index + m[0].length, cat]);
+      }
+    }
+    // 長者優先、同長依類別優先順序；不重疊
+    cands.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || KW_PRI.indexOf(a[2]) - KW_PRI.indexOf(b[2]));
+    const taken = new Uint8Array(content.length);
+    const out = [];
+    for (const c of cands) {
+      let free = true;
+      for (let i = c[0]; i < c[1]; i++) if (taken[i]) { free = false; break; }
+      if (!free) continue;
+      for (let i = c[0]; i < c[1]; i++) taken[i] = 1;
+      out.push(c);
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  }
+
   /**
    * Render article content with BOTH inline cross-references AND multi-color highlights.
    * Uses exact boundary partitioning so overlapping highlights & cross-refs render cleanly
@@ -453,6 +502,7 @@
     const paragraphs = content.split('\n');
     const isMultiPara = paragraphs.filter((p) => p.trim().length > 0).length > 1;
     let cursor = 0;
+    const kws = keywordRanges(content);
     let paraIndex = 0;
     const htmlParts = [];
 
@@ -492,6 +542,14 @@
           pTerms.push(t);
         }
       }
+      const pKws = [];
+      for (const k of kws) {
+        if (k[0] >= pStart && k[1] <= pEnd) {
+          pts.add(k[0]);
+          pts.add(k[1]);
+          pKws.push(k);
+        }
+      }
       const pHls = [];
       for (const h of highlights) {
         if (h.end > pStart && h.start < pEnd) {
@@ -511,6 +569,9 @@
         if (s >= e) continue;
         const sliceText = content.slice(s, e);
         let chunk = escapeHTML(sliceText);
+        for (const k of pKws) {
+          if (k[0] <= s && k[1] >= e) { chunk = `<b class="kw kw-${k[2]}">${chunk}</b>`; break; }
+        }
 
         // Check cross-ref covering [s, e)
         let refMatch = null;
@@ -637,6 +698,8 @@
     highlightQueryHTML,
     renderSimpleDiff,
     renderArticleBodyHTML,
+    keywordRanges,
+    setKeywordCats,
     renderClozeBodyHTML,
     getSelectionOffsets,
     renderNoteHTML,

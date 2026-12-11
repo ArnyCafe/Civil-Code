@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["mol_org"]={"arts":{},"children":[{"law":"mol_fl073050","name":"勞動部處務規程","cat":"勞動法規命令"},{"law":"mol_fl073065","name":"勞動部編制表","cat":"勞動法規命令"}]};

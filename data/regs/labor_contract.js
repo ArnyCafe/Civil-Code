@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["labor_contract"]={"arts":{},"children":[]};

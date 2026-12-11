@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v27">
+  <meta name="app-build" content="v30">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1e3a5f">
@@ -219,11 +219,23 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">條文字體</div>
-          <div class="setting-desc">黑體清晰俐落、明體貼近紙本小六法</div>
+          <div class="setting-desc">黑體清晰俐落、明體貼近紙本小六法、粗黑字最黑最清楚</div>
         </div>
         <div class="seg-group" id="segFont">
           <button class="seg-btn" data-val="sans">黑體</button>
           <button class="seg-btn" data-val="serif">明體</button>
+          <button class="seg-btn" data-val="heavy">粗黑</button>
+        </div>
+      </div>
+
+      <div class="setting-row" style="align-items:flex-start;">
+        <div>
+          <div class="setting-label">條文關鍵字加粗</div>
+          <div class="setting-desc">任何字型都適用，僅輕微強化：<b class="kw kw-logic">法律效果（但書、視為、準用、推定、例外）</b>、<b class="kw kw-time">日期或時間</b></div>
+        </div>
+        <div class="kw-toggle-group" id="kwCatGroup">
+          <button class="filter-chip" data-kw="logic">法律效果</button>
+          <button class="filter-chip" data-kw="time">日期時間</button>
         </div>
       </div>
 

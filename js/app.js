@@ -41,6 +41,7 @@
     sidebarTab: 'laws',     // 'laws' | 'toc' | 'study'
     studyFilter: 'all',     // 'all' | 'yellow' | 'pink' | 'green' | 'blue' | 'orange' | 'notes' | 'bookmarks' | 'links'
     closedCats: new Set(),
+    openSubs: new Set(),    // 側欄「勞動法規命令」依母法二級分組：已展開的母法 id
 
     // Right Drawer State
     drawerOpen: false,
@@ -62,7 +63,6 @@
     reciteRevealAll: false,
     reciteRevealedBlanks: new Set(),
     reciteRevealedArts: new Set(),
-    reciteMastered: new Set(),
 
     // Export Scope
     exportScope: 'all',
@@ -209,6 +209,9 @@
     document.querySelectorAll('#segFont .seg-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.val === (s.font || 'sans'))
     );
+    const kwCats = Array.isArray(s.kwCats) ? s.kwCats : ['logic', 'time'];
+    if (Engine.setKeywordCats) Engine.setKeywordCats(kwCats);
+    document.querySelectorAll('#kwCatGroup [data-kw]').forEach((b) => b.classList.toggle('active', kwCats.includes(b.dataset.kw)));
   }
 
   function registerServiceWorker() {
@@ -263,6 +266,30 @@
     else renderStudyDashboard();
   }
 
+  // 側欄二級分組：命令依「最上層母法」歸類（分署編制表 → 各分署組織準則 → 勞動力發展署組織法）
+  const SUBGROUP_CATS = new Set(['勞動法規命令']);
+  function groupByRootParent(list) {
+    const rootOf = (law) => {
+      let cur = law;
+      for (let i = 0; i < 5 && cur.parent; i++) {
+        const p = app.lawMap.get(cur.parent);
+        if (!p) break;
+        cur = p;
+        if (!SUBGROUP_CATS.has(p.category)) break;
+      }
+      return cur === law ? '' : cur.id;
+    };
+    const groups = new Map();
+    for (const law of list) {
+      const r = rootOf(law);
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(law);
+    }
+    const order = new Map(app.catalog.map((l, i) => [l.id, i]));
+    const rank = (id) => (id === '' ? 1e9 : order.get(id) + ((app.lawMap.get(id) || {}).category === '勞動法規' ? 0 : 1e6));
+    return Array.from(groups.entries()).sort((a, b) => rank(a[0]) - rank(b[0]));
+  }
+
   function renderLawsList() {
     const q = (elSidebarLawFilter.value || '').trim().toLowerCase();
     const grouped = new Map();
@@ -289,16 +316,30 @@
         </button>
       `);
       parts.push('<div class="cat-list">');
-      for (const law of list) {
+      const navItem = (law, sub) => {
         const active = app.currentLaw && app.currentLaw.id === law.id ? ' active' : '';
         const sc = Storage.getLawStudyCount(law.id);
         const badge = sc > 0 ? `<span class="study-dot" title="已畫線/註解/書籤條數">${sc}</span>` : '';
-        parts.push(`
-          <button class="law-nav-item${active}" data-open-law="${law.id}">
+        return `
+          <button class="law-nav-item${sub ? ' sub' : ''}${active}" data-open-law="${law.id}">
             <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
             <span class="law-nav-meta">${badge}<span>${law.activeCount}條</span></span>
           </button>
-        `);
+        `;
+      };
+      if (SUBGROUP_CATS.has(cat)) {
+        for (const [root, arr] of groupByRootParent(list)) {
+          const pm = root && app.lawMap.get(root);
+          const open = Boolean(q) || app.openSubs.has(root) || (root && app.currentLaw && app.currentLaw.id === root) || arr.some((l) => app.currentLaw && app.currentLaw.id === l.id);
+          parts.push(`<div class="sub-group${open ? '' : ' closed'}">
+            <button class="sub-header" data-toggle-sub="${Engine.escapeHTML(root)}">
+              <span class="cat-chevron">▼</span><span class="sub-name">${Engine.escapeHTML(pm ? pm.name : '其他（母法未收錄）')}</span><span class="sub-count">${arr.length}</span>
+            </button><div class="sub-list">`);
+          for (const law of arr) parts.push(navItem(law, true));
+          parts.push('</div></div>');
+        }
+      } else {
+        for (const law of list) parts.push(navItem(law, false));
       }
       parts.push('</div></div>');
     }
@@ -433,10 +474,12 @@
       const anchor = $('currentLawParent') || $('currentLawNote');
       if (anchor) anchor.insertAdjacentElement('afterend', box);
     }
-    if (!law.parent || !window.SixLawsInterp) { box.style.display = 'none'; box.innerHTML = ''; return; }
-    await SixLawsInterp.load('basis');
+    const meta = app.lawMap.get(law.id) || {};
+    if ((!law.parent && !meta.regs) || !window.SixLawsInterp) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    if (law.parent) await SixLawsInterp.load('basis');
+    if (meta.regs) await SixLawsInterp.loadRegs(law.id);
     if (!app.currentLaw || app.currentLaw.id !== law.id) return;
-    const html = SixLawsInterp.basisHTML(law.id);
+    const html = (law.parent ? SixLawsInterp.basisHTML(law.id) : '') + (meta.regs ? SixLawsInterp.childrenHTML(law.id) : '');
     box.innerHTML = html;
     box.style.display = html ? '' : 'none';
   }
@@ -444,7 +487,10 @@
   async function openLaw(lawId, targetArtId = null, targetIdx = null) {
     try {
       const law = await Engine.loadLaw(lawId);
-      if (lawId === 'labor_std' && window.SixLawsInterp) await SixLawsInterp.load(lawId);
+      if (window.SixLawsInterp) {
+        if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
+        if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
+      }
       const isSameLaw = app.currentLaw && app.currentLaw.id === lawId;
       app.currentLaw = law;
       Storage.updateSettings({ lastLawId: lawId, lastArtId: targetArtId });
@@ -719,7 +765,7 @@
     const hlMemos = highlights.filter((h) => h.note && h.note.trim());
     const hasHist = Boolean(art.hc && (art.hr || art.ho));
     const isHistOpen = app.expandedHistory.has(key);
-    const isMastered = app.reciteMode && app.reciteMastered.has(key);
+    const isMastered = app.reciteMode && Storage.isMastered(key);
     const isArtRevealed = app.reciteRevealAll || app.reciteRevealedArts.has(key);
 
     const card = document.createElement('article');
@@ -844,6 +890,7 @@
       <div class="article-header">
         <div class="article-id-group">
           <span class="article-no">${Engine.escapeHTML(art.no)}</span>
+          ${art.att ? '<span class="article-att" title="本條文有附件（附表、圖式或書表），請點選法規名稱旁的原始網址查閱">📎附件</span>' : ''}
           ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
         </div>
         ${!art.d ? `
@@ -940,9 +987,7 @@
     const el = $('reciteStat');
     if (!el) return;
     if (!app.reciteMode || !app.currentLaw) { el.textContent = ''; return; }
-    const prefix = app.currentLaw.id + ':';
-    let cnt = 0;
-    for (const k of app.reciteMastered) if (k.startsWith(prefix)) cnt++;
+    const cnt = Storage.masteredCount(app.currentLaw.id);
     el.textContent = `本法已熟記 ${cnt} 條`;
   }
 
@@ -1871,6 +1916,14 @@
         catBtn.closest('.cat-group').classList.toggle('closed');
         return;
       }
+      const subBtn = e.target.closest('[data-toggle-sub]');
+      if (subBtn) {
+        const root = subBtn.dataset.toggleSub;
+        const g = subBtn.closest('.sub-group');
+        g.classList.toggle('closed');
+        if (g.classList.contains('closed')) app.openSubs.delete(root); else app.openSubs.add(root);
+        return;
+      }
       const lawBtn = e.target.closest('[data-open-law]');
       if (lawBtn) {
         openLaw(lawBtn.dataset.openLaw);
@@ -2237,8 +2290,7 @@
           else app.reciteRevealedArts.add(key);
           rerenderArticleCard(lid, aid);
         } else if (act === 'recite-master') {
-          if (app.reciteMastered.has(key)) app.reciteMastered.delete(key);
-          else app.reciteMastered.add(key);
+          Storage.toggleMastered(key);
           rerenderArticleCard(lid, aid);
           updateReciteStat();
         }
@@ -2467,6 +2519,15 @@
       Storage.updateSettings({ font: btn.dataset.val });
       applySettingsToDOM();
     });
+    $('kwCatGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-kw]');
+      if (!btn) return;
+      const cur = new Set(Array.isArray(Storage.getSettings().kwCats) ? Storage.getSettings().kwCats : ['logic', 'time']);
+      if (cur.has(btn.dataset.kw)) cur.delete(btn.dataset.kw); else cur.add(btn.dataset.kw);
+      Storage.updateSettings({ kwCats: Array.from(cur) });
+      applySettingsToDOM();
+      if (app.currentLaw) openLaw(app.currentLaw.id, null);
+    });
     $('fontSizeSlider').addEventListener('input', (e) => {
       const sz = Number(e.target.value);
       Storage.updateSettings({ fontSize: sz });
@@ -2493,6 +2554,7 @@
       app.catalog.forEach((l) => {
         if (l.hasHistory) urls.push(`./data/history/${l.id}.json`);
         if (l.rulingCount) urls.push(`./data/rulings/${l.id}.json`);
+        if (l.regs) urls.push(`./data/regs/${l.id}.json`);
       });
       urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
       urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
@@ -2618,10 +2680,12 @@
     const ec = Exams.countFor(key);
     const ic = window.SixLawsInterp ? SixLawsInterp.countFor(lawId, art.id) : 0;
     const rgc = window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0;
+    const scc = window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0;
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
-    if (!rc && !iq && !tc && !ec && !ic && !rgc) return '';
+    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc) return '';
     return `<div class="study-row">
+      ${scc ? chip('scope', '🏭 適用行業', scc) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq) : ''}
@@ -2656,6 +2720,7 @@
     if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
     if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
+    if (panel === 'scope') return window.SixLawsInterp ? SixLawsInterp.scopeHTML(lawId, art.id) : '';
     return '';
   }
 

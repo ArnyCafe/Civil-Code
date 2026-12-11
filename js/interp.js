@@ -47,9 +47,48 @@
     return idsFor(lid, artId).length;
   }
 
+  // 子法命令反查：data/regs/<母法 id>.json，由 tools/build_regs.py 產生
+  const regsCache = {};
+  const regsValues = {};
+  function loadRegs(lid) {
+    if (regsCache[lid]) return regsCache[lid];
+    regsCache[lid] = (async () => {
+      try {
+        const r = await fetch(`./data/regs/${lid}.json`);
+        if (!r.ok) throw new Error(String(r.status));
+        return await r.json();
+      } catch (_) {
+        await loadScript(`./data/regs/${lid}.js`);
+        return (window.__REGS__ || {})[lid] || { arts: {}, children: [] };
+      }
+    })().then((d) => { regsValues[lid] = d; return d; })
+      .catch(() => { delete regsCache[lid]; return { arts: {}, children: [] }; });
+    return regsCache[lid];
+  }
+
   function regsFor(lid, artId) {
-    const d = data(lid);
-    return (d && d.regs && d.regs[artId]) || [];
+    const d = regsValues[lid];
+    return (d && d.arts && d.arts[artId]) || [];
+  }
+
+  function childrenFor(lid) {
+    const d = regsValues[lid];
+    return (d && d.children) || [];
+  }
+
+  function childrenHTML(lid) {
+    const list = childrenFor(lid);
+    if (!list.length) return '';
+    const groups = new Map();
+    for (const c of list) {
+      if (!groups.has(c.cat)) groups.set(c.cat, []);
+      groups.get(c.cat).push(c);
+    }
+    const body = Array.from(groups.entries()).map(([cat, arr]) =>
+      `<div class="ip-note" style="margin-top:6px;">${esc(cat)}（${arr.length}）</div><ul class="ip-reglist">`
+      + arr.map((c) => `<li><button class="ip-reg" data-open-basis="${esc(c.law)}">${esc(c.name)} ›</button></li>`).join('')
+      + '</ul>').join('');
+    return `<details class="law-children"><summary>📜 本法之子法命令 ${list.length} 部</summary><div class="lc-body">${body}</div></details>`;
   }
 
   function regsCountFor(lid, artId) {
@@ -60,7 +99,7 @@
     const list = regsFor(lid, artId);
     if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有其他法規命令引用。</div>';
     const rows = list.map((r) => `<li><button class="ip-reg" data-open-reg="${esc(r.law)}:${esc(r.art)}">${esc(r.name)} ${esc(r.no)} ›</button></li>`).join('');
-    return `<div class="ip-note">下列勞動部命令的條文引用了本條（依 App 內的條文交叉參照）：</div><ul class="ip-reglist">${rows}</ul>`;
+    return `<div class="ip-note">下列勞動法規命令（含相關勞動法律）的條文引用了本條（依 App 內的條文交叉參照）：</div><ul class="ip-reglist">${rows}</ul>`;
   }
 
   function panelHTML(lid, artId) {
@@ -78,6 +117,31 @@
       </details>`;
     }).join('');
     return `<div class="ip-note">勞動部行政函釋（${ids.length} 份，依發文日期由新到舊）。內容摘自勞動部法令查詢系統；點開可看主旨與說明。</div>${items}`;
+  }
+
+  // 適用範圍整理表（如勞基法第3條之適用／不適用行業）：data/interp/<id>.json 的 scope 欄
+  function scopeFor(lid, artId) {
+    const d = data(lid);
+    return (d && d.scope && d.scope[artId]) || null;
+  }
+  function scopeCountFor(lid, artId) {
+    const s = scopeFor(lid, artId);
+    return s ? s.sections.reduce((n, x) => n + x.rows.length, 0) : 0;
+  }
+  function scopeHTML(lid, artId) {
+    const s = scopeFor(lid, artId);
+    if (!s) return '';
+    const d = data(lid) || { docs: {} };
+    const badge = (st) => `<span class="sc-st sc-${st === '適用' ? 'yes' : st === '不適用' ? 'no' : 'part'}">${esc(st)}</span>`;
+    const secs = s.sections.map((sec) => `<div class="sc-h">${esc(sec.h)}</div>
+      <table class="sc-table"><thead><tr><th>行業／工作者</th><th>結果</th><th>生效</th><th>依據</th></tr></thead><tbody>${sec.rows.map((r) => {
+        const doc = r.doc && d.docs[r.doc];
+        const basis = doc
+          ? `<details><summary>${esc(r.no)}${r.date ? `<br><span class="ip-date">${esc(r.date)}</span>` : ''}</summary><div class="ip-subj">${esc(doc.subject || '')}</div><div class="ip-body">${esc(String(doc.body || '').replace(/\s*:::[\s\S]*$/, '')).replace(/\n/g, '<br>')}</div>${doc.src ? `<a href="${esc(doc.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</details>`
+          : esc(r.no || '');
+        return `<tr><td>${esc(r.who)}${r.memo ? `<div class="sc-memo">${esc(r.memo)}</div>` : ''}</td><td>${badge(r.st)}</td><td class="sc-eff">${esc(r.eff || '')}</td><td class="sc-basis">${basis}</td></tr>`;
+      }).join('')}</tbody></table>`).join('');
+    return `<div class="ip-note"><b>${esc(s.title)}</b><br>${esc(s.intro)}</div>${secs}<div class="ip-note" style="margin-top:8px;">${esc(s.foot || '')}</div>`;
   }
 
   // 母法依據（勞基法子法）：data/interp/basis.json，由 tools/build_basis.py 產生
@@ -99,5 +163,5 @@
       <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
   }
 
-  window.SixLawsInterp = { load, countFor, panelHTML, regsCountFor, regsPanelHTML, basisHTML };
+  window.SixLawsInterp = { load, countFor, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeHTML };
 })();

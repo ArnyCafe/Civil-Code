@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["civil_service"]={"arts":{"8":[{"law":"foreign_talent","name":"外國專業人才延攬及僱用法","art":"29","no":"第 29 條"}],"19":[{"law":"mol_fl022793","name":"勞工志願服務獎勵辦法","art":"1","no":"第 1 條"}]},"children":[{"law":"mol_fl022793","name":"勞工志願服務獎勵辦法","cat":"勞動法規命令"}]};

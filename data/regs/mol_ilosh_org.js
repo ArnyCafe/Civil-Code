@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["mol_ilosh_org"]={"arts":{},"children":[{"law":"mol_fl073055","name":"勞動部勞動及職業安全衛生研究所處務規程","cat":"勞動法規命令"},{"law":"mol_fl073072","name":"勞動部勞動及職業安全衛生研究所編制表","cat":"勞動法規命令"}]};

@@ -11,7 +11,8 @@
 
   const DEFAULT_SETTINGS = {
     theme: 'paper',      // 'paper' | 'light' | 'dark'
-    font: 'sans',        // 'sans' | 'serif'
+    font: 'sans',        // 'sans' | 'serif' | 'heavy'（粗黑）
+    kwCats: ['logic', 'time'], // 條文關鍵字加粗類別
     fontSize: 17,
     showTitles: true,
     showParaNums: true,
@@ -39,6 +40,7 @@
       rulingMarks: {},    // { "判解字號": { star, note, updatedAt } }
       userTerms: {},      // { "名詞": { def, updatedAt } } 自訂名詞解釋
       examMarks: {},      // { "113-1-0201#5": { pick, star, note, updatedAt } } 律師考題作答紀錄、標記與筆記
+      mastered: {},       // { "lawId:artId": { updatedAt } } 背誦模式「✓ 已熟記」
       tombstones: {},     // { itemId: deletedAt } 讓刪除也能跨裝置同步
       settings: { ...DEFAULT_SETTINGS }
     };
@@ -63,6 +65,7 @@
       rulingMarks: isObj(raw.rulingMarks) ? raw.rulingMarks : {},
       userTerms: isObj(raw.userTerms) ? raw.userTerms : {},
       examMarks: isObj(raw.examMarks) ? raw.examMarks : {},
+      mastered: isObj(raw.mastered) ? raw.mastered : {},
       tombstones: isObj(raw.tombstones) ? raw.tombstones : {},
       settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) }
     };
@@ -208,6 +211,7 @@
   function setNote(artKey, content, color) {
     const trimmed = (content || '').trim();
     if (!trimmed) {
+      if (state.notes[artKey]) state.tombstones['nt:' + artKey] = Date.now();
       delete state.notes[artKey];
     } else {
       const prevColor = (state.notes[artKey] && state.notes[artKey].color) || 'indigo';
@@ -228,6 +232,7 @@
   function toggleBookmark(artKey) {
     if (state.bookmarks[artKey]) {
       delete state.bookmarks[artKey];
+      state.tombstones['bm:' + artKey] = Date.now();
       persistNow();
       return false;
     } else {
@@ -358,11 +363,30 @@
   function setCustomTitle(artKey, title) {
     const t = (title || '').trim();
     if (!t) {
+      if (state.customTitles[artKey]) state.tombstones['ct:' + artKey] = Date.now();
       delete state.customTitles[artKey];
     } else {
       state.customTitles[artKey] = { title: t, updatedAt: Date.now() };
     }
     persistNow();
+  }
+
+  // ---- 背誦模式：已熟記 ----
+  function isMastered(artKey) { return Boolean(state.mastered[artKey]); }
+  function toggleMastered(artKey) {
+    if (state.mastered[artKey]) {
+      delete state.mastered[artKey];
+      state.tombstones['ms:' + artKey] = Date.now();
+      persistNow();
+      return false;
+    }
+    state.mastered[artKey] = { updatedAt: Date.now() };
+    persistNow();
+    return true;
+  }
+  function masteredCount(lawId) {
+    const prefix = lawId + ':';
+    return Object.keys(state.mastered).filter((k) => k.startsWith(prefix)).length;
   }
 
   // ---- Settings ----
@@ -451,9 +475,10 @@
     }
 
     // Merge highlights
-    for (const [k, list] of Object.entries(inc.highlights)) {
-      if (!Array.isArray(list)) continue;
-      const cur = state.highlights[k] || [];
+    // 以兩邊條號聯集合併，本機獨有的條號也要套用對方傳來的刪除墓碑
+    for (const k of new Set([...Object.keys(state.highlights), ...Object.keys(inc.highlights)])) {
+      const list = Array.isArray(inc.highlights[k]) ? inc.highlights[k] : [];
+      const cur = Array.isArray(state.highlights[k]) ? state.highlights[k] : [];
       const byId = new Map(cur.map((h) => [h.id, h]));
       for (const h of list) {
         const ex = byId.get(h.id);
@@ -465,23 +490,21 @@
       if (!state.highlights[k].length) delete state.highlights[k];
     }
 
-    // Merge notes
-    for (const [k, v] of Object.entries(inc.notes)) {
-      const ex = state.notes[k];
-      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.notes[k] = v;
-    }
-
-    // Merge bookmarks
-    for (const [k, v] of Object.entries(inc.bookmarks)) {
-      const ex = state.bookmarks[k];
-      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.bookmarks[k] = v;
-    }
-
-    // Merge custom titles
-    for (const [k, v] of Object.entries(inc.customTitles)) {
-      const ex = state.customTitles[k];
-      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.customTitles[k] = v;
-    }
+    // Merge keyed maps（較新者勝；刪除以「前綴:條號」墓碑同步）
+    const mergeMap = (bucket, prefix) => {
+      for (const [k, v] of Object.entries(inc[bucket])) {
+        const ex = state[bucket][k];
+        if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state[bucket][k] = v;
+      }
+      for (const k of Object.keys(state[bucket])) {
+        const t = tomb[prefix + k];
+        if (t && t >= (state[bucket][k].updatedAt || 0)) delete state[bucket][k];
+      }
+    };
+    mergeMap('notes', 'nt:');
+    mergeMap('bookmarks', 'bm:');
+    mergeMap('customTitles', 'ct:');
+    mergeMap('mastered', 'ms:');
 
     // Merge custom links
     const linkById = new Map(state.customLinks.map((l) => [l.id, l]));
@@ -783,6 +806,9 @@
     getFullSnapshot,
     importAttachments,
     mergeIncoming,
+    isMastered,
+    toggleMastered,
+    masteredCount,
     listFor,
     addTo,
     updateIn,

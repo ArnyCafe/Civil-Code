@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["min_wage"]={"arts":{},"children":[]};
