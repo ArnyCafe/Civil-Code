@@ -12,7 +12,7 @@
   const DEFAULT_SETTINGS = {
     theme: 'paper',      // 'paper' | 'light' | 'dark'
     font: 'sans',        // 'sans' | 'serif' | 'heavy'（粗黑）
-    kwCats: ['logic', 'scope', 'general', 'time', 'place', 'subj', 'obj'], // 條文關鍵字加粗類別
+    kwCats: ['logic', 'time'], // 條文關鍵字加粗類別
     fontSize: 17,
     showTitles: true,
     showParaNums: true,

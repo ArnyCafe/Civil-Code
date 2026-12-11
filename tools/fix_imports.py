@@ -114,6 +114,56 @@ for lid, law in laws.items():
     law["items"] = keep
     changed.add(lid)
 
+# ---- 1b. 條文內文以「第二百二十一條」等起行，被誤切成假條文（條號為國字）----
+#   合併回前一條；再把夾在內文中的「第 N 條」（阿拉伯數字、條號格式）切回獨立條文。
+FAKE_NO = re.compile(r"^第\s*([%s]+)\s*條$" % CNP)
+EMBED = re.compile(r"(?:(?<=\n)|(?<=[─┘│]))第 (\d+(?:-\d+)?) 條")
+n_fake = 0
+for lid, law in laws.items():
+    items = law["items"]
+    digit_style = sum(1 for x in items if x["t"] == "A" and re.match(r"^第 \d", x.get("no", "")))
+    if not digit_style:
+        continue
+    out = []
+    for x in items:
+        m = FAKE_NO.match(x.get("no", "")) if x["t"] == "A" else None
+        prev = next((y for y in reversed(out) if y["t"] == "A"), None)
+        if m and prev is not None:
+            prev["c"] = prev["c"] + "第" + m.group(1) + "條" + x["c"]
+            prev.pop("r", None)
+            n_fake += 1
+            changed.add(lid)
+            continue
+        out.append(x)
+    have = {x["id"] for x in out if x["t"] == "A" and x["c"].strip()}
+    res = []
+    for x in out:
+        res.append(x)
+        if x["t"] != "A":
+            continue
+        while True:
+            m = EMBED.search(x["c"])
+            if not m or m.group(1) in have and m.group(1) != x["id"]:
+                break
+            nid = m.group(1)
+            rest = x["c"][m.end():].strip()
+            x["c"] = x["c"][:m.start()].rstrip()
+            x.pop("r", None)
+            # 已存在之空條文以內容補上；否則新增
+            tgt = next((y for y in out if y["t"] == "A" and y["id"] == nid), None)
+            if tgt is not None:
+                tgt["c"] = rest
+            else:
+                x = {"t": "A", "id": nid, "no": "第 %s 條" % nid, "c": rest}
+                res.append(x)
+            have.add(nid)
+            n_fake += 1
+            changed.add(lid)
+    law["items"] = res
+    ids = [x["id"] for x in res if x["t"] == "A"]
+    assert len(ids) == len(set(ids)), (lid, [i for i in ids if ids.count(i) > 1])
+log.append("誤切條文修復 %d 處" % n_fake)
+
 # activeCount/totalCount
 for lid in changed:
     law = laws[lid]

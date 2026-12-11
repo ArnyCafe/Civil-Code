@@ -209,7 +209,7 @@
     document.querySelectorAll('#segFont .seg-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.val === (s.font || 'sans'))
     );
-    const kwCats = Array.isArray(s.kwCats) ? s.kwCats : ['logic', 'scope', 'general', 'time', 'place', 'subj', 'obj'];
+    const kwCats = Array.isArray(s.kwCats) ? s.kwCats : ['logic', 'time'];
     if (Engine.setKeywordCats) Engine.setKeywordCats(kwCats);
     document.querySelectorAll('#kwCatGroup [data-kw]').forEach((b) => b.classList.toggle('active', kwCats.includes(b.dataset.kw)));
   }
@@ -2522,7 +2522,7 @@
     $('kwCatGroup').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-kw]');
       if (!btn) return;
-      const cur = new Set(Array.isArray(Storage.getSettings().kwCats) ? Storage.getSettings().kwCats : ['logic', 'scope', 'general', 'time', 'place', 'subj', 'obj']);
+      const cur = new Set(Array.isArray(Storage.getSettings().kwCats) ? Storage.getSettings().kwCats : ['logic', 'time']);
       if (cur.has(btn.dataset.kw)) cur.delete(btn.dataset.kw); else cur.add(btn.dataset.kw);
       Storage.updateSettings({ kwCats: Array.from(cur) });
       applySettingsToDOM();

@@ -134,8 +134,6 @@
 b.kw { font-weight: 500; }
 [data-font="heavy"] b.kw { font-weight: 600; }
 b.kw-logic { color: color-mix(in srgb, var(--accent) 45%, currentColor); }
-b.kw-scope { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gold) 45%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-b.kw-general { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, var(--text-muted) 50%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .kw-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
 
 
