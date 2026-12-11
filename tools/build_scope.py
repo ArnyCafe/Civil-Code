@@ -26,8 +26,9 @@ for src in sorted(glob.glob(os.path.join(ROOT, "data-src", "scope", "*.json"))):
             rows = []
             for who, st, eff, no, memo in sec["rows"]:
                 hit = None
+                key = (re.findall(r"\d{5,}[A-Z]?", no) or [no])[0] if no else ""
                 for did in base.get("arts", {}).get(art, []):
-                    if no and no in re.sub(r"\s", "", docs[did]["no"]):
+                    if key and key in re.sub(r"\s", "", docs[did]["no"]):
                         hit = did
                         break
                 if no and not hit:

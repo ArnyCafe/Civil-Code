@@ -128,11 +128,15 @@
     const s = scopeFor(lid, artId);
     return s ? s.sections.reduce((n, x) => n + x.rows.length, 0) : 0;
   }
+  function scopeLabelFor(lid, artId) {
+    const s = scopeFor(lid, artId);
+    return (s && s.chip) || '🏭 適用行業';
+  }
   function scopeHTML(lid, artId) {
     const s = scopeFor(lid, artId);
     if (!s) return '';
     const d = data(lid) || { docs: {} };
-    const badge = (st) => `<span class="sc-st sc-${st === '適用' ? 'yes' : st === '不適用' ? 'no' : 'part'}">${esc(st)}</span>`;
+    const badge = (st) => `<span class="sc-st sc-${st === '適用' ? 'yes' : (st === '不適用' || st === '已廢止') ? 'no' : 'part'}">${esc(st)}</span>`;
     const secs = s.sections.map((sec) => `<div class="sc-h">${esc(sec.h)}</div>
       <table class="sc-table"><thead><tr><th>行業／工作者</th><th>結果</th><th>生效</th><th>依據</th></tr></thead><tbody>${sec.rows.map((r) => {
         const doc = r.doc && d.docs[r.doc];
@@ -141,7 +145,7 @@
           : esc(r.no || '');
         return `<tr><td>${esc(r.who)}${r.memo ? `<div class="sc-memo">${esc(r.memo)}</div>` : ''}</td><td>${badge(r.st)}</td><td class="sc-eff">${esc(r.eff || '')}</td><td class="sc-basis">${basis}</td></tr>`;
       }).join('')}</tbody></table>`).join('');
-    return `<div class="ip-note"><b>${esc(s.title)}</b><br>${esc(s.intro)}</div>${secs}<div class="ip-note" style="margin-top:8px;">${esc(s.foot || '')}</div>`;
+    return `<div class="ip-note"><b>${esc(s.title)}</b><br>${esc(s.intro)}</div>${secs}<div class="ip-note" style="margin-top:8px;">${esc(s.foot || '')}${s.src ? `<br><a href="${esc(s.src)}" target="_blank" rel="noopener">資料來源 ↗</a>` : ''}</div>`;
   }
 
   // 母法依據（勞基法子法）：data/interp/basis.json，由 tools/build_basis.py 產生
@@ -163,5 +167,5 @@
       <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
   }
 
-  window.SixLawsInterp = { load, countFor, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeHTML };
+  window.SixLawsInterp = { load, countFor, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML };
 })();
