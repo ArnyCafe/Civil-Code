@@ -100,27 +100,38 @@
         </div>
         <div class="law-controls">
           <input type="text" id="jumpArtInput" class="jump-input" placeholder="跳條號 (如 184)">
-          <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
-          <button class="toggle-pill active" id="btnToggleDeleted" title="顯示或隱藏已刪除條文">隱藏刪除</button>
-          <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
-          <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識／名詞按鈕">⚖️ 判解列</button>
+          <details class="dd" id="ddDisplay">
+            <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
+            <div class="dd-menu right">
+            <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
+            <button class="toggle-pill active" id="btnToggleDeleted" title="顯示或隱藏已刪除條文">隱藏刪除</button>
+            <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
+            <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識／名詞按鈕">⚖️ 判解列</button>
+            </div>
+          </details>
           <button class="toggle-pill" id="btnOldNew" title="全文修正前後之新舊條文對照" style="display:none;">🔁 新舊對照</button>
         </div>
       </div>
 
       <!-- Article Filter Bar -->
       <div class="law-filter-bar" id="lawFilterBar">
-        <button class="filter-chip active" data-art-filter="all">全部條文</button>
-        <button class="filter-chip" data-art-filter="bookmarks">★ 書籤</button>
-        <button class="filter-chip" data-art-filter="highlights">🖍 有畫重點</button>
-        <button class="filter-chip" data-art-filter="notes">📝 有註解</button>
-        <button class="filter-chip" data-art-filter="history" id="btnFilterHistory" style="display:none;">📜 有修法／理由</button>
-        <button class="filter-chip" data-art-filter="links">🔗 有自訂連結</button>
-        <button class="filter-chip" data-art-filter="stickies">📌 有便利貼</button>
-        <button class="filter-chip" data-art-filter="attachments">🎨 有圖</button>
-        <button class="filter-chip" data-art-filter="rulings">⚖️ 有判解</button>
-        <button class="filter-chip" data-art-filter="grand">🏛 有大法庭</button>
-        <button class="filter-chip" data-art-filter="issues">💡 有問題意識</button>
+        <details class="dd" id="ddFilter">
+          <summary class="filter-chip" title="只顯示符合條件的條文">篩選</summary>
+          <div class="dd-menu">
+            <button class="filter-chip active" data-art-filter="all">全部條文</button>
+            <button class="filter-chip" data-art-filter="bookmarks">★ 書籤</button>
+            <button class="filter-chip" data-art-filter="highlights">🖍 有畫重點</button>
+            <button class="filter-chip" data-art-filter="notes">📝 有註解</button>
+            <button class="filter-chip" data-art-filter="history" id="btnFilterHistory" style="display:none;">📜 有修法／理由</button>
+            <button class="filter-chip" data-art-filter="links">🔗 有自訂連結</button>
+            <button class="filter-chip" data-art-filter="stickies">📌 有便利貼</button>
+            <button class="filter-chip" data-art-filter="attachments">🎨 有圖</button>
+            <button class="filter-chip" data-art-filter="rulings">⚖️ 有判解</button>
+            <button class="filter-chip" data-art-filter="grand">🏛 有大法庭</button>
+            <button class="filter-chip" data-art-filter="issues">💡 有問題意識</button>
+          </div>
+        </details>
+        <button class="filter-chip active filter-current" id="filterCurrent" style="display:none" title="取消篩選"></button>
         <input type="search" id="inLawFilterInput" class="law-filter-input" placeholder="本法篩選（多關鍵字用空白分隔）">
         <span class="filter-count-badge" id="filterCountBadge"></span>
       </div>

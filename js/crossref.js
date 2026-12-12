@@ -402,7 +402,7 @@
         pos = e;
       }
       if (pos < pEnd) seg += escapeHTML(content.slice(pos, pEnd));
-      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}" data-pidx="${pIdx}">${paraBadge}${seg}</span>`);
+      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}${isSubItem ? (/^[一二三四五六七八九十]+、/.test(trimmed) ? ' kuan' : ' mu') : ''}" data-pidx="${pIdx}">${paraBadge}${seg}</span>`);
     }
 
     return htmlParts.join('');
@@ -622,7 +622,7 @@
         segHTML += chunk;
       }
 
-      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
+      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}${isSubItem ? (/^[一二三四五六七八九十]+、/.test(trimmed) ? ' kuan' : ' mu') : ''}" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
     }
 
     return htmlParts.join('');

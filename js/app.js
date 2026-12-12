@@ -1257,6 +1257,11 @@
     app.drawerOpen = true;
     if (tab) app.drawerTab = tab;
     elRightDrawer.classList.remove('closed');
+    // 寬度不足 1500px 的桌面視窗：開對照欄時自動收起左側欄，關閉時復原
+    if (window.innerWidth >= 1024 && window.innerWidth < 1500 && !elSidebar.classList.contains('collapsed')) {
+      elSidebar.classList.add('collapsed');
+      app.sidebarAutoCollapsed = true;
+    }
     updateBackdrop();
     renderDrawer();
   }
@@ -1264,6 +1269,7 @@
   function closeDrawer() {
     app.drawerOpen = false;
     elRightDrawer.classList.add('closed');
+    if (app.sidebarAutoCollapsed) { elSidebar.classList.remove('collapsed'); app.sidebarAutoCollapsed = false; }
     updateBackdrop();
   }
 
@@ -1987,6 +1993,7 @@
     // Sidebar Toggle
     $('btnToggleSidebar').addEventListener('click', () => {
       elSidebar.classList.toggle('collapsed');
+      app.sidebarAutoCollapsed = false;
       updateBackdrop();
     });
 
@@ -2104,7 +2111,26 @@
       document.querySelectorAll('[data-art-filter]').forEach((b) =>
         b.classList.toggle('active', b === btn)
       );
+      const dd = $('ddFilter'); if (dd) dd.open = false;
       rebuildFilteredItemsAndRender();
+    });
+    // 篩選下拉：目前條件以一顆「× 取消」標籤顯示在下拉旁
+    const syncFilterCurrent = () => {
+      const cur = document.querySelector('#ddFilter [data-art-filter].active');
+      const el = $('filterCurrent');
+      if (!el) return;
+      const on = cur && cur.dataset.artFilter !== 'all';
+      el.style.display = on ? '' : 'none';
+      if (on) el.innerHTML = `${Engine.escapeHTML(cur.textContent.trim())}<span class="x">×</span>`;
+    };
+    if ($('ddFilter')) new MutationObserver(syncFilterCurrent).observe($('ddFilter'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+    $('filterCurrent')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelector('#ddFilter [data-art-filter="all"]')?.click();
+    });
+    // 點選下拉外部即收合
+    document.addEventListener('click', (e) => {
+      document.querySelectorAll('details.dd[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
     });
     let inLawTimer = null;
     $('inLawFilterInput')?.addEventListener('input', (e) => {
@@ -2825,7 +2851,7 @@
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
-      ${iq ? chip('issues', '💡 問題意識', iq) : ''}
+      ${iq ? chip('issues', '💡 問題意識', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${tc ? chip('terms', '📖 名詞', tc) : ''}
       ${ic ? chip('interp', '🏛 函釋', ic) : ''}
       ${rgc ? chip('regs', '📜 命令', rgc) : ''}
