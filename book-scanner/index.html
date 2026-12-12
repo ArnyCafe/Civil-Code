@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b4a6f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="書籍掃描">
+<title>書籍掃描器</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/scanner.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="backBtn" class="icon-btn" hidden aria-label="返回書庫">‹ 書庫</button>
+  <h1 id="viewTitle">書籍掃描器</h1>
+  <span class="spacer"></span>
+</header>
+
+<main>
+  <!-- 書庫 -->
+  <section id="libraryView">
+    <div class="toolbar">
+      <button id="newBookBtn" class="primary">＋ 新增書籍</button>
+      <button id="mergeModeBtn">合併書籍…</button>
+    </div>
+    <div id="mergeBar" class="notice" hidden>
+      勾選要合併的書：頁面會依勾選順序接在<strong>第一本</strong>之後。
+      <button id="mergeDoBtn" class="primary">合併</button>
+      <button id="mergeCancelBtn">取消</button>
+    </div>
+    <ul id="bookList" class="book-list"></ul>
+    <p id="emptyLibrary" class="muted" hidden>還沒有書。按「新增書籍」開始掃描。</p>
+    <p id="storageInfo" class="muted small"></p>
+  </section>
+
+  <!-- 單本書 -->
+  <section id="bookView" hidden>
+    <details class="card" id="infoCard" open>
+      <summary>📖 書目資訊</summary>
+      <div class="grid2">
+        <label>書名<input data-field="title" placeholder="例：民法總則"></label>
+        <label>作者<input data-field="author" placeholder="例：王澤鑑"></label>
+        <label>版次<input data-field="edition" placeholder="例：增訂新版、第三版"></label>
+        <label>出版社<input data-field="publisher"></label>
+        <label>出版年<input data-field="year" inputmode="numeric"></label>
+        <label>書頁高度（mm）<input data-field="pageHeightMm" type="number" min="50" max="500" placeholder="210"></label>
+      </div>
+    </details>
+
+    <div class="card">
+      <h2>📷 拍攝</h2>
+      <div class="opts">
+        <div class="seg" data-opt="layout">
+          <button data-v="spread">攤平跨頁（自動切左右頁）</button>
+          <button data-v="single">單頁</button>
+        </div>
+        <div class="seg" data-opt="script">
+          <button data-v="horizontal">橫排</button>
+          <button data-v="vertical">直排（右翻書）</button>
+        </div>
+        <div class="seg" data-opt="mode">
+          <button data-v="bw">黑白</button>
+          <button data-v="gray">灰階</button>
+          <button data-v="color">彩色</button>
+          <button data-v="none">原圖</button>
+        </div>
+      </div>
+      <div class="capture-row">
+        <label class="primary big file-btn">📷 拍照<input id="cameraInput" type="file" accept="image/*" capture="environment" multiple hidden></label>
+        <label class="big file-btn">🖼 從相簿匯入<input id="albumInput" type="file" accept="image/*" multiple hidden></label>
+      </div>
+      <label class="small">新頁面加在
+        <select id="insertAt"></select>
+      </label>
+      <p class="muted small">提示：可隨時回來繼續拍，每次拍攝都會記錄成一個「場次」，最後全部合併成一本書。左右頁分開拍時選「單頁」，依序拍左頁、右頁即可。</p>
+      <ul id="sessionList" class="sessions small"></ul>
+    </div>
+
+    <div class="card">
+      <h2>📄 頁面 <span id="pageCount" class="muted small"></span></h2>
+      <div id="progress" class="progress" hidden><div class="bar"></div><span class="label"></span></div>
+      <div id="pageGrid" class="page-grid"></div>
+    </div>
+
+    <details class="card">
+      <summary>🔢 頁碼</summary>
+      <div class="grid2">
+        <label>正文第 1 頁是第幾張掃描頁<input id="bodyStart" type="number" min="1" value="1"></label>
+        <label>該頁的印刷頁碼<input id="startNumber" type="number" value="1"></label>
+        <label>前面的頁（序、目錄）
+          <select id="frontStyle">
+            <option value="r">小寫羅馬數字 i, ii, iii</option>
+            <option value="R">大寫羅馬數字 I, II, III</option>
+            <option value="none">不編頁碼</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted small">PDF 會使用這些頁碼（閱讀器的頁碼欄會顯示印刷頁碼），目錄也以印刷頁碼對應。</p>
+    </details>
+
+    <details class="card" id="tocCard">
+      <summary>📑 目錄</summary>
+      <table class="toc">
+        <thead><tr><th>標題</th><th>頁碼</th><th>層級</th><th></th></tr></thead>
+        <tbody id="tocBody"></tbody>
+      </table>
+      <div class="toolbar">
+        <button id="tocAddBtn">＋ 新增一列</button>
+        <label class="small">從第 <input id="tocFromPage" type="number" min="1" value="1" class="narrow"> 張掃描頁的 OCR 文字
+          <button id="tocImportBtn">匯入目錄</button></label>
+      </div>
+      <label class="check"><input type="checkbox" id="addCover"> PDF 前面加上書名頁</label>
+      <label class="check"><input type="checkbox" id="addTocPage"> PDF 前面加上目錄頁（含頁碼）</label>
+    </details>
+
+    <div class="card">
+      <h2>📤 輸出</h2>
+      <div class="toolbar wrap">
+        <button id="ocrAllBtn">🔤 辨識所有未辨識頁面</button>
+        <button id="exportPdfBtn" class="primary">可搜尋 PDF</button>
+        <button id="exportTxtBtn">全文 TXT</button>
+        <button id="exportZipBtn">逐頁 TXT（ZIP）</button>
+      </div>
+      <p class="muted small">OCR 在手機上離線執行（繁體中文＋英文；直排書使用直排模型）。PDF 內含圖片與隱形文字層，可搜尋、複製文字，並附書籤目錄與書目資訊。</p>
+    </div>
+
+    <div class="card danger-zone">
+      <button id="deleteBookBtn" class="danger">刪除這本書</button>
+    </div>
+  </section>
+</main>
+
+<!-- 頁面編輯 -->
+<dialog id="pageDialog">
+  <form method="dialog" class="dialog-head">
+    <strong id="pdTitle">頁面</strong>
+    <span class="spacer"></span>
+    <button value="close" class="icon-btn" aria-label="關閉">✕</button>
+  </form>
+  <div class="pd-tabs seg">
+    <button data-tab="crop" class="on">校正／切頁</button>
+    <button data-tab="text">OCR 文字</button>
+  </div>
+  <div id="pdCrop" class="pd-pane">
+    <div class="editor-wrap"><canvas id="pdCanvas"></canvas></div>
+    <p class="muted small">拖曳四個圓點對齊書頁四角；跨頁時拖曳中間虛線對齊書溝。</p>
+    <div class="toolbar wrap">
+      <div class="seg" id="pdLayout">
+        <button data-v="spread">跨頁</button>
+        <button data-v="single">單頁</button>
+      </div>
+      <button id="pdRotate">↻ 旋轉</button>
+      <button id="pdDetect">自動偵測</button>
+      <button id="pdFull">整張</button>
+      <select id="pdMode">
+        <option value="bw">黑白</option>
+        <option value="gray">灰階</option>
+        <option value="color">彩色</option>
+        <option value="none">原圖</option>
+      </select>
+      <button id="pdApply" class="primary">套用</button>
+    </div>
+    <div class="result-row" id="pdResult"></div>
+  </div>
+  <div id="pdText" class="pd-pane" hidden>
+    <textarea id="pdOcrText" rows="16" placeholder="尚未辨識"></textarea>
+    <div class="toolbar wrap">
+      <button id="pdOcr">重新辨識</button>
+      <button id="pdSaveText" class="primary">儲存文字</button>
+      <span class="muted small" id="pdOcrInfo"></span>
+    </div>
+  </div>
+  <div class="toolbar wrap dialog-foot">
+    <button id="pdPrev">‹ 往前移</button>
+    <button id="pdNext">往後移 ›</button>
+    <button id="pdDelete" class="danger">刪除此頁</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
