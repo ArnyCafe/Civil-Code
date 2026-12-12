@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["law_h0160028"]={"arts":{},"children":[{"law":"mol_fl061054","name":"勞動部科學技術研究發展成果歸屬及運用辦法","cat":"勞動法規命令"}]};

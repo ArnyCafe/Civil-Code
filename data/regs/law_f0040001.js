@@ -1,0 +1,1 @@
+window.__REGS__=window.__REGS__||{};window.__REGS__["law_f0040001"]={"arts":{"17":[{"law":"mol_fl087245","name":"國際組織技能競賽國家代表隊服補充兵役辦法","art":"1","no":"第 1 條"}]},"children":[{"law":"mol_fl087245","name":"國際組織技能競賽國家代表隊服補充兵役辦法","cat":"勞動法規命令"}]};
