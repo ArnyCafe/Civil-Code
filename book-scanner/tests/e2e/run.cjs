@@ -37,6 +37,16 @@ async function makePhoto(page, kind) {
     const x = photo.getContext('2d');
     x.fillStyle = '#3b3530'; x.fillRect(0, 0, W, H);
     x.translate(W / 2, H / 2); x.rotate(0.05); x.drawImage(content, -content.width / 2, -content.height / 2);
+    if (kind === 'spread') {
+      // 壓書的手指：從左側桌面伸到左頁頁緣（膚色漸層＋指甲）
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      const fy = H * 0.55, fx0 = W * 0.02, fx1 = (W - content.width) / 2 + 70;
+      const g = x.createLinearGradient(0, fy - 45, 0, fy + 45);
+      g.addColorStop(0, '#b77b5c'); g.addColorStop(0.4, '#e2b195'); g.addColorStop(1, '#a86c4f');
+      x.fillStyle = g;
+      x.beginPath(); x.moveTo(fx0, fy - 45); x.lineTo(fx1, fy - 40); x.arc(fx1, fy, 40, -Math.PI / 2, Math.PI / 2); x.lineTo(fx0, fy + 45); x.closePath(); x.fill();
+      x.fillStyle = '#f0cdbd'; x.beginPath(); x.ellipse(fx1 + 8, fy, 24, 28, 0, 0, Math.PI * 2); x.fill();
+    }
     return photo.toDataURL('image/jpeg', 0.9).split(',')[1];
   }, { kind, FONT });
 }
@@ -61,7 +71,8 @@ async function makePhoto(page, kind) {
   await page.fill('[data-field="edition"]', '第三版');
   await page.dispatchEvent('[data-field="edition"]', 'change');
 
-  // 第 1 次拍攝：跨頁
+  // 第 1 次拍攝：跨頁（彩色模式，才能檢查手指是否去除乾淨）
+  await page.click('.seg[data-opt="mode"] button[data-v="color"]');
   await page.setInputFiles('#albumInput', OUT + '/spread.jpg');
   await page.waitForFunction(() => window.__scanner.state.pages.length === 2 && !window.__scanner.state.busy);
   // 第 2 次拍攝：目錄頁（單頁），插在最前面
@@ -69,6 +80,19 @@ async function makePhoto(page, kind) {
   await page.selectOption('#insertAt', '0');
   await page.setInputFiles('#albumInput', OUT + '/toc.jpg');
   await page.waitForFunction(() => window.__scanner.state.pages.length === 3 && !window.__scanner.state.busy);
+  const skinLeft = await page.evaluate(async () => {
+    const im = await import('./js/imaging.js');
+    const rd = await import('./js/render.js');
+    const { state, store } = window.__scanner;
+    const out = [];
+    for (const p of state.pages) {
+      const img = await rd.blobToImageData(await store.getBlob(p.imageKey));
+      out.push(im.skinMask(img).reduce((a, b) => a + b, 0));
+    }
+    return out;
+  });
+  console.log('skin pixels per page', JSON.stringify(skinLeft));
+  assert.ok(skinLeft.every((n) => n < 50), '處理後頁面不應留下手指');
   const dims = await page.evaluate(() => window.__scanner.state.pages.map((p) => [p.width, p.height, p.half, p.sessionId.slice(0, 4)]));
   console.log('pages', JSON.stringify(dims));
   await page.screenshot({ path: OUT + '/book.png', fullPage: true });
