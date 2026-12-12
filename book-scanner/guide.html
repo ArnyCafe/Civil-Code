@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>書籍掃描器｜安裝及使用說明</title>
+<style>
+  :root { --bg: #f6f1e7; --surface: #fffdf8; --text: #2b2b2b; --muted: #6b6457; --accent: #1e3a5f; --gold: #9a6b1f; --border: #e4dccb; --tip: #eef6ee; --tip-bd: #6aa36f; --warn: #fff4e5; --warn-bd: #d98b2b; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.8 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 18px 80px; }
+  h1 { font-size: 28px; color: var(--accent); margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  h2 { font-size: 22px; color: var(--accent); border-bottom: 2px solid var(--border); padding-bottom: 6px; margin: 44px 0 12px; }
+  h3 { font-size: 18px; color: var(--gold); margin: 26px 0 6px; }
+  nav { background: #f1eadc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; font-size: 15.5px; }
+  nav ol { margin: 4px 0; padding-left: 22px; }
+  nav a { color: var(--text); }
+  .url { display: block; font-size: 18px; font-weight: 700; color: var(--accent); background: var(--surface); border: 1px dashed var(--accent); border-radius: 10px; padding: 10px 14px; margin: 10px 0; user-select: all; word-break: break-all; }
+  .open { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 999px; font-weight: 600; }
+  .b { display: inline-block; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 14.5px; color: var(--accent); background: #eef2f7; white-space: nowrap; line-height: 1.7; }
+  .tip, .warn { border-left: 4px solid var(--tip-bd); background: var(--tip); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .warn { border-color: var(--warn-bd); background: var(--warn); }
+  ol.steps > li { margin: 6px 0; }
+  .shots { display: flex; gap: 12px; overflow-x: auto; padding: 6px 0 10px; }
+  .shots figure { margin: 0; flex: 0 0 200px; }
+  .shots img { width: 200px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(60,40,10,.10); background: #fff; }
+  figcaption { font-size: 13.5px; color: var(--muted); text-align: center; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--surface); margin: 8px 0 16px; }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #efe7d6; }
+  details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; margin: 8px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  footer { margin-top: 50px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--border); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>📷 書籍掃描器</h1>
+<p class="sub">安裝及使用說明：用 iPhone 拍書、雜誌或文件，變成可搜尋的 PDF、電子書（EPUB）和文字檔，還能翻譯成中文。</p>
+
+<nav>
+  <b>目錄</b>
+  <ol>
+    <li><a href="#install">安裝：在 iPhone 加入主畫面</a></li>
+    <li><a href="#first">第一次掃描</a></li>
+    <li><a href="#camera">相機：自動拍攝與手動快門</a></li>
+    <li><a href="#edit">拍完調整邊界、彎曲校正、去手指</a></li>
+    <li><a href="#ocr">辨識文字（中日韓、西文）</a></li>
+    <li><a href="#export">輸出 PDF、EPUB、文字檔</a></li>
+    <li><a href="#translate">翻譯成中文與 API 金鑰設定</a></li>
+    <li><a href="#library">文件庫、資料夾、最近刪除</a></li>
+    <li><a href="#tools">工具：文字辨識、QR Code</a></li>
+    <li><a href="#faq">常見問題</a></li>
+  </ol>
+</nav>
+
+<h2 id="install">1. 安裝：在 iPhone 加入主畫面</h2>
+<p>書籍掃描器是「網頁 App」，不必到 App Store 下載。網址是：</p>
+<span class="url">https://arnycafe.github.io/Civil-Code/book-scanner/</span>
+<p><a class="open" href="./">現在開啟書籍掃描器</a></p>
+<ol class="steps">
+  <li>在 iPhone 上用 <b>Safari</b> 開啟上面的網址（一定要用 Safari，其他瀏覽器無法加入主畫面）。</li>
+  <li>點畫面下方的 <b>分享</b> 按鈕（方框加向上箭頭）。</li>
+  <li>往下滑，點 <b>加入主畫面</b>，再點右上角 <b>加入</b>。</li>
+  <li>回到主畫面，點「書籍掃描」圖示開啟。之後都從這個圖示打開。</li>
+  <li>第一次使用相機時，iPhone 會問「是否允許使用相機」，請點 <b>允許</b>。</li>
+</ol>
+<div class="tip">
+  <b>可以離線使用</b>：打開過一次之後，沒有網路也能拍照、辨識文字、輸出 PDF。只有「翻譯」需要網路。<br>
+  辨識某種語言（例如日文）時，第一次會下載該語言的辨識資料（數 MB），之後就不用再下載。
+</div>
+<div class="warn">所有照片和文字都只存在這支手機裡，不會上傳。刪除主畫面圖示或清除 Safari 網站資料，掃描的文件也會一起消失，重要的文件請先輸出 PDF 存到「檔案」或 iCloud。</div>
+<p>iPad、Android 手機（用 Chrome）、Mac 也可以用同一個網址開啟。</p>
+
+<h2 id="first">2. 第一次掃描</h2>
+<div class="shots">
+  <figure><img src="shots/library.png" alt=""><figcaption>文件庫</figcaption></figure>
+  <figure><img src="shots/camera.png" alt=""><figcaption>相機</figcaption></figure>
+  <figure><img src="shots/book.png" alt=""><figcaption>文件頁</figcaption></figure>
+</div>
+<ol class="steps">
+  <li>開啟後是「文件庫」。點下方中間的藍色 <b>📷</b> 按鈕開始拍；或點右邊 <b>🖼</b> 從相簿選已經拍好的照片（可一次選多張）。</li>
+  <li>拍完按 <b>完成</b>，App 會自動切頁、校正、去掉壓書的手指，並建立一份新文件。</li>
+  <li>文件自動以拍攝的日期時間編號（例如 <code>20261212-143005</code>），辨識第一頁後會把標題當成「主題」，兩者一起顯示在文件庫表格裡。主題可以在文件頁上方自己修改。</li>
+  <li>要繼續拍同一本書：在文件頁的「📷 拍攝」區按 <b>相機（自動抓邊界）</b>，新拍的頁面會接在後面；「新頁面加在」可以選擇插入到某一頁前面。</li>
+</ol>
+<div class="tip">一本書可以分很多次拍，每次都會記錄在「拍攝紀錄」，隨時回來續拍。</div>
+
+<h2 id="camera">3. 相機：自動拍攝與手動快門</h2>
+<p>相機畫面下方有兩組切換：</p>
+<table>
+  <tr><th>切換</th><th>說明</th></tr>
+  <tr><td><span class="b">單頁</span> / <span class="b">雙頁</span></td><td><b>雙頁</b>：書攤開，一次拍左右兩頁，App 會自動從書溝切成兩頁。<b>單頁</b>：一次拍一頁。兩種的彎曲校正方式不同，請依實際拍法選擇。</td></tr>
+  <tr><td><span class="b">自動</span> / <span class="b">手動</span></td><td><b>自動</b>：畫面上出現藍綠色框（找到書頁）並且手機拿穩約 1 秒，就會自動拍下；拍完翻到下一頁，等畫面穩定又會自動拍。<b>手動</b>：自己按中間的白色快門。</td></tr>
+</table>
+<ol class="steps">
+  <li>把書放在顏色比紙暗的桌面上（深色桌布最好），光線均勻。</li>
+  <li>讓整本書（或整頁）都在畫面裡，畫面上會出現框線；雙頁時中間會多一條橘色虛線（書溝）。</li>
+  <li>自動模式下：拿穩 → 閃一下表示已拍 → 翻頁 → 拿穩 → 再拍。右下角「完成」上的數字是已拍張數。</li>
+  <li>全部拍完按 <b>完成</b>；按左上角 <b>✕</b> 則放棄這次拍攝。</li>
+</ol>
+<div class="tip">可以用手指壓住書頁，App 會把書邊的手指自動抹掉（手指不要壓在文字上，被蓋住的字無法還原）。</div>
+<p>預設的單／雙頁、自動拍攝、色彩模式，可以在左上角 <b>⚙︎ 設定</b> →「掃描」裡修改。</p>
+
+<h2 id="edit">4. 拍完調整邊界、彎曲校正、去手指</h2>
+<div class="shots"><figure><img src="shots/editor.png" alt=""><figcaption>頁面編輯</figcaption></figure></div>
+<p>在文件頁的「📄 頁面」點任一張縮圖，會開啟編輯畫面：</p>
+<ul>
+  <li><b>拖曳四個藍點</b>調整書頁邊界；雙頁時拖曳中間橘點調整書溝位置。</li>
+  <li><span class="b">跨頁</span> / <span class="b">單頁</span>：改變這張照片的拆頁方式。</li>
+  <li><span class="b">↻ 旋轉</span>、<span class="b">自動偵測</span>（重新抓邊界）、<span class="b">整張</span>（不裁切）。</li>
+  <li>色彩：黑白（最清楚、檔案最小）、灰階、彩色、原圖。</li>
+  <li>勾選 <b>去除手指</b>、<b>彎曲校正</b>。</li>
+  <li>改好按 <b>套用</b>，App 會從原始照片重新處理並存檔（反覆調整也不會越改越模糊）。</li>
+  <li>下方可以 <b>往前移／往後移</b> 調整頁序，或 <b>刪除此頁</b>。</li>
+</ul>
+<div class="tip"><b>彎曲校正</b>會依文字行把靠近書溝的弧形拉平，預設開啟。圖片多、字很少的頁面可能無法判斷，App 會自動略過那一頁。</div>
+
+<h2 id="ocr">5. 辨識文字（中日韓、西文）</h2>
+<ol class="steps">
+  <li>在文件頁「📷 拍攝」區的 <b>原文語言</b> 選擇書的語言：繁體中文、簡體中文、日文、韓文、英文、德文、法文。</li>
+  <li>直排的中文或日文書，勾選 <b>直排（右翻書）</b>。</li>
+  <li>到「📤 辨識、翻譯與輸出」按 <b>🔤 辨識全部</b>。每頁約需數秒到十幾秒，請讓畫面保持開著。</li>
+  <li>辨識錯字可以在頁面編輯的 <b>OCR 文字</b> 分頁直接修改，按 <b>儲存文字</b>。</li>
+</ol>
+
+<h2 id="export">6. 輸出 PDF、EPUB、文字檔</h2>
+<p>先設定（可略過）：</p>
+<ul>
+  <li><b>📖 書目資訊</b>：書名、作者、版次、出版社，會寫進 PDF 和 EPUB。</li>
+  <li><b>🔢 頁碼</b>：「正文第 1 頁是第幾張」，前面的序言會用羅馬數字 i、ii、iii。</li>
+  <li><b>📑 目錄</b>：手動新增，或拍下書的目錄頁後按 <b>匯入目錄</b> 自動讀取。目錄會變成 PDF 書籤和 EPUB 章節。</li>
+</ul>
+<p>在「📤 辨識、翻譯與輸出」選擇輸出：</p>
+<table>
+  <tr><th>按鈕</th><th>用途</th></tr>
+  <tr><td>可搜尋 PDF</td><td>保留原書版面的影像，裡面有隱形文字，可以搜尋、選取、複製。</td></tr>
+  <tr><td>EPUB 電子書</td><td>純文字電子書，可在「書籍」App 閱讀，字可以放大、自動換行。依目錄分章（沒有目錄就每 10 頁一章）。</td></tr>
+  <tr><td>全文 TXT</td><td>整本書一個文字檔。</td></tr>
+  <tr><td>逐頁 TXT（ZIP）</td><td>每頁一個文字檔，打包成壓縮檔。</td></tr>
+</table>
+<p>「文字內容」可選 <b>原文</b>、<b>譯文</b> 或 <b>原文＋譯文對照</b>，會套用到 EPUB 和 TXT。按下後 iPhone 會跳出分享選單，選 <b>儲存到「檔案」</b>，或直接傳到「書籍」、LINE、郵件。</p>
+
+<h2 id="translate">7. 翻譯成中文與 API 金鑰設定</h2>
+<p>可以把 <b>日文→中文、英文→中文、德文→中文</b>。辨識完成後：</p>
+<ul>
+  <li>整份翻譯：文件頁按 <b>🌐 翻譯成中文</b>。</li>
+  <li>單頁翻譯：頁面編輯 →「OCR 文字」→ <b>🌐 翻譯此頁</b>。</li>
+</ul>
+<p>翻譯要先在 <b>⚙︎ 設定 →「翻譯」→ 翻譯服務</b> 選一種：</p>
+<table>
+  <tr><th>翻譯服務</th><th>說明</th></tr>
+  <tr><td>瀏覽器內建</td><td>免費、不用金鑰，但只有電腦版 Chrome 有。<b>iPhone 的 Safari 不能用</b>，請改用下面兩種。</td></tr>
+  <tr><td>Claude API</td><td>翻譯品質好，按用量付費。需要 Claude API 金鑰。</td></tr>
+  <tr><td>Google Cloud Translation</td><td>Google 翻譯，按字數付費（每月有免費額度）。需要 Google API 金鑰。</td></tr>
+</table>
+
+<details open>
+<summary>取得 Claude API 金鑰</summary>
+<ol class="steps">
+  <li>到 <a href="https://platform.claude.com/settings/keys">platform.claude.com/settings/keys</a> 註冊或登入 Claude Console。</li>
+  <li>在 <b>Billing</b>（帳單）頁加入付款方式或預付額度。</li>
+  <li>在 <b>Settings → API keys</b> 點 <b>Create key</b>，取個名字（例如「書籍掃描」），建立。</li>
+  <li>畫面會顯示一串 <code>sk-ant-</code> 開頭的金鑰，<b>只會顯示這一次</b>，請馬上複製。</li>
+  <li>回到書籍掃描器：⚙︎ 設定 → 翻譯服務選 <b>Claude API</b> → 把金鑰貼到「Claude API 金鑰」欄位。設定會自動儲存。</li>
+</ol>
+</details>
+<details>
+<summary>取得 Google 翻譯 API 金鑰</summary>
+<ol class="steps">
+  <li>到 <a href="https://console.cloud.google.com/">Google Cloud Console</a> 登入，建立一個專案，並設定帳單帳戶。</li>
+  <li>在「API 和服務 → 程式庫」搜尋 <b>Cloud Translation API</b>，按 <b>啟用</b>。</li>
+  <li>到「API 和服務 → 憑證」，點 <b>建立憑證 → API 金鑰</b>，複製金鑰。</li>
+  <li>建議點這把金鑰做限制：「API 限制」只勾 Cloud Translation API；「應用程式限制」選「網站」，加入 <code>https://arnycafe.github.io/*</code>。這樣別人拿到金鑰也無法在其他地方用。</li>
+  <li>回到書籍掃描器：⚙︎ 設定 → 翻譯服務選 <b>Google Cloud Translation</b> → 貼上金鑰。</li>
+</ol>
+</details>
+<div class="warn">
+  <b>金鑰安全</b>：金鑰只存在這支手機裡，不會傳給任何人；翻譯時，要翻譯的文字會送到你選的服務（Claude 或 Google）。<br>
+  費用由金鑰所屬帳號支付，建議在 Claude Console 或 Google Cloud 設定每月用量上限。手機遺失或不再使用時，到原網站刪除（撤銷）這把金鑰。
+</div>
+
+<h2 id="library">8. 文件庫、資料夾、最近刪除</h2>
+<p>點左上角 <b>‹ 文件庫</b> 回到清單。右上角 <b>⋯</b> 選單：</p>
+<table>
+  <tr><th>選項</th><th>用途</th></tr>
+  <tr><td>◎ 選取</td><td>勾選多份文件後可以 <b>合併</b>（例如分兩次建立的同一本書）、<b>移到資料夾</b>、<b>刪除</b>。</td></tr>
+  <tr><td>🗂 新資料夾</td><td>建立資料夾分類，例如「法律」「雜誌」。</td></tr>
+  <tr><td>📥 匯入檔案</td><td>從「檔案」App 匯入照片建立文件。</td></tr>
+  <tr><td>▦ 格狀 / ☰ 表格</td><td>切換縮圖或表格顯示。</td></tr>
+  <tr><td>修改日期 / 建立日期 / 名稱</td><td>排序方式。</td></tr>
+  <tr><td>🗑 最近刪除</td><td>刪除的文件保留 30 天，可以復原或永久刪除。</td></tr>
+</table>
+<p>上方搜尋框可以搜尋編號、主題、書名，也能搜尋辨識出來的內文。</p>
+
+<h2 id="tools">9. 工具：文字辨識、QR Code</h2>
+<div class="shots">
+  <figure><img src="shots/tools.png" alt=""><figcaption>工具</figcaption></figure>
+  <figure><img src="shots/text-tool.png" alt=""><figcaption>文字辨識</figcaption></figure>
+</div>
+<p>點文件庫左下角 <b>▦</b> 打開工具：</p>
+<ul>
+  <li><b>文件</b>／<b>書籍</b>：開相機建立新的文件或書籍。</li>
+  <li><b>文字</b>：從相簿選一張照片（或拍一張）立刻辨識文字，可以 <b>複製</b>、<b>翻譯成中文</b>、<b>存成文件</b>。上方可選照片的原文語言。</li>
+  <li><b>QR 碼</b>：用相機掃描或從相簿照片讀取 QR Code，網址可以直接開啟。</li>
+  <li><b>資料夾</b>：新增資料夾。<b>翻譯</b>：貼上或辨識一段文字後翻譯。</li>
+</ul>
+
+<h2 id="faq">10. 常見問題</h2>
+<details><summary>相機打不開／沒有出現允許相機的詢問</summary>
+<p>請確認是用 <b>https://</b> 開頭的網址開啟。到 iPhone「設定 → Safari → 相機」改成「詢問」或「允許」後重開。還是不行時，可在文件頁按 <b>系統相機</b> 用 iPhone 內建相機拍。</p></details>
+<details><summary>自動拍攝一直不拍</summary>
+<p>畫面上沒有出現框線代表找不到書頁：換深色桌面、讓整本書都在畫面內、光線均勻。也可以切到 <b>手動</b> 自己按快門。</p></details>
+<details><summary>邊界抓錯、切頁位置不對</summary>
+<p>點那一頁進入編輯，拖曳四角和書溝後按 <b>套用</b>。</p></details>
+<details><summary>辨識出來很多錯字</summary>
+<p>確認「原文語言」和「直排」設定正確；拍攝時對準、拿穩，避免反光；色彩選「黑白」或「灰階」。修改後在頁面編輯按 <b>重新辨識</b>。</p></details>
+<details><summary>翻譯按鈕沒反應或出現錯誤</summary>
+<p>翻譯需要網路。iPhone 請選 Claude 或 Google 並貼上金鑰。出現「API 錯誤 401」或「403」代表金鑰不對或被限制，請重新複製金鑰（Google 請確認已啟用 Cloud Translation API）；出現「400」且提到額度、帳單，或「429」，請到該網站確認帳單與用量。</p></details>
+<details><summary>換手機時怎麼帶走文件</summary>
+<p>目前沒有雲端同步。請把文件輸出成 PDF 或 EPUB 存到 iCloud 雲碟。</p></details>
+
+<footer>書籍掃描器｜所有資料只存在本機。<a href="./">回到書籍掃描器</a></footer>
+</main>
+</body>
+</html>

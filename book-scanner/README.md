@@ -1,6 +1,8 @@
 # 📷 書籍掃描器（book-scanner）
 
 用手機拍書、雜誌或文件，自動抓邊界、切頁、彎曲校正，離線 OCR 成文字，可翻譯，輸出**可搜尋 PDF**、**EPUB** 與**文字檔**。
+**給使用者的安裝及使用說明：[guide.html](guide.html)**（線上版 <https://arnycafe.github.io/Civil-Code/book-scanner/guide.html>）。
+
 跟六法全書一樣是純網頁 PWA：iPhone／iPad／Android／Mac 都能用，加入主畫面後可完全離線（翻譯除外）。
 
 | 文件庫 | 相機（自動抓邊界／自動拍攝） | 工具 | 設定 |

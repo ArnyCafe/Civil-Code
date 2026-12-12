@@ -144,7 +144,7 @@ dialog.sheet .round-btn { color: #fff; }
 .set-group label { color: #c9ccd2; }
 .set-group label.check, .set-group label.inline { color: #f2f3f5; }
 .set-group input, .set-group select { background: #1b1d21; color: #fff; border-color: #444; }
-.set-link { justify-content: flex-start; background: transparent; border: none; color: #fff; font-size: 16px; width: 100%; }
+.set-link { display: flex; align-items: center; justify-content: flex-start; background: transparent; border: none; color: #fff; font-size: 16px; width: 100%; text-decoration: none; padding: 8px 12px; }
 dialog.sheet textarea { background: #1b1d21; color: #fff; border-color: #444; }
 dialog.sheet button:not(.round-btn):not(.primary):not(.danger), dialog.sheet .file-btn { background: #34373d; color: #fff; border-color: #444; }
 .trash-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
