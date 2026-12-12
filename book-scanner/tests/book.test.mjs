@@ -46,3 +46,27 @@ test('合併兩次拍攝成一本書', () => {
   const m = mergePageLists([{ id: 'a2', order: 1 }, { id: 'a1', order: 0 }], [{ id: 'b1', order: 0 }], 'A');
   assert.deepEqual(m.map((p) => [p.id, p.order, p.bookId]), [['a1', 0, 'A'], ['a2', 1, 'A'], ['b1', 2, 'A']]);
 });
+
+test('日期時間編號與自動主題', async () => {
+  const { dateCode, topicFromOcr } = await import('../js/book.js');
+  assert.match(dateCode(new Date(2026, 11, 12, 15, 5, 9).getTime()), /^20261212-150509$/);
+  const ocr = { lines: [
+    { text: '12', bbox: { x0: 0, y0: 0, x1: 20, y1: 10 } },
+    { text: '第一章　債之發生', bbox: { x0: 50, y0: 40, x1: 400, y1: 90 } },
+    { text: '契約之成立，當事人互相表示意思一致者', bbox: { x0: 50, y0: 120, x1: 600, y1: 150 } },
+    { text: '本文', bbox: { x0: 50, y0: 900, x1: 600, y1: 1000 } },
+  ] };
+  assert.equal(topicFromOcr(ocr), '第一章 債之發生');
+  assert.equal(topicFromOcr({ text: '\n12\nIntroduction to Law\nmore' }), 'Introduction to Law');
+  assert.equal(topicFromOcr({ text: '第一章”總則' }), '第一章 總則', '漢字間的單獨引號應視為空白');
+  const { fixStrayQuotes } = await import('../js/book.js');
+  assert.equal(fixStrayQuotes('他說“好”。'), '他說“好”。', '成對引號不動');
+});
+
+test('EPUB 章節：依目錄或每 10 頁', async () => {
+  const { chapterRanges, pageText } = await import('../js/book.js');
+  const r = chapterRanges({ toc: [{ title: '總則', page: 1, level: 1 }, { title: '小節', page: 2, level: 2 }, { title: '債', page: 3, level: 1 }], numbering: { bodyStart: 2 } }, 5);
+  assert.deepEqual(r, [{ title: '前言', pages: [0] }, { title: '總則', pages: [1, 2] }, { title: '債', pages: [3, 4] }]);
+  assert.deepEqual(chapterRanges({ toc: [] }, 12).map((c) => [c.title, c.pages.length]), [['第 1–10 頁', 10], ['第 11–12 頁', 2]]);
+  assert.equal(pageText({ ocr: { text: 'Hallo' }, translation: { text: '你好' } }, 'both'), 'Hallo\n\n【譯文】\n你好');
+});

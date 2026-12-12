@@ -63,6 +63,11 @@ export function outlineFromToc(toc, pageCount, numbering, frontCount = 0) {
     .map((e) => ({ ...e, pageIndex: e.pageIndex + frontCount }));
 }
 
+// OCR 常把標題中的全形空白誤認成引號（例如「第一章”總則」），夾在兩個漢字間的單獨引號換成空白
+const CJK = '\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af';
+const STRAY_QUOTE = new RegExp(`([${CJK}])\\s*[”“"'‘’'\`]\\s*(?=[${CJK}])`, 'gu');
+export const fixStrayQuotes = (t) => ((t.match(/[”“"'‘’`]/g) || []).length === 1 ? t.replace(STRAY_QUOTE, '$1 ') : t);
+
 const NUM_RE = /^(.*?)[\s.·．…‧\-—_]*([0-9０-９]{1,4})\s*$/;
 const ROMAN_RE = /^(.*?)[\s.·．…‧\-—_]+([ivxlcdm]{1,6})\s*$/i;
 const toAscii = (s) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
@@ -78,7 +83,7 @@ export function parseTocText(text) {
     if (!line.trim()) continue;
     const m = line.match(NUM_RE) || line.match(ROMAN_RE);
     if (!m) continue;
-    let title = m[1].replace(/[\s.·．…‧\-—_]+$/u, '').trim();
+    let title = fixStrayQuotes(m[1]).replace(/[\s.·．…‧\-—_]+$/u, '').trim();
     if (!title || /^[0-9ivxlcdm]+$/i.test(title)) continue;
     const page = toAscii(m[2]);
     let level = 1;
@@ -118,4 +123,66 @@ export function mergePageLists(pagesA, pagesB, targetBookId) {
   const a = [...pagesA].sort((x, y) => x.order - y.order);
   const b = [...pagesB].sort((x, y) => x.order - y.order);
   return [...a, ...b].map((p, i) => ({ ...p, bookId: targetBookId, order: i }));
+}
+
+/** 日期時間編號：20261212-150512 */
+export function dateCode(t = Date.now()) {
+  const d = new Date(t);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+/**
+ * 從第一頁 OCR 結果猜主題：頁面上半部、字最大的一行（標題通常字最大）；
+ * 沒有行座標時取第一個有意義的行。
+ */
+export function topicFromOcr(ocr) {
+  if (!ocr) return '';
+  const clean = (t) => fixStrayQuotes(t).replace(/^[\s\d.．、,，:：;；·•\-—_|]+|[\s.．、,，:：;；·•\-—_|]+$/g, '').replace(/\s+/g, ' ').trim();
+  const ok = (t) => t.length >= 2 && /[\p{L}]/u.test(t) && !/^[\divxlcdm]+$/i.test(t);
+  const lines = (ocr.lines || []).filter((l) => l.bbox && ok(clean(l.text || '')));
+  if (lines.length) {
+    const maxY = Math.max(...lines.map((l) => l.bbox.y1));
+    const upper = lines.filter((l) => l.bbox.y0 < maxY * 0.45);
+    const pool = upper.length ? upper : lines;
+    const sizeOf = (l) => (l.vertical ? l.bbox.x1 - l.bbox.x0 : l.bbox.y1 - l.bbox.y0);
+    const best = pool.reduce((a, b) => (sizeOf(b) > sizeOf(a) * 1.15 ? b : a));
+    return clean(best.text).slice(0, 40);
+  }
+  const first = (ocr.text || '').split(/\n/).map(clean).find(ok);
+  return first ? first.slice(0, 40) : '';
+}
+
+/** 頁面文字（content：original 原文｜translation 譯文｜both 對照） */
+export function pageText(page, content = 'original') {
+  const orig = (page.ocr && page.ocr.text) || '';
+  const tr = (page.translation && page.translation.text) || '';
+  if (content === 'translation') return tr || orig;
+  if (content === 'both') return tr ? `${orig}\n\n【譯文】\n${tr}` : orig;
+  return orig;
+}
+
+/**
+ * 切成章節（EPUB 用）：有目錄就依目錄頁碼切，否則每 10 頁一章。
+ * 回傳 [{ title, pages: [index...] }]
+ */
+export function chapterRanges(book, pageCount) {
+  const entries = outlineFromToc((book.toc || []).filter((e) => e.title), pageCount, book.numbering || {}, 0)
+    .filter((e) => (e.level || 1) === 1)
+    .sort((a, b) => a.pageIndex - b.pageIndex);
+  const labels = printedLabels(pageCount, book.numbering || {});
+  const out = [];
+  if (entries.length) {
+    if (entries[0].pageIndex > 0) out.push({ title: '前言', start: 0 });
+    entries.forEach((e) => out.push({ title: e.title, start: e.pageIndex }));
+  } else {
+    for (let s = 0; s < pageCount; s += 10) {
+      const e = Math.min(pageCount, s + 10) - 1;
+      out.push({ title: `第 ${labels[s] || s + 1}–${labels[e] || e + 1} 頁`, start: s });
+    }
+  }
+  return out.map((c, i) => {
+    const end = i + 1 < out.length ? out[i + 1].start : pageCount;
+    return { title: c.title, pages: Array.from({ length: Math.max(0, end - c.start) }, (_, k) => c.start + k) };
+  }).filter((c) => c.pages.length);
 }

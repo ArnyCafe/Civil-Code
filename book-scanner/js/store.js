@@ -1,7 +1,7 @@
 // IndexedDB 儲存：書籍、頁面、影像（Blob）。資料只存在本機，可分多次拍攝後繼續。
 
 const DB_NAME = 'book-scanner';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise = null;
 
 function open() {
@@ -16,6 +16,7 @@ function open() {
         s.createIndex('bookId', 'bookId');
       }
       if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+      if (!db.objectStoreNames.contains('folders')) db.createObjectStore('folders', { keyPath: 'id' }); // v2
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -39,9 +40,9 @@ async function tx(stores, mode, fn) {
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-export async function listBooks() {
+export async function listBooks({ includeDeleted = false } = {}) {
   const books = await tx('books', 'readonly', (s) => done(s.getAll()));
-  return books.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return books.filter((b) => includeDeleted || !b.deletedAt).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
 export const getBook = (id) => tx('books', 'readonly', (s) => done(s.get(id)));
@@ -51,15 +52,51 @@ export function saveBook(book) {
   return tx('books', 'readwrite', (s) => done(s.put(book)));
 }
 
+import { getSettings } from './settings.js';
+import { dateCode } from './book.js';
+
+/** 新文件：預設名稱為日期時間編號，OCR 後自動補上主題 */
 export function newBook(fields = {}) {
+  const st = getSettings();
+  const now = Date.now();
   const book = {
-    id: uid(), title: '', author: '', edition: '', publisher: '', year: '',
-    layout: 'spread', mode: 'gray', script: 'horizontal', rtl: false,
+    id: uid(), code: dateCode(now), topic: '', kind: 'book', folderId: null, deletedAt: null,
+    title: '', author: '', edition: '', publisher: '', year: '',
+    layout: st.layout, mode: st.mode, lang: st.lang, script: st.vertical ? 'vertical' : 'horizontal', rtl: !!st.vertical,
+    dewarp: st.dewarp, removeFingers: st.removeFingers,
     numbering: { bodyStart: 1, startNumber: 1, frontStyle: 'r' },
     toc: [], sessions: [], addCover: true, addTocPage: true,
-    createdAt: Date.now(), ...fields,
+    createdAt: now, ...fields,
   };
   return saveBook(book).then(() => book);
+}
+
+export const displayName = (b) => b.title || [b.code || dateCode(b.createdAt || Date.now()), b.topic].filter(Boolean).join(' ');
+
+// ---- 資料夾 ----
+export async function listFolders() {
+  const f = await tx('folders', 'readonly', (s) => done(s.getAll()));
+  return f.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+}
+export const saveFolder = (f) => tx('folders', 'readwrite', (s) => done(s.put(f)));
+export const deleteFolder = (id) => tx('folders', 'readwrite', (s) => done(s.delete(id)));
+
+// ---- 最近刪除（30 天後自動永久刪除） ----
+export async function trashBook(id) {
+  const b = await getBook(id);
+  if (!b) return;
+  b.deletedAt = Date.now();
+  await tx('books', 'readwrite', (s) => done(s.put(b)));
+}
+export async function restoreBook(id) {
+  const b = await getBook(id);
+  if (!b) return;
+  b.deletedAt = null;
+  await saveBook(b);
+}
+export async function purgeTrash(maxAgeDays = 30) {
+  const cutoff = Date.now() - maxAgeDays * 86400000;
+  for (const b of await listBooks({ includeDeleted: true })) if (b.deletedAt && b.deletedAt < cutoff) await deleteBook(b.id);
 }
 
 export async function listPages(bookId) {
