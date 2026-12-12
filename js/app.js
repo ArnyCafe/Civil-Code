@@ -637,6 +637,7 @@
     try {
       const law = await Engine.loadLaw(lawId);
       navListPush('sixlaws_recentLaws', lawId, 6);
+      if (lawId === 'civil' && window.SixLawsForeign) await SixLawsForeign.loadMap();
       if (window.SixLawsInterp) {
         if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
@@ -1374,7 +1375,21 @@
       await renderHistoryTab();
     } else if (app.drawerTab === 'study') {
       await renderStudyTab();
+    } else if (app.drawerTab === 'foreign') {
+      await renderForeignTab();
     }
+  }
+
+  async function renderForeignTab() {
+    let key = app.activeInspectorKey;
+    if (!key || !key.startsWith('civil:')) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">比較法對照目前整理《民法》與德國 BGB、瑞士 OR／ZGB 之對應條文。請在民法條文下方點「🇩🇪 比較法」。</div>' +
+        (window.SixLawsForeign ? await SixLawsForeign.panelHTML('civil', '', '') : '');
+      return;
+    }
+    const [lid, aid] = key.split(':');
+    elDrawerBody.innerHTML = '<div class="empty-hint">載入中...</div>';
+    elDrawerBody.innerHTML = await SixLawsForeign.panelHTML(lid, aid, getDisplayTitle(lid, aid));
   }
 
   async function renderPeekTab() {
@@ -2182,6 +2197,7 @@
       const dd = $('ddFilter'); if (dd) dd.open = false;
       rebuildFilteredItemsAndRender();
     });
+    document.addEventListener('foreign:rerender', () => { if (app.drawerTab === 'foreign') renderDrawer(); });
     // 匯出目前篩選結果（Markdown／列印）
     $('ddExport')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-export-view]');
@@ -2395,6 +2411,11 @@
 
       // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
       const sChip = e.target.closest('[data-study-toggle]');
+      if (sChip && sChip.dataset.studyToggle === 'foreign') {
+        app.activeInspectorKey = sChip.dataset.artKey;
+        openDrawer('foreign');
+        return;
+      }
       if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
       if (e.target.closest('.exam-q, [data-exam-open]') && handleExamClick(e)) return;
       if (e.target.closest('.study-panel') && !e.target.closest('a.xref-link')) {
@@ -2924,7 +2945,8 @@
     const scc = window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0;
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
-    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc) return '';
+    const fx = window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
+    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc && !fx) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
@@ -2934,6 +2956,7 @@
       ${ic ? chip('interp', '🏛 函釋', ic) : ''}
       ${rgc ? chip('regs', '📜 命令', rgc) : ''}
       ${ec ? chip('exams', '📝 考題', ec) : ''}
+      ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較法`, fx) : ''}
     </div>`;
   }
 

@@ -93,6 +93,7 @@ server.py                      本機伺服器（含 iPhone／iPad 同步 API）
 
 修改 `data-src/` 後依序執行 `python3 tools/apply_titles.py`、`python3 tools/build_study.py` 重新產生 `data/`。
 新增法規：`python3 tools/import_laws.py <清單.tsv> <pcodes.json> <LawAll HTML 資料夾>`（自全國法規資料庫匯入全文、條文互連與母法連結）。
+比較法：`python3 tools/build_foreign.py` 下載德國 BGB 官方 XML，結合 `data-src/compare_foreign.py`（民法↔BGB／瑞士 OR・ZGB 對照表與 BGB 中文試譯）產生 `data/compare/`；民法條文下方「🇩🇪 比較法」於對照欄顯示，可切換雙語／DE／中。
 側欄分類：依三民六法全書編排（壹 憲法～柒 國際法，每層約 5～7 項），來源為 `data-src/taxonomy.txt`；新增法規後須把 id 放進分類樹，再執行 `python3 tools/build_taxonomy.py`（會檢查每部法規都已歸位、每層是否超過 7 項）產生 `data/taxonomy.json`。
 加入立法理由：`python3 tools/fetch_reasons.py <法規id …>`（自立法院法律系統「法條沿革」抓取，寫入 `data/history/`；全文修正法律的新舊條文對照表放在 `data-src/predecessors.json`）。
 
