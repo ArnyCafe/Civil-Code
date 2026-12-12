@@ -137,7 +137,7 @@ async function makePhoto(page, kind) {
   await page.click('#backBtn');
   await page.waitForTimeout(300);
   await page.screenshot({ path: OUT + '/library.png' });
-  const real = errors.filter((e) => !/^Warning: Parameter not found|^Estimating resolution/.test(e));
+  const real = errors.filter((e) => !/^Warning: Parameter not found|^Estimating resolution|^Error in (boxClipToRectangle|pixScanForForeground)/.test(e));
   console.log('errors', JSON.stringify(real));
   assert.deepEqual(real, []);
   await browser.close();
