@@ -202,7 +202,7 @@
         <button class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 開啟圖文使用說明（功能目錄）</a></div>
+      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 開啟圖文使用說明（功能目錄）</a>　·　<a href="docs/fanli.html">📖 凡例（符號說明・分類總覽）</a></div>
 
       <div class="setting-row">
         <div>
@@ -231,11 +231,22 @@
       <div class="setting-row" style="align-items:flex-start;">
         <div>
           <div class="setting-label">條文關鍵字加粗</div>
-          <div class="setting-desc">任何字型都適用，僅輕微強化：<b class="kw kw-logic">法律效果（但書、視為、準用、推定、例外）</b>、<b class="kw kw-time">日期或時間</b></div>
+          <div class="setting-desc">任何字型都適用：<b class="kw kw-logic">法律效果（但書、視為、準用、推定、例外）</b>、<b class="kw kw-time">日期或時間</b></div>
         </div>
         <div class="kw-toggle-group" id="kwCatGroup">
           <button class="filter-chip" data-kw="logic">法律效果</button>
           <button class="filter-chip" data-kw="time">日期時間</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">加粗程度</div>
+          <div class="setting-desc">關鍵字與條文中的加粗字：「粗」明顯但不搶眼；「較粗」最黑、加底色，一眼可見</div>
+        </div>
+        <div class="seg-group" id="segKwWeight">
+          <button class="seg-btn" data-val="bold"><b style="font-weight:700">粗</b></button>
+          <button class="seg-btn" data-val="heavier"><b style="font-weight:900">較粗</b></button>
         </div>
       </div>
 

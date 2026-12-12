@@ -130,10 +130,13 @@
 [data-theme="dark"][data-font="heavy"] .article-body, [data-theme="dark"][data-font="heavy"] .peek-body { color: #fff; }
 
 /* 條文關鍵字加粗 */
-/* 關鍵字只做輕微強化：略深一階字重＋淡色提示，仔細看才察覺 */
-b.kw { font-weight: 500; }
-[data-font="heavy"] b.kw { font-weight: 600; }
-b.kw-logic { color: color-mix(in srgb, var(--accent) 45%, currentColor); }
+/* 加粗程度兩段（設定 →「加粗程度」）：粗＝700＋深色；較粗＝900＋更深色＋淡底線 */
+b.kw { font-weight: 700; color: color-mix(in srgb, currentColor 92%, #000); }
+b.kw-logic { color: color-mix(in srgb, var(--accent) 60%, currentColor); }
+[data-kw-weight="heavier"] b.kw { font-weight: 900; -webkit-text-stroke: .25px currentColor; }
+[data-kw-weight="heavier"] b.kw-logic { color: color-mix(in srgb, var(--accent) 80%, currentColor); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 2px; }
+[data-kw-weight="heavier"] b.kw-time { background: rgba(250, 204, 21, .16); border-radius: 2px; }
+[data-kw-weight="heavier"] .article-body b:not(.kw), [data-kw-weight="heavier"] .article-body strong { font-weight: 900; }
 .kw-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
 
 
@@ -2015,3 +2018,5 @@ mark.search-hit {
 .tx-kids:hover { background: var(--bg-subtle); color: var(--text); }
 .tx-search-head { padding: 8px 14px; font-size: 12px; color: var(--text-muted); }
 .tx-crumb { padding: 0 14px 6px 23px; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-fanli { display: block; margin: 10px 14px 18px; padding: 8px 12px; border: 1px dashed var(--border); border-radius: 8px; font-size: 13px; color: var(--text-muted); text-decoration: none; text-align: center; }
+.tx-fanli:hover { color: var(--accent); border-color: var(--accent); }

@@ -189,6 +189,7 @@
     const s = Storage.getSettings();
     document.documentElement.setAttribute('data-theme', s.theme || 'paper');
     document.documentElement.setAttribute('data-font', s.font || 'sans');
+    document.documentElement.setAttribute('data-kw-weight', s.kwWeight === 'heavier' ? 'heavier' : 'bold');
     document.documentElement.style.setProperty('--reading-size', `${s.fontSize || 17}px`);
 
     elReadingContainer.classList.toggle('hide-titles', !s.showTitles);
@@ -215,6 +216,9 @@
     const kwCats = Array.isArray(s.kwCats) ? s.kwCats : ['logic', 'time'];
     if (Engine.setKeywordCats) Engine.setKeywordCats(kwCats);
     document.querySelectorAll('#kwCatGroup [data-kw]').forEach((b) => b.classList.toggle('active', kwCats.includes(b.dataset.kw)));
+    document.querySelectorAll('#segKwWeight .seg-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.val === (s.kwWeight === 'heavier' ? 'heavier' : 'bold'))
+    );
   }
 
   function registerServiceWorker() {
@@ -394,7 +398,7 @@
   function renderLawsList() {
     const tx = taxonomy();
     const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
-    if (tx && !q0) { elSidebarBody.innerHTML = renderTaxonomyTree(tx); return; }
+    if (tx && !q0) { elSidebarBody.innerHTML = renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>'; return; }
     if (tx && q0) {
       const hits = app.catalog.filter((law) => `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${law.category}`.toLowerCase().includes(q0));
       elSidebarBody.innerHTML = hits.length
@@ -2644,6 +2648,12 @@
       const btn = e.target.closest('.seg-btn');
       if (!btn) return;
       Storage.updateSettings({ font: btn.dataset.val });
+      applySettingsToDOM();
+    });
+    $('segKwWeight').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      Storage.updateSettings({ kwWeight: btn.dataset.val });
       applySettingsToDOM();
     });
     $('kwCatGroup').addEventListener('click', (e) => {

@@ -17,6 +17,7 @@ const APP_SHELL = [
   './js/app.js',
   './data/index.json',
   './data/taxonomy.json',
+  './docs/fanli.html',
   './data/search-index.json',
   './data/issues.json',
   './data/glossary.json',
