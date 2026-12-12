@@ -1,7 +1,7 @@
 // 書籍掃描器離線快取。OCR 引擎與中文模型約 18 MB，第一次開啟後背景下載，之後完全離線可用。
-const CACHE_NAME = 'book-scanner-v3';
+const CACHE_NAME = 'book-scanner-v4';
 const APP_SHELL = [
-  './', './index.html', './manifest.webmanifest', './css/scanner.css',
+  './', './index.html', './guide.html', './manifest.webmanifest', './css/scanner.css',
   './js/app.js', './js/store.js', './js/imaging.js', './js/pdf.js', './js/glyphless-font.js',
   './js/book.js', './js/zip.js', './js/render.js', './js/ocr.js',
   './js/ui.js', './js/library.js', './js/settings.js', './js/dewarp.js', './js/camera.js',
