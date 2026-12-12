@@ -792,6 +792,7 @@
     updateHighlight,
     deleteHighlight,
     getNote,
+    downloadFile,
     setNote,
     isBookmarked,
     toggleBookmark,

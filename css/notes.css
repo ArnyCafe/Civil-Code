@@ -289,3 +289,10 @@
 .sc-yes { background: #e3f4e8; color: #1d6b3a; }
 .sc-no { background: #fde8e8; color: #9b1c1c; }
 .sc-part { background: var(--gold-bg); color: var(--gold); }
+.ip-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 8px; }
+.ip-tools .ip-q { flex: 1; min-width: 160px; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 15px; background: var(--surface, #fff); }
+.ip-tools .ip-sort { height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); padding: 0 6px; }
+.ip-tools .ip-cnt { font-size: 12px; color: var(--text-muted); }
+.ip-pin { border: 0; background: transparent; padding: 0 4px 0 0; font-size: 13px; opacity: .35; cursor: pointer; }
+.ip-item.pinned .ip-pin, .ip-pin:hover { opacity: 1; }
+.ip-item.pinned { border-left: 3px solid #d97706; }

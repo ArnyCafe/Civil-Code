@@ -2075,3 +2075,10 @@ mark.search-hit {
 .filter-current .x { margin-left: 2px; font-weight: 700; opacity: .7; }
 .law-filter-bar { overflow: visible; flex-wrap: wrap; position: relative; z-index: 20; }
 .law-subbar { position: relative; z-index: 21; }
+.xref-tooltip-hint { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--text-muted); }
+.tx-pin { opacity: 0; font-size: 11px; cursor: pointer; padding: 0 2px; filter: grayscale(1); }
+.law-nav-item:hover .tx-pin { opacity: .45; }
+.tx-pin:hover { opacity: 1 !important; filter: none; }
+.tx-pin.on { opacity: .9; filter: none; }
+.tx-quick { background: var(--bg-subtle); }
+@media (hover: none) { .tx-pin { opacity: .3; } }

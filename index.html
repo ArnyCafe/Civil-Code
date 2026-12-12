@@ -134,6 +134,13 @@
         <button class="filter-chip active filter-current" id="filterCurrent" style="display:none" title="取消篩選"></button>
         <input type="search" id="inLawFilterInput" class="law-filter-input" placeholder="本法篩選（多關鍵字用空白分隔）">
         <span class="filter-count-badge" id="filterCountBadge"></span>
+        <details class="dd" id="ddExport" style="margin-left:auto">
+          <summary class="filter-chip" title="把目前顯示（篩選後）的條文匯出">⤓ 匯出</summary>
+          <div class="dd-menu right">
+            <button class="filter-chip" data-export-view="md">Markdown（.md）</button>
+            <button class="filter-chip" data-export-view="print">列印／存成 PDF</button>
+          </div>
+        </details>
       </div>
 
       <!-- Recitation & Cloze Mode Bar -->

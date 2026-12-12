@@ -336,6 +336,31 @@
     return TX;
   }
 
+  function navList(key) { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter((id) => app.lawMap.has(id)) : []; } catch (_) { return []; } }
+  function navListPush(key, id, max) {
+    const a = navList(key).filter((x) => x !== id); a.unshift(id);
+    try { localStorage.setItem(key, JSON.stringify(a.slice(0, max))); } catch (_) {}
+  }
+  function togglePinnedLaw(id) {
+    const a = navList('sixlaws_pinnedLaws');
+    const i = a.indexOf(id);
+    if (i >= 0) a.splice(i, 1); else a.push(id);
+    try { localStorage.setItem('sixlaws_pinnedLaws', JSON.stringify(a)); } catch (_) {}
+  }
+  function quickSectionsHTML() {
+    const pinned = navList('sixlaws_pinnedLaws');
+    const recent = navList('sixlaws_recentLaws').filter((id) => !pinned.includes(id)).slice(0, 5);
+    if (!pinned.length && !recent.length) return '';
+    const sec = (key, name, ids) => {
+      if (!ids.length) return '';
+      const open = app.navOpen.has(key) ? app.navOpen.get(key) : true;
+      return `<div class="tx-group tx-quick${open ? '' : ' closed'}"><button class="tx-head" style="--d:0" data-tx-toggle="${key}"><span class="cat-chevron">▼</span><span class="tx-name">${name}</span><span class="tx-count">${ids.length}</span></button><div class="tx-list">${ids.map((id) => lawNavButton(app.lawMap.get(id), 0)).join('')}</div></div>`;
+    };
+    return sec('q:pin', '📌 釘選', pinned) + sec('q:recent', '🕘 最近開啟', recent);
+  }
+
+  let _pinCache = null;
+  function pinnedSet() { return _pinCache || (_pinCache = new Set(navList('sixlaws_pinnedLaws'))); }
   function lawNavButton(law, depth, extra) {
     const active = app.currentLaw && app.currentLaw.id === law.id ? ' active' : '';
     const sc = Storage.getLawStudyCount(law.id);
@@ -343,7 +368,7 @@
     return `
       <button class="law-nav-item tx-law${active}" style="--d:${depth}" data-open-law="${law.id}">
         <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
-        <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${badge}${extra || ''}<span>${law.activeCount}條</span></span>
+        <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${badge}${extra || ''}<span class="tx-pin${pinnedSet().has(law.id) ? ' on' : ''}" role="button" data-tx-pin="${law.id}" title="${pinnedSet().has(law.id) ? '取消釘選' : '釘選到側欄最上方'}">📌</span><span>${law.activeCount}條</span></span>
       </button>`;
   }
 
@@ -398,7 +423,8 @@
   function renderLawsList() {
     const tx = taxonomy();
     const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
-    if (tx && !q0) { elSidebarBody.innerHTML = renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>'; return; }
+    _pinCache = null;
+    if (tx && !q0) { elSidebarBody.innerHTML = quickSectionsHTML() + renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>'; return; }
     if (tx && q0) {
       const hits = app.catalog.filter((law) => `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${law.category}`.toLowerCase().includes(q0));
       elSidebarBody.innerHTML = hits.length
@@ -610,6 +636,7 @@
   async function openLaw(lawId, targetArtId = null, targetIdx = null) {
     try {
       const law = await Engine.loadLaw(lawId);
+      navListPush('sixlaws_recentLaws', lawId, 6);
       if (window.SixLawsInterp) {
         if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
@@ -719,6 +746,45 @@
       out.push(it);
     }
     return out;
+  }
+
+  function exportCurrentView(kind) {
+    const law = app.currentLaw;
+    if (!law) return;
+    const items = app.filteredItems || computeFilteredItems();
+    const arts = items.filter((it) => it.t === 'A' && !it.d);
+    const cur = document.querySelector('#ddFilter [data-art-filter].active');
+    const fl = [cur && cur.dataset.artFilter !== 'all' ? cur.textContent.trim() : '', app.inLawQuery ? `關鍵字「${app.inLawQuery}」` : ''].filter(Boolean).join('、');
+    const stamp = new Date().toISOString().slice(0, 10);
+    const head = `${law.name}${fl ? `（篩選：${fl}）` : ''}`;
+    if (kind === 'md') {
+      const out = [`# ${head}`, '', `共 ${arts.length} 條　·　匯出日期 ${stamp}`, ''];
+      for (const a of arts) {
+        const ti = getDisplayTitle(law.id, a.id);
+        out.push(`### ${a.no}${ti ? `【${ti}】` : ''}`, '', a.c.split('\n').join('  \n'), '');
+        const n0 = Storage.getNote && Storage.getNote(`${law.id}:${a.id}`); const n = n0 && (n0.content || (typeof n0 === 'string' ? n0 : ''));
+        if (n) out.push(`> 📝 ${String(n).split('\n').join('\n> ')}`, '');
+      }
+      Storage.downloadFile(`${law.name}${fl ? '_篩選' : ''}_${stamp}.md`, out.join('\n'), 'text/markdown;charset=utf-8');
+      return;
+    }
+    const esc = Engine.escapeHTML;
+    const body = arts.map((a) => {
+      const ti = getDisplayTitle(law.id, a.id);
+      const n0 = Storage.getNote && Storage.getNote(`${law.id}:${a.id}`); const n = n0 && (n0.content || (typeof n0 === 'string' ? n0 : ''));
+      return `<section><h3>${esc(a.no)}${ti ? ` <span>【${esc(ti)}】</span>` : ''}</h3>${a.c.split('\n').map((l) => `<p class="${/^[一二三四五六七八九十]+、/.test(l.trim()) ? 'k' : ''}">${esc(l)}</p>`).join('')}${n ? `<div class="n">📝 ${esc(String(n))}</div>` : ''}</section>`;
+    }).join('');
+    const html = `<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>${esc(head)}</title><style>
+      body{font:15px/1.9 "Songti TC","Noto Serif TC",serif;margin:24px 32px;color:#111}h1{font-size:22px;margin:0 0 4px}.m{color:#666;font-size:12px;margin-bottom:16px}
+      section{break-inside:avoid;border-top:1px solid #ddd;padding:6px 0}h3{font-size:15px;margin:4px 0}h3 span{color:#8a5a12}p{margin:0 0 3px}p.k{padding-left:2em;text-indent:-2em}
+      .n{margin-top:4px;padding:4px 8px;background:#fff8e1;border-left:3px solid #f0b400;font-size:13px;white-space:pre-wrap}</style></head>
+      <body><h1>${esc(head)}</h1><div class="m">共 ${arts.length} 條　·　${stamp}　·　互動法典</div>${body}</body></html>`;
+    if (window.AndroidBridge) { Storage.downloadFile(`${law.name}_${stamp}.html`, html, 'text/html;charset=utf-8'); return; }
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) {} setTimeout(() => fr.remove(), 60000); }, 300);
   }
 
   function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null) {
@@ -2046,6 +2112,8 @@
         catBtn.closest('.cat-group').classList.toggle('closed');
         return;
       }
+      const pinBtn = e.target.closest('[data-tx-pin]');
+      if (pinBtn) { e.stopPropagation(); togglePinnedLaw(pinBtn.dataset.txPin); renderLawsList(); return; }
       const txBtn = e.target.closest('[data-tx-toggle]');
       if (txBtn) {
         const g = txBtn.closest('.tx-group');
@@ -2113,6 +2181,13 @@
       );
       const dd = $('ddFilter'); if (dd) dd.open = false;
       rebuildFilteredItemsAndRender();
+    });
+    // 匯出目前篩選結果（Markdown／列印）
+    $('ddExport')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-export-view]');
+      if (!b) return;
+      $('ddExport').open = false;
+      exportCurrentView(b.dataset.exportView);
     });
     // 篩選下拉：目前條件以一顆「× 取消」標籤顯示在下拉旁
     const syncFilterCurrent = () => {
@@ -2339,7 +2414,9 @@
       if (xref) {
         e.preventDefault();
         elXrefTooltip.classList.remove('open');
-        peekArticle(xref.dataset.law, xref.dataset.art);
+        // Alt／⌘／Ctrl＋點擊：直接在主畫面開啟被引用條文；一般點擊：右側對照欄預覽
+        if (e.altKey || e.metaKey || e.ctrlKey) openLaw(xref.dataset.law, xref.dataset.art);
+        else peekArticle(xref.dataset.law, xref.dataset.art);
         return;
       }
 
@@ -2502,6 +2579,7 @@
           <div class="xref-tooltip-head">${Engine.escapeHTML(lawMeta.name)} 第 ${Engine.escapeHTML(aid)} 條</div>
           ${title ? `<div class="xref-tooltip-title">【${Engine.escapeHTML(title)}】</div>` : ''}
           <div class="xref-tooltip-body">${cached ? Engine.escapeHTML(cached.c) : '點擊即可於右側對照閱讀全文...'}</div>
+          <div class="xref-tooltip-hint">點擊：右側對照　·　${/Mac/.test(navigator.platform) ? '⌥ 或 ⌘' : 'Alt 或 Ctrl'}＋點擊：主畫面開啟</div>
         `;
         const rect = xref.getBoundingClientRect();
         elXrefTooltip.classList.add('open');
