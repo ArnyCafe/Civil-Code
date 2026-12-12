@@ -13,6 +13,7 @@
     theme: 'paper',      // 'paper' | 'light' | 'dark'
     font: 'sans',        // 'sans' | 'serif' | 'heavy'（粗黑）
     kwCats: ['logic', 'time'], // 條文關鍵字加粗類別
+    kwWeight: 'bold',    // 加粗程度：'bold'（粗）| 'heavier'（較粗）
     fontSize: 17,
     showTitles: true,
     showParaNums: true,
@@ -791,6 +792,7 @@
     updateHighlight,
     deleteHighlight,
     getNote,
+    downloadFile,
     setNote,
     isBookmarked,
     toggleBookmark,

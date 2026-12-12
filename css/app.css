@@ -130,10 +130,13 @@
 [data-theme="dark"][data-font="heavy"] .article-body, [data-theme="dark"][data-font="heavy"] .peek-body { color: #fff; }
 
 /* 條文關鍵字加粗 */
-/* 關鍵字只做輕微強化：略深一階字重＋淡色提示，仔細看才察覺 */
-b.kw { font-weight: 500; }
-[data-font="heavy"] b.kw { font-weight: 600; }
-b.kw-logic { color: color-mix(in srgb, var(--accent) 45%, currentColor); }
+/* 加粗程度兩段（設定 →「加粗程度」）：粗＝700＋深色；較粗＝900＋更深色＋淡底線 */
+b.kw { font-weight: 700; color: color-mix(in srgb, currentColor 92%, #000); }
+b.kw-logic { color: color-mix(in srgb, var(--accent) 60%, currentColor); }
+[data-kw-weight="heavier"] b.kw { font-weight: 900; -webkit-text-stroke: .25px currentColor; }
+[data-kw-weight="heavier"] b.kw-logic { color: color-mix(in srgb, var(--accent) 80%, currentColor); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 2px; }
+[data-kw-weight="heavier"] b.kw-time { background: rgba(250, 204, 21, .16); border-radius: 2px; }
+[data-kw-weight="heavier"] .article-body b:not(.kw), [data-kw-weight="heavier"] .article-body strong { font-weight: 900; }
 .kw-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
 
 
@@ -1988,3 +1991,94 @@ mark.search-hit {
   font-size: 0.88em;
   font-weight: 600;
 }
+
+/* ===== 六法分類樹（側欄，多層） ===== */
+.tx-group { margin: 0; }
+.tx-group.closed > .tx-list { display: none; }
+.tx-group.closed > .tx-head .cat-chevron,
+.tx-group.closed > .tx-lawrow .tx-kids .cat-chevron { transform: rotate(-90deg); }
+.tx-head {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 7px 14px 7px calc(12px + var(--d, 0) * 14px);
+  font-size: 13px; font-weight: 600; color: var(--text-secondary); text-align: left;
+}
+.tx-head:hover { background: var(--bg-subtle); color: var(--text); }
+.tx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-count { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+.tx-top { border-top: 1px solid var(--border); }
+.tx-top:first-child { border-top: 0; }
+.tx-top > .tx-head { padding-top: 10px; padding-bottom: 10px; font-size: 14px; font-weight: 800; color: var(--text); letter-spacing: .5px; }
+.law-nav-item.tx-law { padding-left: calc(20px + var(--d, 0) * 14px); }
+.tx-lawrow { display: flex; align-items: stretch; }
+.tx-lawrow .law-nav-item { flex: 1; min-width: 0; }
+.tx-kids {
+  flex-shrink: 0; display: flex; align-items: center; gap: 3px;
+  padding: 0 10px; font-size: 11px; color: var(--text-muted); border-left: 1px solid var(--border);
+}
+.tx-kids:hover { background: var(--bg-subtle); color: var(--text); }
+.tx-search-head { padding: 8px 14px; font-size: 12px; color: var(--text-muted); }
+.tx-crumb { padding: 0 14px 6px 23px; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-fanli { display: block; margin: 10px 14px 18px; padding: 8px 12px; border: 1px dashed var(--border); border-radius: 8px; font-size: 13px; color: var(--text-muted); text-decoration: none; text-align: center; }
+.tx-fanli:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ===== 條文排版：款、目懸掛縮排；項距大於款距 ===== */
+.article-body .para-line { margin-bottom: 8px; }
+.article-body .para-line.kuan { padding-left: 2em; text-indent: -2em; margin-bottom: 2px; }
+.article-body .para-line.mu { padding-left: 4.4em; text-indent: -2.4em; margin-bottom: 2px; }
+.article-body .para-line.kuan + .para-line:not(.kuan):not(.mu),
+.article-body .para-line.mu + .para-line:not(.kuan):not(.mu) { margin-top: 8px; }
+.article-body .para-line:last-child { margin-bottom: 0; }
+
+/* ===== 介面減噪 ===== */
+/* 條文下方標籤：無膠囊框、以 · 分隔；「問題意識」保留暖色底 */
+.study-row { gap: 0; align-items: center; }
+.study-row .study-chip, .study-row .study-chip.has { height: 24px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; }
+.study-row .study-chip + .study-chip::before { content: '·'; color: var(--text-muted); margin: 0 6px 0 -6px; padding-right: 0; pointer-events: none; }
+.study-row .study-chip:hover { background: var(--bg-subtle); color: var(--text); }
+.study-row .study-chip.chip-issue { background: rgba(251, 191, 36, .16); color: #92400e; }
+[data-theme="dark"] .study-chip.chip-issue { color: #fcd34d; }
+.study-row .study-chip.active { background: var(--accent); color: #fff; }
+.study-chip.active::before { color: var(--text-muted); }
+
+/* 卡片右上動作圖示：平時淡化，滑過卡片才清楚；已有內容者維持明亮 */
+@media (hover: hover) {
+  .article-actions .art-btn:not(.has-data):not(.bookmarked) { opacity: .18; transition: opacity .15s; }
+  .article-card:hover .article-actions .art-btn,
+  .article-card:focus-within .article-actions .art-btn,
+  .article-actions .art-btn:focus-visible { opacity: 1; }
+}
+
+/* 螢光筆色盤：未開啟螢光筆模式時收起，滑過或開啟後才顯示 */
+@media (hover: hover) {
+  .hl-mode-pill:not(.active):not(:hover):not(:focus-within) .dot-row { display: none; }
+}
+@media (hover: none) {
+  .hl-mode-pill:not(.active) .dot-row { display: none; }
+}
+
+/* 「顯示 ▾」「篩選 ▾」下拉 */
+.dd { position: relative; display: inline-block; }
+.dd > summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; user-select: none; }
+.dd > summary::-webkit-details-marker { display: none; }
+.dd > summary.toggle-pill::after, .dd > summary.filter-chip::after { content: ' ▾'; font-size: .85em; opacity: .7; }
+.dd-menu {
+  position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; min-width: 190px;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.14);
+}
+.dd-menu.right { left: auto; right: 0; }
+.dd-menu .toggle-pill, .dd-menu .filter-chip { justify-content: flex-start; text-align: left; width: 100%; }
+.dd-menu .toggle-pill::before { content: '☐ '; }
+.dd-menu .toggle-pill.active::before { content: '☑ '; }
+.filter-current { display: inline-flex; align-items: center; gap: 4px; }
+.filter-current .x { margin-left: 2px; font-weight: 700; opacity: .7; }
+.law-filter-bar { overflow: visible; flex-wrap: wrap; position: relative; z-index: 20; }
+.law-subbar { position: relative; z-index: 21; }
+.xref-tooltip-hint { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--text-muted); }
+.tx-pin { opacity: 0; font-size: 11px; cursor: pointer; padding: 0 2px; filter: grayscale(1); }
+.law-nav-item:hover .tx-pin { opacity: .45; }
+.tx-pin:hover { opacity: 1 !important; filter: none; }
+.tx-pin.on { opacity: .9; filter: none; }
+.tx-quick { background: var(--bg-subtle); }
+@media (hover: none) { .tx-pin { opacity: .3; } }

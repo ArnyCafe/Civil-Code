@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-v35';
+const CACHE_NAME = 'six-laws-v37';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,8 +14,12 @@ const APP_SHELL = [
   './js/mindmap.js',
   './js/exams.js',
   './js/interp.js',
+  './js/foreign.js',
   './js/app.js',
+  './data/compare/foreign_map.json',
   './data/index.json',
+  './data/taxonomy.json',
+  './docs/fanli.html',
   './data/search-index.json',
   './data/issues.json',
   './data/glossary.json',

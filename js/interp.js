@@ -38,9 +38,22 @@
     return values[lid] || null;
   }
 
+  // 同一函釋在來源中可能重複收錄（不同 id、相同日期字號主旨），顯示時去重
+  const dedupCache = new Map();
   function idsFor(lid, artId) {
     const d = data(lid);
-    return (d && d.arts && d.arts[artId]) || [];
+    const raw = (d && d.arts && d.arts[artId]) || [];
+    const ck = lid + ':' + artId;
+    if (dedupCache.has(ck)) return dedupCache.get(ck);
+    const seen = new Set();
+    const out = raw.filter((id) => {
+      const x = d.docs[id] || {};
+      const k = `${x.date}|${(x.no || '').replace(/\s/g, '')}|${(x.subject || '').replace(/\s/g, '')}`;
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    });
+    dedupCache.set(ck, out);
+    return out;
   }
 
   function countFor(lid, artId) {
@@ -102,22 +115,74 @@
     return `<div class="ip-note">下列勞動法規命令（含相關勞動法律）的條文引用了本條（依 App 內的條文交叉參照）：</div><ul class="ip-reglist">${rows}</ul>`;
   }
 
+  // 函釋釘選（本機）：釘選者排最前
+  const PIN_KEY = 'sixlaws_ipPins';
+  function pins() { try { return new Set(JSON.parse(localStorage.getItem(PIN_KEY) || '[]')); } catch (_) { return new Set(); } }
+  function savePins(set) { try { localStorage.setItem(PIN_KEY, JSON.stringify([...set])); } catch (_) {} }
+
   function panelHTML(lid, artId) {
     const d = data(lid);
     const ids = idsFor(lid, artId);
     if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有勞動部行政函釋。</div>';
-    const items = ids.map((id) => {
+    const pinned = pins();
+    const items = ids.slice().sort((a, b) => pinned.has(b) - pinned.has(a)).map((id) => {
       const x = d.docs[id] || {};
       const body = esc(x.body || '（無內容，請按原文連結）').replace(/\n/g, '<br>');
-      return `<details class="ip-item">
-        <summary><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>
+      const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
+      const pin = pinned.has(id);
+      return `<details class="ip-item${pin ? ' pinned' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-hay="${hay}">
+        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>
           <div class="ip-subj">${esc(x.subject || '')}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
       </details>`;
     }).join('');
-    return `<div class="ip-note">勞動部行政函釋（${ids.length} 份，依發文日期由新到舊）。內容摘自勞動部法令查詢系統；點開可看主旨與說明。</div>${items}`;
+    const tools = ids.length > 3 ? `<div class="ip-tools">
+        <input type="search" class="ip-q" placeholder="在 ${ids.length} 份函釋中篩選（多關鍵字用空白）">
+        <select class="ip-sort"><option value="desc">新 → 舊</option><option value="asc">舊 → 新</option></select>
+        <span class="ip-cnt"></span></div>` : '';
+    return `<div class="ip-wrap"><div class="ip-note">勞動部行政函釋（${ids.length} 份）。內容摘自勞動部法令查詢系統；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前。</div>${tools}<div class="ip-list">${items}</div></div>`;
   }
+
+  function arrange(wrap) {
+    const list = wrap.querySelector('.ip-list');
+    if (!list) return;
+    const q = ((wrap.querySelector('.ip-q') || {}).value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const asc = ((wrap.querySelector('.ip-sort') || {}).value) === 'asc';
+    const els = Array.from(list.children);
+    let shown = 0;
+    for (const el of els) {
+      const ok = q.every((w) => el.dataset.hay.includes(w));
+      el.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    }
+    els.sort((a, b) => (b.classList.contains('pinned') - a.classList.contains('pinned')) ||
+      (asc ? a.dataset.date.localeCompare(b.dataset.date) : b.dataset.date.localeCompare(a.dataset.date)));
+    els.forEach((el) => list.appendChild(el));
+    const c = wrap.querySelector('.ip-cnt');
+    if (c) c.textContent = q.length ? `${shown} 份符合` : '';
+  }
+  document.addEventListener('input', (e) => {
+    const w = e.target.closest && e.target.closest('.ip-wrap');
+    if (w && (e.target.classList.contains('ip-q') || e.target.classList.contains('ip-sort'))) arrange(w);
+  });
+  document.addEventListener('change', (e) => {
+    const w = e.target.closest && e.target.closest('.ip-wrap');
+    if (w && e.target.classList.contains('ip-sort')) arrange(w);
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-ip-pin]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const set = pins(); const id = b.dataset.ipPin;
+    const item = b.closest('.ip-item');
+    if (set.has(id)) set.delete(id); else set.add(id);
+    savePins(set);
+    item.classList.toggle('pinned', set.has(id));
+    b.textContent = set.has(id) ? '📌' : '📍';
+    b.title = set.has(id) ? '取消釘選' : '釘選到最前';
+    const w = b.closest('.ip-wrap'); if (w) arrange(w);
+  }, true);
 
   // 適用範圍整理表（如勞基法第3條之適用／不適用行業）：data/interp/<id>.json 的 scope 欄
   function scopeFor(lid, artId) {

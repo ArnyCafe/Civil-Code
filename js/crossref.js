@@ -47,6 +47,18 @@
     return global.__LAWS_INDEX__;
   }
 
+  async function loadTaxonomy() {
+    if (global.__TAXONOMY__) return global.__TAXONOMY__;
+    try {
+      if (location.protocol !== 'file:') {
+        const res = await fetch('./data/taxonomy.json');
+        if (res.ok) { global.__TAXONOMY__ = await res.json(); return global.__TAXONOMY__; }
+      }
+      await loadScript('./data/taxonomy.js');
+    } catch (_) {}
+    return global.__TAXONOMY__ || null;
+  }
+
   async function loadSearchIndex() {
     if (global.__SEARCH_INDEX__) return global.__SEARCH_INDEX__;
     if (location.protocol !== 'file:') {
@@ -390,7 +402,7 @@
         pos = e;
       }
       if (pos < pEnd) seg += escapeHTML(content.slice(pos, pEnd));
-      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}" data-pidx="${pIdx}">${paraBadge}${seg}</span>`);
+      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}${isSubItem ? (/^[一二三四五六七八九十]+、/.test(trimmed) ? ' kuan' : ' mu') : ''}" data-pidx="${pIdx}">${paraBadge}${seg}</span>`);
     }
 
     return htmlParts.join('');
@@ -456,7 +468,7 @@
   const KW_DEFS = {
     logic: new RegExp([
       '(?:^|(?<=[。；，：、\\s）]))但(?!書)',
-      '但書', '(?<![監注審檢重忽仇敵凝監坐])視為', '推定', '準用', '不適用', '不在此限', '除外', '例外'
+      '但書', '(?<![監注審檢重忽仇敵凝監坐])視為', '推定', '準用', '不適用', '不在此限', '除外', '例外', '依其規定', '另有規定', '除(?=[^，。；：、\\n]{1,24}?外[，。；者])', '(?<=除[^，。；：、\\n]{1,24}?)外(?=[，。；者])'
     ].join('|'), 'g'),
     time: new RegExp([
       '(?:中華民國)?' + CNUM + '年' + CNUM + '月' + CNUM + '日',
@@ -610,7 +622,7 @@
         segHTML += chunk;
       }
 
-      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
+      htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}${isSubItem ? (/^[一二三四五六七八九十]+、/.test(trimmed) ? ' kuan' : ' mu') : ''}" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
     }
 
     return htmlParts.join('');
@@ -693,6 +705,7 @@
     escapeHTML,
     loadIndex,
     loadSearchIndex,
+    loadTaxonomy,
     loadLaw,
     loadHistory,
     getCachedArticle,

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>互動法典｜凡例</title>
+<style>
+  :root { --bg:#f6f1e7; --surface:#fffdf8; --text:#222; --muted:#6b6457; --accent:#1e3a5f; --gold:#9a6b1f; --border:#e4dccb; --danger:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/2 "Songti TC","Noto Serif TC","PMingLiU",serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 28px 90px; }
+  h1 { text-align:center; font-size:34px; letter-spacing:1.2em; text-indent:1.2em; margin:0 0 36px; color:var(--accent); }
+  h2 { font-size:22px; color:var(--accent); border-bottom:2px solid var(--border); padding-bottom:4px; margin:56px 0 16px; letter-spacing:.1em; }
+  ol.fl { list-style:none; margin:0; padding:0; }
+  ol.fl > li { padding-left:2em; text-indent:-2em; margin:0 0 14px; }
+  ol.fl ol { list-style:none; padding:0; margin:6px 0 0; }
+  ol.fl ol > li { padding-left:3.2em; text-indent:-2em; margin:4px 0; }
+  ol.fl ol > li > b:first-child { color:var(--gold); }
+  .sym { display:inline-block; text-indent:0; min-width:1.6em; padding:0 .35em; margin:0 .1em; border:1px solid var(--border); border-radius:4px; background:var(--surface); font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif; font-size:.85em; line-height:1.6; text-align:center; }
+  .ex { display:block; text-indent:0; margin:6px 0 4px 1.2em; padding:8px 14px; background:var(--surface); border:1px solid var(--border); border-radius:8px; font-size:15.5px; line-height:1.9; }
+  .ex .no { color:var(--accent); font-weight:700; } .ex .ti { color:var(--gold); font-weight:700; }
+  .ex .ban { display:block; color:var(--danger); border-left:3px solid var(--danger); padding-left:8px; font-weight:600; font-size:.9em; background:rgba(192,57,43,.06); }
+  table { border-collapse:collapse; width:100%; font-size:15px; line-height:1.7; background:var(--surface); text-indent:0; }
+  th, td { border:1px solid var(--border); padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#efe7d6; white-space:nowrap; }
+  #tree { font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif; font-size:15px; line-height:1.75; }
+  #tree details { margin:2px 0 2px 1.1em; }
+  #tree > details { margin-left:0; border-top:1px solid var(--border); padding:6px 0; }
+  #tree summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  #tree > details > summary { font-size:17px; font-weight:800; }
+  #tree summary .n { font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; }
+  #tree ul { margin:2px 0 4px 1.1em; padding-left:1em; }
+  #tree li { color:var(--text); }
+  .note { color:var(--muted); font-size:14px; line-height:1.8; }
+  .home { position:fixed; top:12px; right:16px; background:var(--accent); color:#fff; text-decoration:none; padding:8px 16px; border-radius:999px; font:15px -apple-system,"PingFang TC",sans-serif; box-shadow:0 4px 14px rgba(30,58,95,.3); }
+  @media print { .home { display:none; } body { background:#fff; } }
+</style>
+</head>
+<body>
+<a class="home" href="../index.html">← 回到法典</a>
+<main>
+<h1>凡例</h1>
+
+<ol class="fl">
+  <li>一、本法典蒐集現行法規五百餘種，依憲法、民法、民事訴訟法、刑法、刑事訴訟法、行政法及國際法分為七大類（見文末〈分類總覽〉）；各類先列「基本法規」，次依性質分組，每組約五至七部。母法之施行細則、辦法、標準等子法，列於母法之下，數量較多者再分組。</li>
+  <li>二、條文正文以全國法規資料庫公布之現行條文為準，每部法規標題下註明最新修正日期及有效條數。條文排列方式如下：
+    <ol>
+      <li><b>1.條號及條文主旨：</b>條號以「<span class="sym">第 184 條</span>」表示；其後以「【　】」符號標示條文主旨（主旨為編者所加，非法律本文，可於「顯示」中關閉或自行改寫）。
+        <span class="ex"><span class="no">第 184 條</span>　<span class="ti">【獨立侵權行為之責任】</span><br>① 因故意或過失，不法侵害他人之權利者，負損害賠償責任。……</span></li>
+      <li><b>2.項、款、目：</b>一條分數項者，項首冠以「<span class="sym">①</span>、<span class="sym">②</span>、<span class="sym">③</span>……」表示項次；款以「一、二、三、……」、目以「(一)、(二)、(三)……」表示，均依法規原文。</li>
+      <li><b>3.刪除條文：</b>已刪除之條文保留條號，正文註明「（刪除）」，並得以「隱藏刪除」功能暫不顯示。</li>
+      <li><b>4.尚未施行之修正：</b>已公布而施行日期未定之修正條文，附於現行條文之後，並以紅色標線「<span class="sym" style="color:var(--danger)">【○年○月○日修正公布，尚未施行】</span>」標示；新增而尚未施行之條文，條文主旨註明「（尚未施行）」。
+        <span class="ex">（現行條文）……<span class="ban">【115年12月2日修正公布，尚未施行（施行日期由行政院定之）之新條文】</span>（新條文）……</span></li>
+      <li><b>5.停用法規：</b>依法已不再適用但仍具參考價值之法規，於法規名稱旁標示「<span class="sym">停用</span>」。已廢止之法規原則上不收錄，例外收錄者歸入「參考」並註明。</li>
+    </ol>
+  </li>
+  <li>三、條文之後，逐條附註下列資料以助瞭解（各項之有無，以條文卡片下方之標籤顯示，數字為筆數）：
+    <ol>
+      <li><b>1.沿革及立法理由：</b>以「<span class="sym">📜 修法／理由</span>」表示。列明歷次修正日期及修正前條文，並附立法院公報所載立法或修正理由；可與修正前條文逐字比對。</li>
+      <li><b>2.相關法令：</b>條文中引用之他條或他法，以藍色字直接連結（點選即於右側預覽）；自訂之互連以「<span class="sym">🔗</span>」表示。母法與子法相互連結，子法標題列註明「母法：○○法」。</li>
+      <li><b>3.有關判解：</b>以「<span class="sym">⚖️ 判解</span>」表示，包括司法院大法官解釋、憲法法庭判決，最高法院及最高行政法院具參考價值之判例、判決及大法庭裁定；重要者以「<span class="sym">★</span>」標示。大法庭裁定另以「<span class="sym">🏛 大法庭</span>」篩選。</li>
+      <li><b>4.行政函釋：</b>以「<span class="sym">🏛 函釋</span>」表示，收錄主管機關就該條所為之解釋函令（目前以勞動法規為主），註明發文日期、字號及原文連結。</li>
+      <li><b>5.名詞及問題意識：</b>收錄之法律名詞於條文中以虛線標示（點選即顯示解釋），以「<span class="sym">📖 名詞</span>」計數；該條之重要爭點，以「<span class="sym">💡 問題意識</span>」表示。</li>
+      <li><b>6.考題：</b>歷屆律師考試題目明文引用該條者，以「<span class="sym">📝 考題</span>」表示，可直接作答。</li>
+    </ol>
+  </li>
+  <li>四、條文中之加粗字：
+    <ol>
+      <li><b>1.法律效果用語：</b>「但」、「視為」、「推定」、「準用」、「不適用」、「不在此限」、「除外」等，以加粗及藍色表示。</li>
+      <li><b>2.日期、期間：</b>「○年○月○日」、「○日內」、「期間」、「屆滿」等，以加粗表示。</li>
+      <li><b>3.加粗程度：</b>分「<b style="font-weight:700">粗</b>」、「<b style="font-weight:900">較粗</b>」兩種，可於「Aa 設定 → 加粗程度」選擇；「較粗」另加淡底色，一眼可辨。類別亦可個別關閉。</li>
+    </ol>
+  </li>
+  <li>五、使用者自行加註之資料，以下列符號表示，均僅存於本機（可備份、同步）：
+    <ol>
+      <li><b>1.</b>螢光筆畫線：十色，名稱可自訂；畫線處可附註記。</li>
+      <li><b>2.</b>「<span class="sym">★</span>」書籤、「<span class="sym">📝</span>」註解、「<span class="sym">📌</span>」便利貼、「<span class="sym">🎨</span>」手繪圖。</li>
+    </ol>
+  </li>
+  <li>六、檢索：上方搜尋列可輸入法規簡稱及條號（如「民184」、「勞基24」、「釋748」）直接跳至條文，或以多個關鍵字全文檢索；側欄「法典」可依法規名稱或簡稱篩選，結果並列示其所屬分類。</li>
+  <li>七、資料來源：法規條文取自全國法規資料庫及勞動部勞動法令查詢系統；沿革及立法理由取自立法院法律系統；判解取自司法院裁判書查詢及憲法法庭網站；考題取自考選部。各資料更新日期詳見各法規標題列及「使用說明」。本法典僅供學習參考，引用時請以政府公布之正本為準。</li>
+</ol>
+
+<h2 id="toc">分類總覽</h2>
+<p class="note">點選類別展開；括號數字為該分類所含法規部數（含子法）。本分類參考坊間六法全書之編排，依本法典收錄範圍調整。</p>
+<div id="tree">載入中……</div>
+</main>
+<script>
+(async function () {
+  async function get(name, g) {
+    if (window[g]) return window[g];
+    try {
+      if (location.protocol !== 'file:') { const r = await fetch('../data/' + name + '.json'); if (r.ok) return (window[g] = await r.json()); }
+    } catch (_) {}
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../data/' + name + '.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    return window[g];
+  }
+  const el = document.getElementById('tree');
+  try {
+    const [tx, idx] = await Promise.all([get('taxonomy', '__TAXONOMY__'), get('index', '__LAWS_INDEX__')]);
+    const laws = new Map(idx.laws.map((l) => [l.id, l]));
+    const kids = new Map();
+    for (const l of idx.laws) if (l.parent) { if (!kids.has(l.parent)) kids.set(l.parent, []); kids.get(l.parent).push(l.id); }
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const lawCount = (id) => 1 + (tx.subs[id] ? cnt(tx.subs[id]) : (kids.get(id) || []).reduce((n, k) => n + lawCount(k), 0));
+    const cnt = (nodes) => nodes.reduce((n, x) => n + (typeof x === 'string' ? (laws.has(x) ? lawCount(x) : 0) : cnt(x.c)), 0);
+    const lawLi = (id) => {
+      const l = laws.get(id); if (!l) return '';
+      const sub = tx.subs[id], ks = kids.get(id) || [];
+      const link = `<a href="../index.html#${id}:1" style="color:inherit;text-decoration:none">${esc(l.name)}</a>`;
+      if (!sub && !ks.length) return `<li>${link}</li>`;
+      const inner = sub ? render(sub) : `<ul>${ks.map(lawLi).join('')}</ul>`;
+      return `<li>${link}<details><summary>子法<span class="n">${lawCount(id) - 1}</span></summary>${inner}</details></li>`;
+    };
+    function render(nodes) {
+      let out = '', ul = [];
+      const flush = () => { if (ul.length) { out += `<ul>${ul.join('')}</ul>`; ul = []; } };
+      for (const n of nodes) {
+        if (typeof n === 'string') ul.push(lawLi(n));
+        else { flush(); out += `<details><summary>${esc(n.n)}<span class="n">${cnt(n.c)}</span></summary>${render(n.c)}</details>`; }
+      }
+      flush();
+      return out;
+    }
+    el.innerHTML = render(tx.tree);
+  } catch (e) { el.textContent = '分類資料載入失敗。'; }
+})();
+</script>
+</body>
+</html>
