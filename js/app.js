@@ -125,6 +125,19 @@
     return `民國 ${y - 1911} 年 ${m} 月 ${d} 日修正`;
   }
 
+  // 括號短日期：20180613 → 107.06.13（各法最後修正／公布日期）
+  function shortDate(yyyymmdd) {
+    if (!yyyymmdd || yyyymmdd.length !== 8) return '';
+    return `${Number(yyyymmdd.slice(0, 4)) - 1911}.${yyyymmdd.slice(4, 6)}.${yyyymmdd.slice(6, 8)}`;
+  }
+  function dataCutoff() {
+    return (document.querySelector('meta[name="data-cutoff"]') || {}).content || '';
+  }
+  function lawDateTag(law) {
+    const s = shortDate(law && law.modifiedDate);
+    return s ? `<span class="law-nav-date" title="最後修正／公布日期">（${s}）</span>` : '';
+  }
+
   function getDisplayTitle(lawId, artId, fallbackDefault = '') {
     const key = `${lawId}:${artId}`;
     const custom = Storage.getCustomTitle(key);
@@ -367,7 +380,7 @@
     const badge = sc > 0 ? `<span class="study-dot" title="已畫線/註解/書籤條數">${sc}</span>` : '';
     return `
       <button class="law-nav-item tx-law${active}" style="--d:${depth}" data-open-law="${law.id}">
-        <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
+        <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}${lawDateTag(law)}</span>
         <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${badge}${extra || ''}<span class="tx-pin${pinnedSet().has(law.id) ? ' on' : ''}" role="button" data-tx-pin="${law.id}" title="${pinnedSet().has(law.id) ? '取消釘選' : '釘選到側欄最上方'}">📌</span><span>${law.activeCount}條</span></span>
       </button>`;
   }
@@ -424,7 +437,7 @@
     const tx = taxonomy();
     const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
     _pinCache = null;
-    if (tx && !q0) { elSidebarBody.innerHTML = quickSectionsHTML() + renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>'; return; }
+    if (tx && !q0) { elSidebarBody.innerHTML = quickSectionsHTML() + renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>' + `<div class="tx-cutoff">${Engine.escapeHTML((document.querySelector('meta[name="app-build"]') || {}).content || '')}・法規收錄至民國 ${Engine.escapeHTML(dataCutoff())}<br>括號內為各法最後修正／公布日期</div>`; return; }
     if (tx && q0) {
       const hits = app.catalog.filter((law) => `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${law.category}`.toLowerCase().includes(q0));
       elSidebarBody.innerHTML = hits.length
@@ -470,7 +483,7 @@
         const badge = sc > 0 ? `<span class="study-dot" title="已畫線/註解/書籤條數">${sc}</span>` : '';
         return `
           <button class="law-nav-item${sub ? ' sub' : ''}${active}" data-open-law="${law.id}">
-            <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
+            <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}${lawDateTag(law)}</span>
             <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${badge}<span>${law.activeCount}條</span></span>
           </button>
         `;
@@ -638,6 +651,7 @@
       const law = await Engine.loadLaw(lawId);
       navListPush('sixlaws_recentLaws', lawId, 6);
       if (lawId === 'civil' && window.SixLawsForeign) await SixLawsForeign.loadMap();
+      if (window.SixLawsBook) await SixLawsBook.loadLaw(lawId);
       if (window.SixLawsInterp) {
         if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
@@ -662,8 +676,9 @@
       if (histChip) histChip.style.display = law.hasHistory ? 'inline-block' : 'none';
       $('btnOldNew').style.display = law.pred ? '' : 'none';
 
-      $('currentLawName').textContent = law.name;
-      $('currentLawMeta').textContent = `${law.activeCount} 條有效條文${law.modifiedDate ? ` · ${formatDate(law.modifiedDate)}` : ''}`
+      $('currentLawName').innerHTML = Engine.escapeHTML(law.name)
+        + (law.modifiedDate ? `<span class="law-title-date" title="最後修正／公布日期">（${formatDate(law.modifiedDate).replace(/ /g, '').replace(/修正$/, '')}）</span>` : '');
+      $('currentLawMeta').textContent = `${law.activeCount} 條有效條文`
         + (law.hasHistory ? ' · 含修法理由' : '');
       const noteEl = $('currentLawNote');
       if (law.note) {
@@ -2749,7 +2764,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${build}・收錄 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       openModal('settingsModal');
     });
     $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
@@ -2946,9 +2961,11 @@
     const open = app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
     const fx = window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
-    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc && !fx) return '';
+    const bk = window.SixLawsBook ? SixLawsBook.countFor(lawId, art.id) : 0;
+    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
+      ${bk ? chip('book', '📕 參照・判解', bk) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
@@ -2985,6 +3002,7 @@
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
     if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
     if (panel === 'scope') return window.SixLawsInterp ? SixLawsInterp.scopeHTML(lawId, art.id) : '';
+    if (panel === 'book') return window.SixLawsBook ? SixLawsBook.panelHTML(lawId, art.id) : '';
     return '';
   }
 
