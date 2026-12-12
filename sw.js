@@ -37,7 +37,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then(async (keys) => {
-      const old = keys.filter((k) => k !== CACHE_NAME);
+      const old = keys.filter((k) => k !== CACHE_NAME && !k.startsWith('book-scanner'));
       await Promise.all(old.map((k) => caches.delete(k)));
       await self.clients.claim();
       // 由舊版升級時，把已開啟的頁面重新載入，避免畫面停在舊版

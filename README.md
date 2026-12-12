@@ -10,6 +10,8 @@ Mac、iPhone、iPad 皆可安裝並完全離線使用，筆記可在裝置間雙
 
 > 舊版「民法註記本」已移至 [`civil-notebook/`](civil-notebook/)。
 
+> 📷 **書籍掃描器**（新）：用手機拍書 → 自動切頁校正 → 離線 OCR → 可搜尋 PDF／文字檔，見 [`book-scanner/`](book-scanner/)。
+
 ---
 
 ## ✨ 功能
