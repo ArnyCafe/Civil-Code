@@ -144,8 +144,9 @@ function polygonArea(q) {
 /**
  * 自動偵測書頁（或攤開的整本書）的四角。
  * 假設紙張比背景亮；偵測不到時回傳整張影像四角，confidence = 0。
+ * 膚色像素（壓書的手指）不算紙張，避免四角被手指拉出去。
  */
-export function detectPageQuad(img, { maxDim = 480 } = {}) {
+export function detectPageQuad(img, { maxDim = 480, ignoreSkin = true } = {}) {
   const small = downscale(img, maxDim);
   const { width: w, height: h } = small;
   const sx = img.width / w, sy = img.height / h;
@@ -154,7 +155,8 @@ export function detectPageQuad(img, { maxDim = 480 } = {}) {
   const thr = otsuThreshold(blurred);
   const mask = new Uint8Array(w * h);
   let bright = 0;
-  for (let i = 0; i < mask.length; i++) if (blurred[i] > thr) { mask[i] = 1; bright++; }
+  const skin = ignoreSkin ? skinMask(small) : null;
+  for (let i = 0; i < mask.length; i++) if (blurred[i] > thr && !(skin && skin[i])) { mask[i] = 1; bright++; }
   const frac = bright / mask.length;
   if (frac < 0.1 || frac > 0.985) return { quad: full, confidence: 0 };
   const comp = largestComponent(mask, w, h);
@@ -401,9 +403,10 @@ export function estimateBackground(g, w, h) {
 }
 
 /** 頁面處理流程：校正 → （跨頁）切頁 → 加強，回傳頁面影像陣列。gutter 為書溝位置（佔校正後寬度的比例） */
-export function processCapture(img, { quad, layout = 'single', gutter = null, mode = 'gray', rtl = false } = {}) {
+export function processCapture(img, { quad, layout = 'single', gutter = null, mode = 'gray', rtl = false, fingers = true } = {}) {
   const q = quad || detectPageQuad(img).quad;
-  const flat = warpPerspective(img, q);
+  let flat = warpPerspective(img, q);
+  if (fingers) flat = removeFingers(flat).image;
   let pages;
   if (layout === 'spread') {
     const gx = gutter != null ? Math.round(gutter * flat.width) : findGutter(flat).x;
@@ -466,4 +469,126 @@ export function removeSpecks(img, { ratio = 0.12 } = {}) {
     }
   }
   return out;
+}
+
+/**
+ * 膚色遮罩（YCbCr）。紙張接近中性色（Cb、Cr ≈ 128，泛黃紙 Cr 也只略高），
+ * 皮膚的 Cr 明顯偏高、Cb 偏低，因此用 Cr−Cb 差距判斷，避免把米黃紙當成手指。
+ */
+export function skinMask(img) {
+  const { width: w, height: h, data: s } = img;
+  const m = new Uint8Array(w * h);
+  for (let i = 0, p = 0; i < m.length; i++, p += 4) {
+    const r = s[p], g = s[p + 1], b = s[p + 2];
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    if (y > 40 && cr >= 138 && cr <= 180 && cb >= 77 && cb <= 127 && cr - cb >= 18 && r > g && r > b) m[i] = 1;
+  }
+  return m;
+}
+
+/** 二值遮罩膨脹／侵蝕（方形結構元素，以方框模糊近似） */
+function morph(mask, w, h, r, dilate) {
+  const b = boxBlur(mask, w, h, r);
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = dilate ? (b[i] > 0.001 ? 1 : 0) : (b[i] > 0.999 ? 1 : 0);
+  return out;
+}
+
+/**
+ * 偵測壓書的手指：膚色、面積夠大、且從影像邊緣伸入（手指一定從書外伸進來）。
+ * 回傳遮罩（已向外擴張，涵蓋指緣陰影）與找到的手指數。
+ */
+export function detectFingers(img, { minAreaRatio = 0.002, grow = 0.012 } = {}) {
+  const small = downscale(img, 400);
+  const { width: w, height: h } = small;
+  let mask = skinMask(small);
+  mask = morph(morph(mask, w, h, 2, true), w, h, 2, false); // 閉運算，補洞
+  const labels = new Int32Array(w * h);
+  const stack = new Int32Array(w * h);
+  const keep = new Uint8Array(w * h);
+  let count = 0, label = 0;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || labels[i]) continue;
+    label++;
+    let sp = 0, area = 0, touches = false;
+    const pix = [];
+    stack[sp++] = i; labels[i] = label;
+    while (sp) {
+      const p = stack[--sp];
+      area++; pix.push(p);
+      const x = p % w, y = (p - x) / w;
+      if (x <= 1 || y <= 1 || x >= w - 2 || y >= h - 2) touches = true;
+      if (x > 0 && mask[p - 1] && !labels[p - 1]) { labels[p - 1] = label; stack[sp++] = p - 1; }
+      if (x < w - 1 && mask[p + 1] && !labels[p + 1]) { labels[p + 1] = label; stack[sp++] = p + 1; }
+      if (y > 0 && mask[p - w] && !labels[p - w]) { labels[p - w] = label; stack[sp++] = p - w; }
+      if (y < h - 1 && mask[p + w] && !labels[p + w]) { labels[p + w] = label; stack[sp++] = p + w; }
+    }
+    // 太大（>35% 畫面）多半是整張偏紅的照片或桌面，不當成手指
+    if (touches && area >= w * h * minAreaRatio && area <= w * h * 0.35) {
+      count++;
+      for (const p of pix) keep[p] = 1;
+    }
+  }
+  const grown = count ? morph(keep, w, h, Math.max(1, Math.round(Math.max(w, h) * grow)), true) : keep;
+  // 放大回原尺寸
+  const W = img.width, H = img.height;
+  const out = new Uint8Array(W * H);
+  if (count) {
+    for (let y = 0; y < H; y++) {
+      const sy = Math.min(h - 1, Math.floor(y * h / H));
+      for (let x = 0; x < W; x++) out[y * W + x] = grown[sy * w + Math.min(w - 1, Math.floor(x * w / W))];
+    }
+  }
+  return { mask: out, count };
+}
+
+/**
+ * 去除手指：把手指區域填成附近的紙張顏色。
+ * 紙色取每一列（橫向手指時）或每一欄中未被遮住像素的高亮度平均，接近真實紙張的光線變化。
+ */
+export function removeFingers(img, opts) {
+  const { mask, count } = detectFingers(img, opts);
+  if (!count) return { image: img, count: 0 };
+  const { width: w, height: h, data: s } = img;
+  const out = createImage(w, h);
+  out.data.set(s);
+  const d = out.data;
+  // 全頁紙色：未遮罩像素中亮度前 30% 的平均
+  const lum = [];
+  for (let i = 0; i < w * h; i += 7) if (!mask[i]) lum.push(s[i * 4] + s[i * 4 + 1] + s[i * 4 + 2]);
+  lum.sort((a, b) => a - b);
+  const thr = lum.length ? lum[Math.floor(lum.length * 0.7)] : 600;
+  const paperOf = (idxs) => {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (const i of idxs) {
+      if (mask[i]) continue;
+      const p = i * 4;
+      if (s[p] + s[p + 1] + s[p + 2] < thr) continue;
+      r += s[p]; g += s[p + 1]; b += s[p + 2]; n++;
+    }
+    return n > 5 ? [r / n, g / n, b / n] : null;
+  };
+  const all = [];
+  for (let i = 0; i < w * h; i += 13) all.push(i);
+  const global = paperOf(all) || [245, 245, 245];
+  // 每列紙色（以 32 列為一帶），處理光線上下漸層
+  const band = 32;
+  const rowPaper = [];
+  for (let y0 = 0; y0 < h; y0 += band) {
+    const idx = [];
+    for (let y = y0; y < Math.min(h, y0 + band); y += 2) for (let x = 0; x < w; x += 3) idx.push(y * w + x);
+    rowPaper.push(paperOf(idx) || global);
+  }
+  for (let y = 0; y < h; y++) {
+    const c = rowPaper[Math.floor(y / band)];
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      const p = i * 4;
+      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
+    }
+  }
+  return { image: out, count };
 }

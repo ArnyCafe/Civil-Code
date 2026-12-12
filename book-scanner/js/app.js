@@ -1,6 +1,6 @@
 // 書籍掃描器：介面與流程
 import * as store from './store.js';
-import { detectPageQuad, warpPerspective, findGutter, splitSpread, enhance, rotate90, removeSpecks } from './imaging.js';
+import { detectPageQuad, warpPerspective, findGutter, splitSpread, enhance, rotate90, removeSpecks, removeFingers } from './imaging.js';
 import { buildPdf } from './pdf.js';
 import { makeZip } from './zip.js';
 import {
@@ -144,6 +144,7 @@ function renderBook() {
   $('#startNumber').value = b.numbering.startNumber;
   $('#frontStyle').value = b.numbering.frontStyle;
   $('#addCover').checked = !!b.addCover;
+  $('#removeFingers').checked = b.removeFingers !== false;
   $('#addTocPage').checked = !!b.addTocPage;
   $('#sessionList').innerHTML = (b.sessions || []).map((s, i) => `<li>第 ${i + 1} 次拍攝：${fmtDate(s.at)}，${s.count} 頁</li>`).join('');
   renderPages();
@@ -195,6 +196,7 @@ for (const [id, key] of [['#bodyStart', 'bodyStart'], ['#startNumber', 'startNum
     renderPages();
   });
 }
+$('#removeFingers').addEventListener('change', async () => { state.book.removeFingers = $('#removeFingers').checked; await store.saveBook(state.book); });
 for (const id of ['addCover', 'addTocPage']) {
   $(`#${id}`).addEventListener('change', async () => { state.book[id] = $(`#${id}`).checked; await store.saveBook(state.book); });
 }
@@ -210,7 +212,9 @@ $('#deleteBookBtn').addEventListener('click', async () => {
 function runPipeline(src, cap, rtl) {
   const img = rotate90(src, cap.rotation || 0);
   const quad = cap.quad || detectPageQuad(img).quad;
-  const flat = warpPerspective(img, quad);
+  let flat = warpPerspective(img, quad);
+  let fingers = 0;
+  if (cap.fingers !== false) { const r = removeFingers(flat); flat = r.image; fingers = r.count; }
   let outs = [flat];
   let gutter = cap.gutter;
   if (cap.layout === 'spread') {
@@ -218,7 +222,7 @@ function runPipeline(src, cap, rtl) {
     outs = splitSpread(flat, Math.round(gutter * flat.width));
     if (rtl) outs.reverse();
   }
-  return { quad, gutter, images: outs.map((o) => (cap.mode === 'none' ? o : enhance(o, cap.mode))) };
+  return { quad, gutter, fingers, images: outs.map((o) => (cap.mode === 'none' ? o : enhance(o, cap.mode))) };
 }
 
 async function storePageImage(img, page) {
@@ -242,15 +246,17 @@ async function importFiles(files) {
     const where = $('#insertAt').value;
     let insertIndex = where === 'end' ? state.pages.length : +where;
     const added = [];
+    let fingerShots = 0;
     for (let fi = 0; fi < files.length; fi++) {
       setProgress(fi / files.length, `處理第 ${fi + 1}／${files.length} 張照片…`);
       await new Promise((r) => setTimeout(r, 30)); // 讓進度列先畫出來
       const src = await fileToImageData(files[fi]);
       const sourceKey = `src:${store.uid()}`;
       await store.putBlob(sourceKey, await canvasToBlob(imageDataToCanvas(src), 'image/jpeg', 0.9));
-      const cap = { layout: b.layout, mode: b.mode, rotation: 0, quad: null, gutter: null };
+      const cap = { layout: b.layout, mode: b.mode, rotation: 0, quad: null, gutter: null, fingers: b.removeFingers !== false };
       const res = runPipeline(src, cap, b.rtl);
       cap.quad = res.quad; cap.gutter = res.gutter;
+      if (res.fingers) fingerShots++;
       const captureId = store.uid();
       for (let h = 0; h < res.images.length; h++) {
         const page = { id: store.uid(), bookId: b.id, sessionId: session.id, captureId, half: h, sourceKey, capture: { ...cap }, ocr: null };
@@ -265,7 +271,7 @@ async function importFiles(files) {
     await store.savePages(state.pages);
     await store.saveBook(b);
     renderBook();
-    toast(`新增 ${added.length} 頁`);
+    toast(`新增 ${added.length} 頁${fingerShots ? `（${fingerShots} 張照片已去除手指）` : ''}`);
   });
 }
 
@@ -290,6 +296,7 @@ async function openPageEditor(i) {
   const labels = printedLabels(state.pages.length, state.book.numbering);
   $('#pdTitle').textContent = `第 ${i + 1} 張${labels[i] ? `（p.${labels[i]}）` : ''}`;
   $('#pdMode').value = ed.cap.mode;
+  $('#pdFingers').checked = ed.cap.fingers !== false;
   $$('#pdLayout button').forEach((b) => b.classList.toggle('on', b.dataset.v === ed.cap.layout));
   $('#pdOcrText').value = page.ocr ? page.ocr.text : '';
   $('#pdOcrInfo').textContent = page.ocr ? `信心度 ${page.ocr.confidence}%` : '';
@@ -405,6 +412,7 @@ $('#pdFull').addEventListener('click', () => {
   drawEditor();
 });
 $('#pdMode').addEventListener('change', () => { ed.cap.mode = $('#pdMode').value; });
+$('#pdFingers').addEventListener('change', () => { ed.cap.fingers = $('#pdFingers').checked; });
 
 $('#pdApply').addEventListener('click', () => busy(async () => {
   const res = runPipeline(ed.src, ed.cap, state.book.rtl);
@@ -429,7 +437,7 @@ $('#pdApply').addEventListener('click', () => busy(async () => {
   await store.savePages(state.pages);
   $('#pdResult').innerHTML = state.pages.filter((p) => p.captureId === ed.page.captureId).map((p) => `<img src="${p.thumb}" alt="">`).join('');
   renderPages();
-  toast('已套用（此照片的頁面需重新 OCR）');
+  toast(`已套用${res.fingers ? `，去除 ${res.fingers} 處手指` : ''}（此照片的頁面需重新 OCR）`);
 }));
 
 function switchTab(tab) {

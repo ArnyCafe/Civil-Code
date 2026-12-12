@@ -73,6 +73,7 @@
         <label class="primary big file-btn">📷 拍照<input id="cameraInput" type="file" accept="image/*" capture="environment" multiple hidden></label>
         <label class="big file-btn">🖼 從相簿匯入<input id="albumInput" type="file" accept="image/*" multiple hidden></label>
       </div>
+      <label class="check small"><input type="checkbox" id="removeFingers"> 自動去除壓書的手指（偵測從書外伸入的膚色區域，填成紙張顏色）</label>
       <label class="small">新頁面加在
         <select id="insertAt"></select>
       </label>
@@ -162,6 +163,7 @@
         <option value="color">彩色</option>
         <option value="none">原圖</option>
       </select>
+      <label class="check small"><input type="checkbox" id="pdFingers"> 去除手指</label>
       <button id="pdApply" class="primary">套用</button>
     </div>
     <div class="result-row" id="pdResult"></div>
