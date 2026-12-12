@@ -1,9 +1,11 @@
 // 書籍掃描器離線快取。OCR 引擎與中文模型約 18 MB，第一次開啟後背景下載，之後完全離線可用。
-const CACHE_NAME = 'book-scanner-v2';
+const CACHE_NAME = 'book-scanner-v3';
 const APP_SHELL = [
   './', './index.html', './manifest.webmanifest', './css/scanner.css',
   './js/app.js', './js/store.js', './js/imaging.js', './js/pdf.js', './js/glyphless-font.js',
   './js/book.js', './js/zip.js', './js/render.js', './js/ocr.js',
+  './js/ui.js', './js/library.js', './js/settings.js', './js/dewarp.js', './js/camera.js',
+  './js/translate.js', './js/epub.js', './js/qr.js', './vendor/jsqr/jsQR.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
 ];
 const OCR_ASSETS = [
@@ -14,6 +16,12 @@ const OCR_ASSETS = [
   './vendor/tesseract/lang/chi_tra.traineddata.gz',
   './vendor/tesseract/lang/chi_tra_vert.traineddata.gz',
   './vendor/tesseract/lang/eng.traineddata.gz',
+  './vendor/tesseract/lang/chi_sim.traineddata.gz',
+  './vendor/tesseract/lang/jpn.traineddata.gz',
+  './vendor/tesseract/lang/jpn_vert.traineddata.gz',
+  './vendor/tesseract/lang/kor.traineddata.gz',
+  './vendor/tesseract/lang/deu.traineddata.gz',
+  './vendor/tesseract/lang/fra.traineddata.gz',
 ];
 
 self.addEventListener('install', (event) => {

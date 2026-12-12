@@ -3,10 +3,19 @@
 import { cleanCJKSpacing } from './pdf.js';
 
 const base = new URL('../vendor/tesseract/', import.meta.url).href;
-const SCRIPTS = {
-  horizontal: { langs: ['chi_tra', 'eng'], psm: '4' }, // 橫排：繁中＋英文，單欄版面（切頁後每頁多為單欄；PSM 3 遇到目錄引導點常整頁漏字）
-  vertical: { langs: ['chi_tra_vert'], psm: '5' }, // 直排：繁中直排模型，直排文字區塊
-};
+import { langInfo } from './settings.js';
+
+/**
+ * 依原文語言與排版決定模型：
+ *  - 中日韓橫排：該語言＋英文（書中常夾英文），單欄版面（PSM 4）
+ *  - 中日直排：直排模型，直排文字區塊（PSM 5），由右往左
+ *  - 西文：該語言模型，單欄版面
+ */
+export function ocrConfig(lang = 'chi_tra', vertical = false) {
+  const info = langInfo(lang);
+  if (vertical && info.vert) return { langs: [info.vert], psm: '5', vertical: true };
+  return { langs: info.cjk && info.code !== 'eng' ? [info.code, 'eng'] : [info.code], psm: '4', vertical: false };
+}
 
 let current = null; // { key, worker }
 
@@ -21,8 +30,7 @@ async function loadLib() {
   });
 }
 
-export async function getWorker(script = 'horizontal', onProgress) {
-  const cfg = SCRIPTS[script] || SCRIPTS.horizontal;
+export async function getWorker(cfg, onProgress) {
   const key = cfg.langs.join('+');
   if (current && current.key === key) { current.onProgress = onProgress; return current.worker; }
   if (current) { await current.worker.terminate(); current = null; }
@@ -45,16 +53,16 @@ export async function getWorker(script = 'horizontal', onProgress) {
  * 辨識一頁。image 可為 canvas / Blob / ImageData。
  * 回傳 { text, lines: [{ text, bbox, confidence }], width, height }
  */
-export async function recognize(image, { script = 'horizontal', width, height, onProgress, psm } = {}) {
-  const worker = await getWorker(script, onProgress);
-  const cfg = SCRIPTS[script] || SCRIPTS.horizontal;
+export async function recognize(image, { lang = 'chi_tra', vertical, script, width, height, onProgress, psm } = {}) {
+  const cfg = ocrConfig(lang, vertical ?? script === 'vertical');
+  const worker = await getWorker(cfg, onProgress);
   const run = async (mode) => {
     await worker.setParameters({ tessedit_pageseg_mode: mode });
     return (await worker.recognize(image, {}, { text: true, blocks: true })).data;
   };
   let data = await run(psm || cfg.psm);
   // 版面分析失敗（整頁空白）時改用「單一文字區塊」再試一次
-  const fallback = script === 'vertical' ? '3' : '6';
+  const fallback = cfg.vertical ? '3' : '6';
   if ((data.text || '').replace(/\s/g, '').length < 2 && (psm || cfg.psm) !== fallback) data = await run(fallback);
   const lines = [];
   for (const block of data.blocks || []) {
@@ -66,7 +74,7 @@ export async function recognize(image, { script = 'horizontal', width, height, o
           text,
           bbox: line.bbox,
           confidence: Math.round(line.confidence),
-          vertical: script === 'vertical' ? true : undefined,
+          vertical: cfg.vertical ? true : undefined,
         });
       }
     }
@@ -83,7 +91,7 @@ export async function recognize(image, { script = 'horizontal', width, height, o
     text: paragraphs.join('\n\n') || cleanCJKSpacing(data.text || '').trim(),
     lines,
     confidence: Math.round(data.confidence || 0),
-    width, height,
+    width, height, lang,
   };
 }
 

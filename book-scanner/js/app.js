@@ -4,123 +4,21 @@ import { detectPageQuad, warpPerspective, findGutter, splitSpread, enhance, rota
 import { buildPdf } from './pdf.js';
 import { makeZip } from './zip.js';
 import {
-  printedLabels, pdfPageLabels, outlineFromToc, parseTocText, bookPlainText, safeFileName, mergePageLists,
+  printedLabels, pdfPageLabels, outlineFromToc, parseTocText, bookPlainText, safeFileName,
+  topicFromOcr, pageText, chapterRanges,
 } from './book.js';
 import {
   fileToImageData, imageDataToCanvas, canvasToBlob, blobToImageData, thumbnail,
   renderCoverPage, renderTocPages, shareOrDownload,
 } from './render.js';
 import * as ocr from './ocr.js';
-
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-const state = { book: null, pages: [], merging: null, busy: false };
-
-// ---------- 共用 ----------
-function toast(msg, ms = 2600) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.hidden = false;
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { t.hidden = true; }, ms);
-}
-
-function setProgress(frac, label) {
-  const p = $('#progress');
-  if (frac == null) { p.hidden = true; return; }
-  p.hidden = false;
-  $('.bar', p).style.width = `${Math.round(frac * 100)}%`;
-  $('.label', p).textContent = label || '';
-}
-
-async function busy(fn) {
-  if (state.busy) { toast('正在處理中，請稍候'); return; }
-  state.busy = true;
-  document.body.classList.add('busy');
-  try { return await fn(); } catch (e) {
-    console.error(e);
-    toast(`發生錯誤：${e.message || e}`, 5000);
-  } finally {
-    state.busy = false;
-    document.body.classList.remove('busy');
-    setProgress(null);
-  }
-}
-
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const fmtDate = (t) => new Date(t).toLocaleString('zh-TW', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-// ---------- 書庫 ----------
-async function showLibrary() {
-  state.book = null;
-  $('#libraryView').hidden = false;
-  $('#bookView').hidden = true;
-  $('#backBtn').hidden = true;
-  $('#viewTitle').textContent = '書籍掃描器';
-  const books = await store.listBooks();
-  const counts = await Promise.all(books.map((b) => store.listPages(b.id).then((p) => p.length)));
-  const merging = state.merging;
-  $('#bookList').innerHTML = books.map((b, i) => `
-    <li data-id="${b.id}">
-      ${merging ? `<input type="checkbox" class="merge-check" data-id="${b.id}" ${merging.includes(b.id) ? 'checked' : ''}>` : ''}
-      <div class="book-meta">
-        <strong>${esc(b.title || '未命名書籍')}</strong>
-        <span class="muted small">${esc([b.author, b.edition].filter(Boolean).join('・'))}</span>
-        <span class="muted small">${counts[i]} 頁・${(b.sessions || []).length} 次拍攝・${fmtDate(b.updatedAt)}</span>
-      </div>
-      ${merging ? `<span class="merge-order">${merging.includes(b.id) ? merging.indexOf(b.id) + 1 : ''}</span>` : '<span class="chev">›</span>'}
-    </li>`).join('');
-  $('#emptyLibrary').hidden = books.length > 0;
-  $('#mergeBar').hidden = !merging;
-  const u = await store.usage();
-  $('#storageInfo').textContent = u ? `本機已使用 ${(u.usage / 1048576).toFixed(1)} MB` : '';
-}
-
-$('#bookList').addEventListener('click', (e) => {
-  const li = e.target.closest('li');
-  if (!li) return;
-  if (state.merging) {
-    const id = li.dataset.id;
-    const i = state.merging.indexOf(id);
-    if (i >= 0) state.merging.splice(i, 1); else state.merging.push(id);
-    showLibrary();
-    return;
-  }
-  openBook(li.dataset.id);
-});
-
-$('#newBookBtn').addEventListener('click', async () => {
-  const b = await store.newBook();
-  await openBook(b.id);
-  $('[data-field="title"]').focus();
-});
-
-$('#mergeModeBtn').addEventListener('click', () => { state.merging = []; showLibrary(); });
-$('#mergeCancelBtn').addEventListener('click', () => { state.merging = null; showLibrary(); });
-$('#mergeDoBtn').addEventListener('click', () => busy(async () => {
-  const ids = state.merging;
-  if (!ids || ids.length < 2) { toast('請至少勾選兩本'); return; }
-  const target = await store.getBook(ids[0]);
-  let pages = await store.listPages(target.id);
-  for (const id of ids.slice(1)) {
-    const other = await store.getBook(id);
-    const more = await store.listPages(id);
-    pages = mergePageLists(pages, more, target.id);
-    target.sessions = [...(target.sessions || []), ...(other.sessions || [])];
-    if (!target.toc.length && other.toc && other.toc.length) target.toc = other.toc;
-  }
-  await store.savePages(pages);
-  await store.saveBook(target);
-  for (const id of ids.slice(1)) {
-    const b = await store.getBook(id);
-    if (b) await store.deleteBook(id); // 頁面已移走，只刪書本紀錄
-  }
-  state.merging = null;
-  toast(`已合併成「${target.title || '未命名書籍'}」，共 ${pages.length} 頁`);
-  await openBook(target.id);
-}));
-
-$('#backBtn').addEventListener('click', () => showLibrary());
+import { $, $$, state, toast, setProgress, busy, esc, fmtDate, ocrStatus } from './ui.js';
+import { showLibrary, initLibrary } from './library.js';
+import { getSettings, LANGS, TRANSLATABLE } from './settings.js';
+import { dewarp } from './dewarp.js';
+import { openCamera, cameraSupported } from './camera.js';
+import { translate, builtinAvailable } from './translate.js';
+import { buildEpub, paragraphsToHtml } from './epub.js';
 
 // ---------- 單本書 ----------
 async function openBook(id) {
@@ -129,13 +27,31 @@ async function openBook(id) {
   $('#libraryView').hidden = true;
   $('#bookView').hidden = false;
   $('#backBtn').hidden = false;
+  $('#backBtn').textContent = '‹ 文件庫';
+  $('#settingsBtn').hidden = true;
+  $('#menuBtn').hidden = true;
+  $('#dock').hidden = true;
   renderBook();
   window.scrollTo(0, 0);
 }
 
 function renderBook() {
   const b = state.book;
-  $('#viewTitle').textContent = b.title || '未命名書籍';
+  $('#viewTitle').textContent = store.displayName(b);
+  $('#docCode').textContent = b.code || '';
+  $('#docTopic').textContent = b.topic || '';
+  $('#bookLang').innerHTML = LANGS.map((l) => `<option value="${l.code}" ${l.code === (b.lang || 'chi_tra') ? 'selected' : ''}>${l.label}</option>`).join('');
+  $('#bookVertical').checked = b.script === 'vertical';
+  $('#bookDewarp').checked = b.dewarp !== false && b.kind !== 'document';
+  store.listFolders().then((fs) => {
+    $('#bookFolder').innerHTML = '<option value="">（文件庫）</option>' + fs.map((f) => `<option value="${f.id}" ${f.id === b.folderId ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  });
+  const canTr = !!TRANSLATABLE[b.lang];
+  const prov = getSettings().translateProvider;
+  $('#translateAllBtn').disabled = !canTr;
+  $('#translateHint').textContent = canTr
+    ? `翻譯：${TRANSLATABLE[b.lang]}，服務：${({ builtin: '瀏覽器內建', claude: 'Claude API', google: 'Google' })[prov]}${prov === 'builtin' && !builtinAvailable() ? '（這個瀏覽器沒有內建翻譯，請到設定改用 Claude 或 Google）' : ''}。已翻譯 ${state.pages.filter((p) => p.translation).length} 頁。`
+    : '自動翻譯支援原文為日文、英文、德文的文件。';
   $$('[data-field]').forEach((el) => { el.value = b[el.dataset.field] ?? ''; });
   $$('.seg[data-opt]').forEach((seg) => {
     $$('button', seg).forEach((btn) => btn.classList.toggle('on', btn.dataset.v === b[seg.dataset.opt]));
@@ -176,14 +92,14 @@ $$('[data-field]').forEach((el) => el.addEventListener('change', async () => {
   const v = el.type === 'number' ? (el.value ? +el.value : '') : el.value.trim();
   state.book[el.dataset.field] = v;
   await store.saveBook(state.book);
-  $('#viewTitle').textContent = state.book.title || '未命名書籍';
+  $('#viewTitle').textContent = store.displayName(state.book);
+  $('#docTopic').textContent = state.book.topic || '';
 }));
 
 $$('.seg[data-opt]').forEach((seg) => seg.addEventListener('click', async (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
   state.book[seg.dataset.opt] = btn.dataset.v;
-  if (seg.dataset.opt === 'script') state.book.rtl = btn.dataset.v === 'vertical';
   await store.saveBook(state.book);
   renderBook();
 }));
@@ -197,13 +113,21 @@ for (const [id, key] of [['#bodyStart', 'bodyStart'], ['#startNumber', 'startNum
   });
 }
 $('#removeFingers').addEventListener('change', async () => { state.book.removeFingers = $('#removeFingers').checked; await store.saveBook(state.book); });
+$('#bookDewarp').addEventListener('change', async () => { state.book.dewarp = $('#bookDewarp').checked; await store.saveBook(state.book); });
+$('#bookLang').addEventListener('change', async () => { state.book.lang = $('#bookLang').value; await store.saveBook(state.book); renderBook(); });
+$('#bookVertical').addEventListener('change', async () => {
+  state.book.script = $('#bookVertical').checked ? 'vertical' : 'horizontal';
+  state.book.rtl = state.book.script === 'vertical';
+  await store.saveBook(state.book);
+});
+$('#bookFolder').addEventListener('change', async () => { state.book.folderId = $('#bookFolder').value || null; await store.saveBook(state.book); });
 for (const id of ['addCover', 'addTocPage']) {
   $(`#${id}`).addEventListener('change', async () => { state.book[id] = $(`#${id}`).checked; await store.saveBook(state.book); });
 }
 
 $('#deleteBookBtn').addEventListener('click', async () => {
-  if (!confirm(`確定刪除「${state.book.title || '未命名書籍'}」與全部 ${state.pages.length} 頁？`)) return;
-  await store.deleteBook(state.book.id);
+  if (!confirm(`把「${store.displayName(state.book)}」移到最近刪除？（30 天內可復原）`)) return;
+  await store.trashBook(state.book.id);
   showLibrary();
 });
 
@@ -217,12 +141,25 @@ function runPipeline(src, cap, rtl) {
   if (cap.fingers !== false) { const r = removeFingers(flat); flat = r.image; fingers = r.count; }
   let outs = [flat];
   let gutter = cap.gutter;
+  let curl = 0;
   if (cap.layout === 'spread') {
     if (gutter == null) gutter = findGutter(flat).x / flat.width;
     outs = splitSpread(flat, Math.round(gutter * flat.width));
+    // 雙頁模型：左頁的書溝在右側、右頁的書溝在左側
+    if (cap.dewarp) {
+      outs = outs.map((o, i) => {
+        const r = dewarp(o, { model: 'spread', gutterSide: i === 0 ? 'right' : 'left' });
+        curl = Math.max(curl, r.strength);
+        return r.image;
+      });
+    }
     if (rtl) outs.reverse();
+  } else if (cap.dewarp) {
+    const r = dewarp(flat, { model: 'single' });
+    outs = [r.image];
+    curl = r.strength;
   }
-  return { quad, gutter, fingers, images: outs.map((o) => (cap.mode === 'none' ? o : enhance(o, cap.mode))) };
+  return { quad, gutter, fingers, curl, images: outs.map((o) => (cap.mode === 'none' ? o : enhance(o, cap.mode))) };
 }
 
 async function storePageImage(img, page) {
@@ -238,25 +175,34 @@ async function storePageImage(img, page) {
 
 function renumber() { state.pages.forEach((p, i) => { p.order = i; }); }
 
-async function importFiles(files) {
-  if (!files.length) return;
+/**
+ * 匯入拍攝結果。items: [{ file } | { image: ImageData, quad?, layout? }]
+ * 每批記錄成一個拍攝場次；拍完自動辨識第一頁，為文件補上主題。
+ */
+async function importCaptures(items) {
+  if (!items.length) return;
   await busy(async () => {
     const b = state.book;
     const session = { id: store.uid(), at: Date.now(), count: 0 };
     const where = $('#insertAt').value;
-    let insertIndex = where === 'end' ? state.pages.length : +where;
+    let insertIndex = where === 'end' || !where ? state.pages.length : +where;
     const added = [];
-    let fingerShots = 0;
-    for (let fi = 0; fi < files.length; fi++) {
-      setProgress(fi / files.length, `處理第 ${fi + 1}／${files.length} 張照片…`);
+    let fingerShots = 0, curled = 0;
+    for (let fi = 0; fi < items.length; fi++) {
+      setProgress(fi / items.length, `處理第 ${fi + 1}／${items.length} 張照片…`);
       await new Promise((r) => setTimeout(r, 30)); // 讓進度列先畫出來
-      const src = await fileToImageData(files[fi]);
+      const it = items[fi];
+      const src = it.image || await fileToImageData(it.file);
       const sourceKey = `src:${store.uid()}`;
       await store.putBlob(sourceKey, await canvasToBlob(imageDataToCanvas(src), 'image/jpeg', 0.9));
-      const cap = { layout: b.layout, mode: b.mode, rotation: 0, quad: null, gutter: null, fingers: b.removeFingers !== false };
+      const cap = {
+        layout: it.layout || b.layout, mode: b.mode, rotation: 0, quad: it.quad || null, gutter: null,
+        fingers: b.removeFingers !== false, dewarp: b.dewarp !== false && b.kind !== 'document',
+      };
       const res = runPipeline(src, cap, b.rtl);
       cap.quad = res.quad; cap.gutter = res.gutter;
       if (res.fingers) fingerShots++;
+      if (res.curl >= 1.5) curled++;
       const captureId = store.uid();
       for (let h = 0; h < res.images.length; h++) {
         const page = { id: store.uid(), bookId: b.id, sessionId: session.id, captureId, half: h, sourceKey, capture: { ...cap }, ocr: null };
@@ -271,9 +217,37 @@ async function importFiles(files) {
     await store.savePages(state.pages);
     await store.saveBook(b);
     renderBook();
-    toast(`新增 ${added.length} 頁${fingerShots ? `（${fingerShots} 張照片已去除手指）` : ''}`);
+    const notes = [fingerShots && `${fingerShots} 張去除手指`, curled && `${curled} 張彎曲校正`].filter(Boolean).join('、');
+    toast(`新增 ${added.length} 頁${notes ? `（${notes}）` : ''}`);
+    await autoTopic();
   });
 }
+
+/** 文件還沒有主題時，辨識第一頁取主題 */
+async function autoTopic() {
+  const b = state.book;
+  if (b.topic || !state.pages.length) return;
+  const first = state.pages[0];
+  if (!first.ocr) {
+    setProgress(0.5, '辨識第一頁以產生主題…');
+    await ocrPage(first, (m) => setProgress(m.progress || 0, `產生主題：${ocrStatus(m)}`));
+    await store.savePage(first);
+  } else if (!b.topic) {
+    b.topic = topicFromOcr(first.ocr);
+    await store.saveBook(b);
+  }
+  renderBook();
+}
+
+const importFiles = (files) => importCaptures(files.map((file) => ({ file })));
+
+$('#cameraBtn').addEventListener('click', async () => {
+  if (!cameraSupported()) { toast('這個瀏覽器無法直接開相機，請用「系統相機」'); return; }
+  try {
+    const shots = await openCamera({ layout: state.book.layout, auto: getSettings().autoCapture });
+    await importCaptures(shots);
+  } catch (e) { toast(e.message, 5000); }
+});
 
 for (const id of ['#cameraInput', '#albumInput']) {
   $(id).addEventListener('change', async (e) => {
@@ -297,6 +271,10 @@ async function openPageEditor(i) {
   $('#pdTitle').textContent = `第 ${i + 1} 張${labels[i] ? `（p.${labels[i]}）` : ''}`;
   $('#pdMode').value = ed.cap.mode;
   $('#pdFingers').checked = ed.cap.fingers !== false;
+  $('#pdDewarp').checked = !!ed.cap.dewarp;
+  $('#pdTransText').value = page.translation ? page.translation.text : '';
+  $('#pdTransWrap').hidden = !TRANSLATABLE[state.book.lang];
+  $('#pdTranslate').hidden = !TRANSLATABLE[state.book.lang];
   $$('#pdLayout button').forEach((b) => b.classList.toggle('on', b.dataset.v === ed.cap.layout));
   $('#pdOcrText').value = page.ocr ? page.ocr.text : '';
   $('#pdOcrInfo').textContent = page.ocr ? `信心度 ${page.ocr.confidence}%` : '';
@@ -413,6 +391,17 @@ $('#pdFull').addEventListener('click', () => {
 });
 $('#pdMode').addEventListener('change', () => { ed.cap.mode = $('#pdMode').value; });
 $('#pdFingers').addEventListener('change', () => { ed.cap.fingers = $('#pdFingers').checked; });
+$('#pdDewarp').addEventListener('change', () => { ed.cap.dewarp = $('#pdDewarp').checked; });
+$('#pdTranslate').addEventListener('click', () => busy(async () => {
+  const page = state.pages[ed.index];
+  if (!page.ocr) await ocrPage(page, (m) => { $('#pdOcrInfo').textContent = ocrStatus(m); });
+  $('#pdTransText').value = '翻譯中…';
+  page.translation = { text: await translate(page.ocr.text, state.book.lang), provider: getSettings().translateProvider, at: Date.now() };
+  await store.savePage(page);
+  $('#pdOcrText').value = page.ocr.text;
+  $('#pdTransText').value = page.translation.text;
+  renderBook();
+}));
 
 $('#pdApply').addEventListener('click', () => busy(async () => {
   const res = runPipeline(ed.src, ed.cap, state.book.rtl);
@@ -459,6 +448,8 @@ $('#pdSaveText').addEventListener('click', async () => {
   const page = state.pages[ed.index];
   const text = $('#pdOcrText').value;
   page.ocr = { ...(page.ocr || { lines: [], width: page.width, height: page.height, confidence: 100 }), text, edited: true };
+  const tr = $('#pdTransText').value.trim();
+  if (tr && tr !== '翻譯中…') page.translation = { ...(page.translation || {}), text: tr, edited: true };
   await store.savePage(page);
   renderPages();
   toast('已儲存文字（TXT 輸出會使用修改後的文字）');
@@ -487,14 +478,16 @@ $('#pdDelete').addEventListener('click', async () => {
 });
 
 // ---------- OCR ----------
-function ocrStatus(m) {
-  const names = { 'loading tesseract core': '載入 OCR 引擎', 'initializing tesseract': '初始化', 'loading language traineddata': '載入中文模型', 'initializing api': '準備中', 'recognizing text': '辨識文字' };
-  return `${names[m.status] || m.status} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}`;
-}
 
 async function ocrPage(page, onProgress) {
+  const b = state.book;
   const blob = await store.getBlob(page.imageKey);
-  page.ocr = await ocr.recognize(blob, { script: state.book.script, width: page.width, height: page.height, onProgress });
+  page.ocr = await ocr.recognize(blob, { lang: b.lang || 'chi_tra', vertical: b.script === 'vertical', width: page.width, height: page.height, onProgress });
+  page.translation = null;
+  if (page === state.pages[0] && !b.topic) {
+    b.topic = topicFromOcr(page.ocr);
+    if (b.topic) await store.saveBook(b);
+  }
 }
 
 async function ocrMissing() {
@@ -512,6 +505,21 @@ async function ocrMissing() {
 $('#ocrAllBtn').addEventListener('click', () => busy(async () => {
   const n = await ocrMissing();
   toast(n ? `已辨識 ${n} 頁` : '所有頁面都已辨識');
+}));
+
+// ---------- 翻譯 ----------
+$('#translateAllBtn').addEventListener('click', () => busy(async () => {
+  const b = state.book;
+  if (!TRANSLATABLE[b.lang]) { toast('自動翻譯支援日文、英文、德文'); return; }
+  await ocrMissing();
+  const todo = state.pages.filter((p) => p.ocr && p.ocr.text.trim() && !p.translation);
+  for (let k = 0; k < todo.length; k++) {
+    setProgress(k / todo.length, `翻譯第 ${state.pages.indexOf(todo[k]) + 1} 張（${k + 1}／${todo.length}）`);
+    todo[k].translation = { text: await translate(todo[k].ocr.text, b.lang), provider: getSettings().translateProvider, at: Date.now() };
+    await store.savePage(todo[k]);
+  }
+  renderBook();
+  toast(todo.length ? `已翻譯 ${todo.length} 頁` : '所有頁面都已翻譯');
 }));
 
 // ---------- 目錄 ----------
@@ -553,7 +561,7 @@ $('#tocImportBtn').addEventListener('click', () => busy(async () => {
   // 目錄頁另外辨識：先去掉「……」引導點，再以單一文字區塊模式 OCR（不覆蓋該頁原本的文字）
   setProgress(0, '辨識目錄頁…');
   const clean = removeSpecks(await blobToImageData(await store.getBlob(page.imageKey)));
-  const res = await ocr.recognize(imageDataToCanvas(clean), { script: state.book.script, psm: state.book.script === 'vertical' ? undefined : '6', onProgress: (m) => setProgress(m.progress || 0, ocrStatus(m)) });
+  const res = await ocr.recognize(imageDataToCanvas(clean), { lang: state.book.lang || 'chi_tra', vertical: state.book.script === 'vertical', psm: state.book.script === 'vertical' ? undefined : '6', onProgress: (m) => setProgress(m.progress || 0, ocrStatus(m)) });
   const entries = parseTocText(res.text);
   if (!entries.length) { toast('這頁沒有找到「標題……頁碼」格式的目錄'); return; }
   state.book.toc.push(...entries);
@@ -619,7 +627,8 @@ $('#exportPdfBtn').addEventListener('click', () => busy(async () => {
 
 $('#exportTxtBtn').addEventListener('click', () => busy(async () => {
   await ensureOcr();
-  const text = bookPlainText(state.book, state.pages);
+  const content = $('#textContent').value;
+  const text = bookPlainText(state.book, state.pages.map((p) => ({ ...p, ocr: { ...(p.ocr || {}), text: pageText(p, content) } })));
   await shareOrDownload(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${baseName()}.txt`);
 }));
 
@@ -628,19 +637,79 @@ $('#exportZipBtn').addEventListener('click', () => busy(async () => {
   const labels = printedLabels(state.pages.length, state.book.numbering);
   const files = state.pages.map((p, i) => ({
     name: `${baseName()}/頁面/${String(i + 1).padStart(4, '0')}${labels[i] ? `_p${labels[i]}` : ''}.txt`,
-    data: (p.ocr && p.ocr.text) || '',
+    data: pageText(p, $('#textContent').value),
   }));
-  files.push({ name: `${baseName()}/全書.txt`, data: bookPlainText(state.book, state.pages) });
+  files.push({ name: `${baseName()}/全書.txt`, data: bookPlainText(state.book, state.pages.map((p) => ({ ...p, ocr: { ...(p.ocr || {}), text: pageText(p, $('#textContent').value) } }))) });
   const { title, author, edition, publisher, year, toc, numbering } = state.book;
   files.push({ name: `${baseName()}/書目.json`, data: JSON.stringify({ title, author, edition, publisher, year, numbering, toc, pages: labels }, null, 2) });
   await shareOrDownload(new Blob([makeZip(files)], { type: 'application/zip' }), `${baseName()}_文字.zip`);
 }));
+
+$('#exportEpubBtn').addEventListener('click', () => busy(async () => {
+  const b = state.book;
+  if (!state.pages.length) { toast('還沒有頁面'); return; }
+  await ensureOcr();
+  const content = $('#textContent').value;
+  const labels = printedLabels(state.pages.length, b.numbering);
+  const chapters = chapterRanges(b, state.pages.length).map((ch) => ({
+    title: ch.title,
+    html: ch.pages.map((i) => {
+      const p = state.pages[i];
+      const orig = paragraphsToHtml((p.ocr && p.ocr.text) || '');
+      const tr = p.translation ? paragraphsToHtml(p.translation.text).replace(/<p>/g, '<p class="trans">') : '';
+      const body = content === 'translation' ? (tr || orig) : content === 'both' ? orig + tr : orig;
+      return `${body}\n<p class="page">${esc(labels[i] ? `p.${labels[i]}` : `#${i + 1}`)}</p>`;
+    }).join('\n'),
+  }));
+  const cover = new Uint8Array(await (await store.getBlob(state.pages[0].imageKey)).arrayBuffer());
+  const langIso = content === 'original' ? (LANGS.find((l) => l.code === b.lang) || LANGS[0]).iso : 'zh-Hant';
+  const bytes = buildEpub({ ...b, title: store.displayName(b), lang: langIso, vertical: b.script === 'vertical' && content === 'original' }, chapters, cover);
+  await shareOrDownload(new Blob([bytes], { type: 'application/epub+zip' }), `${baseName()}.epub`);
+  toast(`EPUB 完成（${chapters.length} 章）`);
+}));
+
+// ---------- 新文件 ----------
+/** 建立新文件並開啟相機（或系統相機） */
+async function captureNew({ kind = 'book', layout } = {}) {
+  const st = getSettings();
+  const book = await store.newBook({ kind, layout: layout || (kind === 'book' ? st.layout : 'single'), dewarp: kind === 'book' ? st.dewarp : false, mode: kind === 'document' ? 'color' : st.mode, folderId: state.folderId });
+  await openBook(book.id);
+  if (cameraSupported()) {
+    try {
+      const shots = await openCamera({ layout: book.layout, auto: st.autoCapture });
+      if (shots.length) await importCaptures(shots);
+      else if (!state.pages.length) { await store.deleteBook(book.id); showLibrary(); }
+      return;
+    } catch (e) { toast(e.message, 5000); }
+  }
+  $('#cameraInput').click();
+}
+
+async function newDocFromFiles(files, { kind = 'book' } = {}) {
+  const st = getSettings();
+  const book = await store.newBook({ kind, layout: kind === 'book' ? st.layout : 'single', dewarp: kind === 'book' ? st.dewarp : false, folderId: state.folderId });
+  await openBook(book.id);
+  await importFiles(files);
+}
+
+$('#quickCamBtn').addEventListener('click', () => captureNew({ kind: 'book' }));
+$('#quickAlbum').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) await newDocFromFiles(files, { kind: 'book' });
+});
+$('#backBtn').addEventListener('click', () => {
+  if (state.book) { state.book = null; showLibrary(); return; }
+  state.folderId = null;
+  showLibrary();
+});
 
 // ---------- 啟動 ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 store.persist().catch(() => {});
+initLibrary({ openBook, captureNew, newDocFromFiles });
 showLibrary();
 // 測試用
-window.__scanner = { state, store, openBook, importFiles, ocrMissing };
+window.__scanner = { state, store, openBook, importFiles, importCaptures, ocrMissing };

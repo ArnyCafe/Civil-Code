@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2b4a6f">
+<meta name="theme-color" content="#16181c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="書籍掃描">
 <title>書籍掃描器</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,31 +16,60 @@
 </head>
 <body>
 <header class="topbar">
-  <button id="backBtn" class="icon-btn" hidden aria-label="返回書庫">‹ 書庫</button>
-  <h1 id="viewTitle">書籍掃描器</h1>
+  <button id="settingsBtn" class="round-btn" aria-label="設定">⚙︎</button>
+  <button id="backBtn" class="icon-btn" hidden aria-label="返回">‹ 文件庫</button>
+  <h1 id="viewTitle">文件庫</h1>
   <span class="spacer"></span>
+  <button id="menuBtn" class="round-btn" aria-label="更多">⋯</button>
 </header>
 
+<!-- 文件庫選單 -->
+<div id="libMenu" class="popmenu" hidden>
+  <button data-menu="select">◎ 選取</button>
+  <button data-menu="newFolder">🗂 新資料夾</button>
+  <button data-menu="import">📥 匯入檔案</button>
+  <hr>
+  <button data-menu="view:grid">▦ 格狀</button>
+  <button data-menu="view:list">☰ 表格</button>
+  <hr>
+  <button data-menu="sort:updatedAt">🕘 修改日期</button>
+  <button data-menu="sort:createdAt">📅 建立日期</button>
+  <button data-menu="sort:name">🔤 名稱</button>
+  <hr>
+  <button data-menu="trash">🗑 最近刪除</button>
+</div>
+<input id="importInput" type="file" accept="image/*" multiple hidden>
+
 <main>
-  <!-- 書庫 -->
+  <!-- 文件庫 -->
   <section id="libraryView">
-    <div class="toolbar">
-      <button id="newBookBtn" class="primary">＋ 新增書籍</button>
-      <button id="mergeModeBtn">合併書籍…</button>
+    <nav id="crumbs" class="crumbs"></nav>
+    <input id="searchBox" type="search" placeholder="搜尋編號、主題、書名或內文">
+    <div id="selectBar" class="selectbar" hidden>
+      <span id="selCount">已選 0</span>
+      <span class="spacer"></span>
+      <button data-sel="merge">合併</button>
+      <button data-sel="move">移到資料夾</button>
+      <button data-sel="delete" class="danger">刪除</button>
+      <button data-sel="cancel">取消</button>
     </div>
-    <div id="mergeBar" class="notice" hidden>
-      勾選要合併的書：頁面會依勾選順序接在<strong>第一本</strong>之後。
-      <button id="mergeDoBtn" class="primary">合併</button>
-      <button id="mergeCancelBtn">取消</button>
-    </div>
-    <ul id="bookList" class="book-list"></ul>
-    <p id="emptyLibrary" class="muted" hidden>還沒有書。按「新增書籍」開始掃描。</p>
-    <p id="storageInfo" class="muted small"></p>
+    <div id="folderList" class="folder-list"></div>
+    <table id="docTable" class="doc-table">
+      <thead><tr><th class="c-sel"></th><th class="c-thumb"></th><th>編號／主題</th><th class="c-n">頁數</th><th class="c-date">修改</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="docGrid" class="doc-grid" hidden></div>
+    <p id="emptyLibrary" class="muted center" hidden>還沒有文件。按下方 📷 開始拍攝，或從 🛠 工具選擇掃描方式。</p>
+    <p id="storageInfo" class="muted small center"></p>
   </section>
 
-  <!-- 單本書 -->
+  <!-- 單本書／文件 -->
   <section id="bookView" hidden>
-    <details class="card" id="infoCard" open>
+    <div class="card name-card">
+      <div class="doc-code"><span id="docCode"></span> <span id="docTopic" class="muted"></span></div>
+      <label class="small">主題（自動由第一頁辨識，可修改）<input data-field="topic"></label>
+    </div>
+    <details class="card" id="infoCard">
       <summary>📖 書目資訊</summary>
       <div class="grid2">
         <label>書名<input data-field="title" placeholder="例：民法總則"></label>
@@ -48,6 +78,7 @@
         <label>出版社<input data-field="publisher"></label>
         <label>出版年<input data-field="year" inputmode="numeric"></label>
         <label>書頁高度（mm）<input data-field="pageHeightMm" type="number" min="50" max="500" placeholder="210"></label>
+        <label>資料夾<select id="bookFolder"></select></label>
       </div>
     </details>
 
@@ -55,12 +86,8 @@
       <h2>📷 拍攝</h2>
       <div class="opts">
         <div class="seg" data-opt="layout">
-          <button data-v="spread">攤平跨頁（自動切左右頁）</button>
+          <button data-v="spread">雙頁併拍（自動切左右頁）</button>
           <button data-v="single">單頁</button>
-        </div>
-        <div class="seg" data-opt="script">
-          <button data-v="horizontal">橫排</button>
-          <button data-v="vertical">直排（右翻書）</button>
         </div>
         <div class="seg" data-opt="mode">
           <button data-v="bw">黑白</button>
@@ -68,16 +95,21 @@
           <button data-v="color">彩色</button>
           <button data-v="none">原圖</button>
         </div>
+        <div class="row wrap">
+          <label class="inline">原文語言 <select id="bookLang"></select></label>
+          <label class="check small"><input type="checkbox" id="bookVertical"> 直排（右翻書）</label>
+        </div>
+        <label class="check small"><input type="checkbox" id="bookDewarp"> 書頁彎曲校正（雙頁與單頁使用不同模型）</label>
+        <label class="check small"><input type="checkbox" id="removeFingers"> 自動去除壓書的手指</label>
       </div>
       <div class="capture-row">
-        <label class="primary big file-btn">📷 拍照<input id="cameraInput" type="file" accept="image/*" capture="environment" multiple hidden></label>
-        <label class="big file-btn">🖼 從相簿匯入<input id="albumInput" type="file" accept="image/*" multiple hidden></label>
+        <button id="cameraBtn" class="primary big">📷 相機（自動抓邊界）</button>
       </div>
-      <label class="check small"><input type="checkbox" id="removeFingers"> 自動去除壓書的手指（偵測從書外伸入的膚色區域，填成紙張顏色）</label>
-      <label class="small">新頁面加在
-        <select id="insertAt"></select>
-      </label>
-      <p class="muted small">提示：可隨時回來繼續拍，每次拍攝都會記錄成一個「場次」，最後全部合併成一本書。左右頁分開拍時選「單頁」，依序拍左頁、右頁即可。</p>
+      <div class="capture-row">
+        <label class="big file-btn">📸 系統相機<input id="cameraInput" type="file" accept="image/*" capture="environment" multiple hidden></label>
+        <label class="big file-btn">🖼 相簿照片<input id="albumInput" type="file" accept="image/*" multiple hidden></label>
+      </div>
+      <label class="small">新頁面加在 <select id="insertAt"></select></label>
       <ul id="sessionList" class="sessions small"></ul>
     </div>
 
@@ -100,7 +132,6 @@
           </select>
         </label>
       </div>
-      <p class="muted small">PDF 會使用這些頁碼（閱讀器的頁碼欄會顯示印刷頁碼），目錄也以印刷頁碼對應。</p>
     </details>
 
     <details class="card" id="tocCard">
@@ -109,9 +140,9 @@
         <thead><tr><th>標題</th><th>頁碼</th><th>層級</th><th></th></tr></thead>
         <tbody id="tocBody"></tbody>
       </table>
-      <div class="toolbar">
+      <div class="toolbar wrap">
         <button id="tocAddBtn">＋ 新增一列</button>
-        <label class="small">從第 <input id="tocFromPage" type="number" min="1" value="1" class="narrow"> 張掃描頁的 OCR 文字
+        <label class="small">從第 <input id="tocFromPage" type="number" min="1" value="1" class="narrow"> 張掃描頁
           <button id="tocImportBtn">匯入目錄</button></label>
       </div>
       <label class="check"><input type="checkbox" id="addCover"> PDF 前面加上書名頁</label>
@@ -119,21 +150,129 @@
     </details>
 
     <div class="card">
-      <h2>📤 輸出</h2>
+      <h2>📤 辨識、翻譯與輸出</h2>
       <div class="toolbar wrap">
-        <button id="ocrAllBtn">🔤 辨識所有未辨識頁面</button>
+        <button id="ocrAllBtn">🔤 辨識全部</button>
+        <button id="translateAllBtn">🌐 翻譯成中文</button>
+      </div>
+      <label class="small inline">文字檔內容
+        <select id="textContent">
+          <option value="original">原文</option>
+          <option value="translation">譯文</option>
+          <option value="both">原文＋譯文對照</option>
+        </select>
+      </label>
+      <div class="toolbar wrap">
         <button id="exportPdfBtn" class="primary">可搜尋 PDF</button>
+        <button id="exportEpubBtn" class="primary">EPUB 電子書</button>
         <button id="exportTxtBtn">全文 TXT</button>
         <button id="exportZipBtn">逐頁 TXT（ZIP）</button>
       </div>
-      <p class="muted small">OCR 在手機上離線執行（繁體中文＋英文；直排書使用直排模型）。PDF 內含圖片與隱形文字層，可搜尋、複製文字，並附書籤目錄與書目資訊。</p>
+      <p class="muted small" id="translateHint"></p>
     </div>
 
     <div class="card danger-zone">
-      <button id="deleteBookBtn" class="danger">刪除這本書</button>
+      <button id="deleteBookBtn" class="danger">移到最近刪除</button>
     </div>
   </section>
 </main>
+
+<nav id="dock" class="dock">
+  <button id="toolsBtn" class="dock-btn" aria-label="工具">▦</button>
+  <button id="quickCamBtn" class="dock-cam" aria-label="拍攝書籍">📷</button>
+  <label class="dock-btn" aria-label="相簿">🖼<input id="quickAlbum" type="file" accept="image/*" multiple hidden></label>
+</nav>
+
+<!-- 工具 -->
+<dialog id="toolsSheet" class="sheet">
+  <div class="sheet-head"><strong>工具</strong><span class="spacer"></span><button class="round-btn" data-close>✕</button></div>
+  <h3>掃描</h3>
+  <div class="tool-grid">
+    <button data-tool="document"><span>📄</span>文件</button>
+    <button data-tool="text"><span>🔤</span>文字</button>
+    <button data-tool="book"><span>📖</span>書籍</button>
+    <button data-tool="qr"><span>▣</span>QR 碼</button>
+  </div>
+  <h3>建立</h3>
+  <div class="tool-grid">
+    <button data-tool="folder"><span>🗂</span>資料夾</button>
+    <button data-tool="translate"><span>文A</span>翻譯</button>
+  </div>
+</dialog>
+<input id="toolInput" type="file" accept="image/*" hidden>
+
+<!-- 設定 -->
+<dialog id="settingsSheet" class="sheet">
+  <div class="sheet-head"><button class="round-btn" data-close>✕</button><strong class="grow center">設定</strong><span class="round-spacer"></span></div>
+  <div class="set-group">
+    <h3>📷 掃描</h3>
+    <label class="check"><input type="checkbox" data-set="autoCapture"> 自動拍攝（偵測到書頁且畫面穩定時自動按快門）</label>
+    <label class="inline">書籍預設 <select data-set="layout"><option value="spread">雙頁併拍</option><option value="single">單頁</option></select></label>
+    <label class="check"><input type="checkbox" data-set="dewarp"> 書頁彎曲校正</label>
+    <label class="check"><input type="checkbox" data-set="removeFingers"> 自動去除壓書的手指</label>
+    <label class="inline">色彩 <select data-set="mode"><option value="bw">黑白</option><option value="gray">灰階</option><option value="color">彩色</option><option value="none">原圖</option></select></label>
+  </div>
+  <div class="set-group">
+    <h3>🔤 文字辨識</h3>
+    <label class="inline">原文語言 <select data-set="lang" id="setLang"></select></label>
+    <label class="check"><input type="checkbox" data-set="vertical"> 直排（中文、日文）</label>
+  </div>
+  <div class="set-group">
+    <h3>🌐 翻譯（日→中、英→中、德→中）</h3>
+    <label class="inline">翻譯服務
+      <select data-set="translateProvider">
+        <option value="builtin">瀏覽器內建（裝置上執行，Chrome）</option>
+        <option value="claude">Claude API（需金鑰）</option>
+        <option value="google">Google Cloud Translation（需金鑰）</option>
+      </select>
+    </label>
+    <label data-show="claude">Claude API 金鑰<input type="password" data-set="claudeKey" autocomplete="off" placeholder="sk-ant-…"></label>
+    <label data-show="google">Google API 金鑰<input type="password" data-set="googleKey" autocomplete="off"></label>
+    <p class="muted small">金鑰只存在這台裝置的瀏覽器。使用 Claude 或 Google 時，要翻譯的文字會傳送到該服務。</p>
+  </div>
+  <div class="set-group">
+    <h3>⚙︎ 偏好</h3>
+    <label class="inline">文件庫檢視 <select data-set="view"><option value="list">表格</option><option value="grid">格狀</option></select></label>
+    <label class="inline">排序 <select data-set="sort"><option value="updatedAt">修改日期</option><option value="createdAt">建立日期</option><option value="name">名稱</option></select></label>
+  </div>
+  <div class="set-group">
+    <button class="set-link" id="openTrash">🗑 最近刪除 <span class="spacer"></span>›</button>
+  </div>
+</dialog>
+
+<!-- 最近刪除 -->
+<dialog id="trashSheet" class="sheet">
+  <div class="sheet-head"><button class="round-btn" data-close>✕</button><strong class="grow center">最近刪除</strong><span class="round-spacer"></span></div>
+  <p class="muted small">刪除的文件保留 30 天，之後自動永久刪除。</p>
+  <ul id="trashList" class="trash-list"></ul>
+</dialog>
+
+<!-- 文字辨識結果／翻譯 -->
+<dialog id="textSheet" class="sheet">
+  <div class="sheet-head"><button class="round-btn" data-close>✕</button><strong class="grow center" id="textTitle">文字</strong><span class="round-spacer"></span></div>
+  <div class="row wrap">
+    <label class="inline">原文 <select id="textLang"></select></label>
+    <button id="textOcrAgain">重新辨識</button>
+  </div>
+  <textarea id="textOut" rows="10" placeholder="辨識或貼上文字"></textarea>
+  <div class="toolbar wrap">
+    <button id="textCopy">複製</button>
+    <button id="textTranslate">🌐 翻譯成中文</button>
+    <button id="textSave" class="primary">存成文件</button>
+  </div>
+  <label class="small" id="textTransWrap" hidden>譯文<textarea id="textTrans" rows="8"></textarea></label>
+</dialog>
+
+<!-- QR 碼 -->
+<dialog id="qrSheet" class="sheet">
+  <div class="sheet-head"><button class="round-btn" data-close>✕</button><strong class="grow center">QR 碼</strong><span class="round-spacer"></span></div>
+  <div class="toolbar wrap">
+    <button id="qrCamera" class="primary">📷 用相機掃描</button>
+    <label class="file-btn">🖼 從照片辨識<input id="qrFile" type="file" accept="image/*" hidden></label>
+  </div>
+  <video id="qrVideo" playsinline muted hidden></video>
+  <div id="qrResult" class="qr-result muted">尚未辨識</div>
+</dialog>
 
 <!-- 頁面編輯 -->
 <dialog id="pageDialog">
@@ -164,14 +303,17 @@
         <option value="none">原圖</option>
       </select>
       <label class="check small"><input type="checkbox" id="pdFingers"> 去除手指</label>
+      <label class="check small"><input type="checkbox" id="pdDewarp"> 彎曲校正</label>
       <button id="pdApply" class="primary">套用</button>
     </div>
     <div class="result-row" id="pdResult"></div>
   </div>
   <div id="pdText" class="pd-pane" hidden>
-    <textarea id="pdOcrText" rows="16" placeholder="尚未辨識"></textarea>
+    <textarea id="pdOcrText" rows="12" placeholder="尚未辨識"></textarea>
+    <label class="small" id="pdTransWrap">譯文<textarea id="pdTransText" rows="8" placeholder="尚未翻譯"></textarea></label>
     <div class="toolbar wrap">
       <button id="pdOcr">重新辨識</button>
+      <button id="pdTranslate">🌐 翻譯此頁</button>
       <button id="pdSaveText" class="primary">儲存文字</button>
       <span class="muted small" id="pdOcrInfo"></span>
     </div>
