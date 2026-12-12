@@ -16,6 +16,7 @@ const APP_SHELL = [
   './js/interp.js',
   './js/app.js',
   './data/index.json',
+  './data/taxonomy.json',
   './data/search-index.json',
   './data/issues.json',
   './data/glossary.json',

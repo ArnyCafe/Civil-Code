@@ -47,6 +47,18 @@
     return global.__LAWS_INDEX__;
   }
 
+  async function loadTaxonomy() {
+    if (global.__TAXONOMY__) return global.__TAXONOMY__;
+    try {
+      if (location.protocol !== 'file:') {
+        const res = await fetch('./data/taxonomy.json');
+        if (res.ok) { global.__TAXONOMY__ = await res.json(); return global.__TAXONOMY__; }
+      }
+      await loadScript('./data/taxonomy.js');
+    } catch (_) {}
+    return global.__TAXONOMY__ || null;
+  }
+
   async function loadSearchIndex() {
     if (global.__SEARCH_INDEX__) return global.__SEARCH_INDEX__;
     if (location.protocol !== 'file:') {
@@ -693,6 +705,7 @@
     escapeHTML,
     loadIndex,
     loadSearchIndex,
+    loadTaxonomy,
     loadLaw,
     loadHistory,
     getCachedArticle,

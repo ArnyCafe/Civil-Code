@@ -1988,3 +1988,30 @@ mark.search-hit {
   font-size: 0.88em;
   font-weight: 600;
 }
+
+/* ===== 六法分類樹（側欄，多層） ===== */
+.tx-group { margin: 0; }
+.tx-group.closed > .tx-list { display: none; }
+.tx-group.closed > .tx-head .cat-chevron,
+.tx-group.closed > .tx-lawrow .tx-kids .cat-chevron { transform: rotate(-90deg); }
+.tx-head {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 7px 14px 7px calc(12px + var(--d, 0) * 14px);
+  font-size: 13px; font-weight: 600; color: var(--text-secondary); text-align: left;
+}
+.tx-head:hover { background: var(--bg-subtle); color: var(--text); }
+.tx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-count { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+.tx-top { border-top: 1px solid var(--border); }
+.tx-top:first-child { border-top: 0; }
+.tx-top > .tx-head { padding-top: 10px; padding-bottom: 10px; font-size: 14px; font-weight: 800; color: var(--text); letter-spacing: .5px; }
+.law-nav-item.tx-law { padding-left: calc(20px + var(--d, 0) * 14px); }
+.tx-lawrow { display: flex; align-items: stretch; }
+.tx-lawrow .law-nav-item { flex: 1; min-width: 0; }
+.tx-kids {
+  flex-shrink: 0; display: flex; align-items: center; gap: 3px;
+  padding: 0 10px; font-size: 11px; color: var(--text-muted); border-left: 1px solid var(--border);
+}
+.tx-kids:hover { background: var(--bg-subtle); color: var(--text); }
+.tx-search-head { padding: 8px 14px; font-size: 12px; color: var(--text-muted); }
+.tx-crumb { padding: 0 14px 6px 23px; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

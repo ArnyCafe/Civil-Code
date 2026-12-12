@@ -41,6 +41,7 @@
     sidebarTab: 'laws',     // 'laws' | 'toc' | 'study'
     studyFilter: 'all',     // 'all' | 'yellow' | 'pink' | 'green' | 'blue' | 'orange' | 'notes' | 'bookmarks' | 'links'
     closedCats: new Set(),
+    navOpen: new Map(),     // 六法分類樹：手動展開/收合狀態（key -> bool）
     openSubs: new Set(),    // 側欄「勞動法規命令」依母法二級分組：已展開的母法 id
 
     // Right Drawer State
@@ -148,7 +149,8 @@
 
     const [indexData, searchIdx] = await Promise.all([
       Engine.loadIndex(),
-      Engine.loadSearchIndex()
+      Engine.loadSearchIndex(),
+      Engine.loadTaxonomy()
     ]);
 
     try {
@@ -158,6 +160,7 @@
 
     app.catalog = indexData.laws || [];
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
+    try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
     app.searchIndex = searchIdx || [];
     for (const row of app.searchIndex) {
       app.titleMap.set(`${row[0]}:${row[1]}`, row[2]);
@@ -290,7 +293,122 @@
     return Array.from(groups.entries()).sort((a, b) => rank(a[0]) - rank(b[0]));
   }
 
+  // ---- 六法分類樹（data/taxonomy.js，依三民六法全書編排，每層約 5～7 項） ----
+  let TX = null;   // { tree, subs, path: Map(lawId -> [群組名...]), count: WeakMap(node -> 法規數) }
+  function taxonomy() {
+    if (TX !== null) return TX;
+    const src = window.__TAXONOMY__;
+    if (!src || !Array.isArray(src.tree) || !app.catalog.length) return null;
+    const kids = new Map();
+    for (const l of app.catalog) if (l.parent && app.lawMap.has(l.parent)) {
+      if (!kids.has(l.parent)) kids.set(l.parent, []);
+      kids.get(l.parent).push(l.id);
+    }
+    const path = new Map();
+    const count = new WeakMap();
+    // 先登記 @ 子法分組與一般子法的路徑，再算數量
+    const place = (nodes, p) => {
+      for (const n of nodes) {
+        if (typeof n === 'string') { const a = p.slice(); path.set(n, a); placeKids(n, a); }
+        else place(n.c, p.concat(n.n));
+      }
+    };
+    const placeKids = (lid, p) => {
+      const name = (app.lawMap.get(lid) || {}).name || lid;
+      if (src.subs && src.subs[lid]) { place(src.subs[lid], p.concat(name)); return; }
+      for (const k of kids.get(lid) || []) if (!path.has(k)) { path.set(k, p.concat(name)); placeKids(k, p.concat(name)); }
+    };
+    place(src.tree, []);
+    const lawCount = (lid) => {
+      let n = 1;
+      if (src.subs && src.subs[lid]) n += nodesCount(src.subs[lid]);
+      else for (const k of kids.get(lid) || []) n += lawCount(k);
+      return n;
+    };
+    const nodesCount = (nodes) => nodes.reduce((n, x) => n + (typeof x === 'string' ? (app.lawMap.has(x) ? lawCount(x) : 0) : groupCount(x)), 0);
+    const groupCount = (g) => { const c = nodesCount(g.c); count.set(g, c); return c; };
+    nodesCount(src.tree);
+    TX = { tree: src.tree, subs: src.subs || {}, kids, path, count, lawCount };
+    return TX;
+  }
+
+  function lawNavButton(law, depth, extra) {
+    const active = app.currentLaw && app.currentLaw.id === law.id ? ' active' : '';
+    const sc = Storage.getLawStudyCount(law.id);
+    const badge = sc > 0 ? `<span class="study-dot" title="已畫線/註解/書籤條數">${sc}</span>` : '';
+    return `
+      <button class="law-nav-item tx-law${active}" style="--d:${depth}" data-open-law="${law.id}">
+        <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}</span>
+        <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${badge}${extra || ''}<span>${law.activeCount}條</span></span>
+      </button>`;
+  }
+
+  function renderTaxonomyTree(tx) {
+    const cur = app.currentLaw && app.currentLaw.id;
+    const curPath = cur && tx.path.get(cur) ? tx.path.get(cur) : [];
+    const parts = [];
+    const isOpen = (key, depth, onPath) => {
+      if (app.navOpen.has(key)) return app.navOpen.get(key);
+      return depth === 0 || onPath;
+    };
+    const emitNodes = (nodes, depth, prefix) => {
+      for (const n of nodes) {
+        if (typeof n === 'string') emitLaw(n, depth, prefix);
+        else emitGroup(n, depth, prefix);
+      }
+    };
+    const emitGroup = (g, depth, prefix) => {
+      const p = prefix.concat(g.n);
+      const key = 'g:' + p.join('/');
+      const onPath = p.every((x, i) => curPath[i] === x);
+      const open = isOpen(key, depth, onPath);
+      parts.push(`<div class="tx-group${open ? '' : ' closed'}${depth === 0 ? ' tx-top' : ''}">
+        <button class="tx-head" style="--d:${depth}" data-tx-toggle="${Engine.escapeHTML(key)}">
+          <span class="cat-chevron">▼</span><span class="tx-name">${Engine.escapeHTML(g.n)}</span><span class="tx-count">${tx.count.get(g) || ''}</span>
+        </button><div class="tx-list">`);
+      emitNodes(g.c, depth + 1, p);
+      parts.push('</div></div>');
+    };
+    const emitLaw = (lid, depth, prefix) => {
+      const law = app.lawMap.get(lid);
+      if (!law) return;
+      const sub = tx.subs[lid];
+      const kids = sub ? null : (tx.kids.get(lid) || []).filter((k) => app.lawMap.has(k));
+      if (!sub && !kids.length) { parts.push(lawNavButton(law, depth)); return; }
+      const p = prefix.concat(law.name);
+      const key = 'l:' + lid;
+      const onPath = cur === lid || p.every((x, i) => curPath[i] === x);
+      const open = isOpen(key, 99, onPath && cur !== lid) || (cur === lid && !app.navOpen.has(key));
+      const n = tx.lawCount(lid) - 1;
+      parts.push(`<div class="tx-group tx-parent${open ? '' : ' closed'}">
+        <div class="tx-lawrow">${lawNavButton(law, depth)}<button class="tx-kids" data-tx-toggle="${key}" title="${open ? '收合' : '展開'}子法（${n} 部）"><span class="cat-chevron">▼</span>${n}</button></div>
+        <div class="tx-list">`);
+      if (sub) emitNodes(sub, depth + 1, p);
+      else for (const k of kids) emitLaw(k, depth + 1, p);
+      parts.push('</div></div>');
+    };
+    emitNodes(tx.tree, 0, []);
+    return parts.join('');
+  }
+
   function renderLawsList() {
+    const tx = taxonomy();
+    const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
+    if (tx && !q0) { elSidebarBody.innerHTML = renderTaxonomyTree(tx); return; }
+    if (tx && q0) {
+      const hits = app.catalog.filter((law) => `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${law.category}`.toLowerCase().includes(q0));
+      elSidebarBody.innerHTML = hits.length
+        ? `<div class="tx-search-head">找到 ${hits.length} 部</div>` + hits.map((law) => {
+            const p = tx.path.get(law.id) || [];
+            return `<div class="tx-hit">${lawNavButton(law, 0)}<div class="tx-crumb">${Engine.escapeHTML(p.join(' › '))}</div></div>`;
+          }).join('')
+        : '<div class="empty-hint">找不到符合的法規名稱</div>';
+      return;
+    }
+    renderLawsListByCategory();
+  }
+
+  function renderLawsListByCategory() {
     const q = (elSidebarLawFilter.value || '').trim().toLowerCase();
     const grouped = new Map();
     CATEGORY_ORDER.forEach((c) => grouped.set(c, []));
@@ -1915,6 +2033,14 @@
         if (app.closedCats.has(cat)) app.closedCats.delete(cat);
         else app.closedCats.add(cat);
         catBtn.closest('.cat-group').classList.toggle('closed');
+        return;
+      }
+      const txBtn = e.target.closest('[data-tx-toggle]');
+      if (txBtn) {
+        const g = txBtn.closest('.tx-group');
+        g.classList.toggle('closed');
+        app.navOpen.set(txBtn.dataset.txToggle, !g.classList.contains('closed'));
+        try { localStorage.setItem('sixlaws_navOpen', JSON.stringify([...app.navOpen])); } catch (_) {}
         return;
       }
       const subBtn = e.target.closest('[data-toggle-sub]');
