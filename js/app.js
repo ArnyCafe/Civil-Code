@@ -686,7 +686,7 @@
     try {
       const law = await Engine.loadLaw(lawId);
       navListPush('sixlaws_recentLaws', lawId, 6);
-      if (lawId === 'civil' && window.SixLawsForeign) await SixLawsForeign.loadMap();
+      if ((lawId === 'civil' || lawId === 'labor_std') && window.SixLawsForeign) await SixLawsForeign.loadMap(lawId);
       if (window.SixLawsBook) await SixLawsBook.loadLaw(lawId);
       if (window.SixLawsInterp) {
         if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
@@ -1432,8 +1432,8 @@
 
   async function renderForeignTab() {
     let key = app.activeInspectorKey;
-    if (!key || !key.startsWith('civil:')) {
-      elDrawerBody.innerHTML = '<div class="empty-hint">比較法對照目前整理《民法》與德國 BGB、瑞士 OR／ZGB 之對應條文。請在民法條文下方點「🇩🇪 比較法」。</div>' +
+    if (!key || !(key.startsWith('civil:') || key.startsWith('labor_std:'))) {
+      elDrawerBody.innerHTML = '<div class="empty-hint">比較法對照目前整理《民法》與德國 BGB、瑞士 OR／ZGB，以及《勞動基準法》與日本労働基準法、韓國勤勞基準法之對應條文。請在條文下方點「比較法」。</div>' +
         (window.SixLawsForeign ? await SixLawsForeign.panelHTML('civil', '', '') : '');
       return;
     }
