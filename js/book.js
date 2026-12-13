@@ -93,7 +93,7 @@
         const xs = e.fk.filter((x) => x.k === kind);
         if (!xs.length) continue;
         h += `<div class="fk-kind">【${kind}】</div><ol class="bk-notes fk-list">` + xs.map((x) => {
-          const head = `<span class="bk-src fk-no">${esc(x.no)}${x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
+          const head = `<span class="bk-src fk-no">${esc(x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
           const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
           const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
           return `<li>${head}${warn}<div class="fk-t">${body}</div></li>`;
