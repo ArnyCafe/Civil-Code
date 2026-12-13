@@ -1,0 +1,1 @@
+window.__BOOK__=window.__BOOK__||{};window.__BOOK__["labor_union"]={"37":{"ref":["（工會會員人數）工會11；（工會之合併或分立）工會38。"]}};

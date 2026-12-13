@@ -1,0 +1,1 @@
+window.__BOOK__=window.__BOOK__||{};window.__BOOK__["law_k0090001"]={"26":{"notes":[{"t":"參見憲法第15條。","src":"釋字第510號","n":510,"ok":1,"see":1}]}};
