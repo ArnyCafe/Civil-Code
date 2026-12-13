@@ -3988,5 +3988,11 @@
     }, true);
   }
 
+  window.SixLawsApp = {
+    currentLawId: () => (app.currentLaw ? app.currentLaw.id : null),
+    openLaw: (lid, aid) => openLaw(lid, aid),
+    lawName: (lid) => ((app.lawMap.get(lid) || {}).name || lid)
+  };
+
   init();
 })();
