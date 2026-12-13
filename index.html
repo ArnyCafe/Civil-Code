@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v64">
+  <meta name="app-build" content="v65">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -36,7 +36,7 @@
         type="search"
         id="omniSearch"
         class="omni-search"
-        placeholder="速查：民184、釋字748、名詞、多關鍵字 (⌘K)"
+        placeholder="速查：民184、釋字748、多關鍵字 (⌘K)"
         autocomplete="off"
         spellcheck="false"
       >
@@ -107,7 +107,7 @@
             <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
             <button class="toggle-pill active" id="btnToggleDeleted" title="顯示或隱藏已刪除條文">隱藏刪除</button>
             <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
-            <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識／名詞按鈕">⚖️ 判解列</button>
+            <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 判解列</button>
             </div>
           </details>
           <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
@@ -192,7 +192,6 @@
     <span class="dot-row" id="hlPopoverDots"></span>
     <button class="hl-popover-btn" id="btnHlAndNote">📝 加註解</button>
     <button class="hl-popover-btn" id="btnHlSticky">📌 便利貼</button>
-    <button class="hl-popover-btn" id="btnHlTerm">📖 名詞</button>
     <button class="hl-popover-btn" id="btnHlCopy">複製</button>
   </div>
 
@@ -201,7 +200,6 @@
     <span class="dot-row scroll" id="touchHlDots"></span>
     <button class="hl-popover-btn" id="btnTouchHlNote">📝 註解</button>
     <button class="hl-popover-btn" id="btnTouchHlSticky">📌 便利貼</button>
-    <button class="hl-popover-btn" id="btnTouchHlTerm">📖 名詞</button>
     <button class="hl-popover-btn" id="btnTouchHlCancel">取消</button>
   </div>
 
@@ -238,17 +236,6 @@
         </div>
       </div>
       <div class="setting-desc" style="margin:-8px 0 12px;">「墨水屏」為電子紙閱讀器的簡化版：純黑白高對比、關閉陰影與動畫，法規清單只保留國家考試命題涉及的法律（約七十部，可隨時切回完整清單）。</div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-label">條文排列方向</div>
-          <div class="setting-desc">直式：條文由上而下、由右而左排列，如傳統直排六法；每條可左右捲動</div>
-        </div>
-        <div class="seg-group" id="segWriting">
-          <button class="seg-btn" data-val="horizontal">橫式</button>
-          <button class="seg-btn" data-val="vertical">直式</button>
-        </div>
-      </div>
 
       <div class="setting-row">
         <div>
@@ -298,14 +285,6 @@
           <div class="setting-desc">多項條文自動標示項次，方便記憶與作答引用</div>
         </div>
         <input type="checkbox" id="chkParaNums" checked style="width:20px;height:20px;">
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-label">條文中標示名詞解釋</div>
-          <div class="setting-desc">以虛線標出收錄的法律名詞，點一下即顯示解釋</div>
-        </div>
-        <input type="checkbox" id="chkShowTerms" checked style="width:20px;height:20px;">
       </div>
 
       <div class="setting-block">
@@ -473,9 +452,8 @@
   <input type="file" id="imageFileInput" accept="image/*" style="display:none;">
 
   <!-- Glossary popover -->
-  <div class="term-popover" id="termPopover"></div>
 
-  <!-- Modal: generic text form (問題意識 / 名詞 / 判解筆記) -->
+  <!-- Modal: generic text form (問題意識 / 判解筆記) -->
   <div class="modal-backdrop" id="formModal">
     <div class="modal-card">
       <div class="modal-head">

@@ -77,7 +77,7 @@
     editingTitleTarget: null,
 
     // Study panels (判解 / 問題意識 / 名詞)
-    openStudy: new Map(),   // artKey -> 'rulings' | 'issues' | 'terms'
+    openStudy: new Map(),   // artKey -> 'rulings' | 'issues'
     rulingFilter: new Map(),
     hideAbolished: true,
     insertTarget: null,     // artKey for insert menu
@@ -168,7 +168,6 @@
 
     try {
       await Promise.all([Study.loadStudyBase(), Exams.loadRefs(), Exams.loadIndex()]);
-      Study.rebuildTermIndex(Storage.state.userTerms);
     } catch (_) {}
 
     app.catalog = indexData.laws || [];
@@ -202,10 +201,6 @@
     const s = Storage.getSettings();
     const prevTheme = document.documentElement.getAttribute('data-theme');
     document.documentElement.setAttribute('data-theme', s.theme || 'paper');
-    document.documentElement.setAttribute('data-writing', s.writing === 'vertical' ? 'vertical' : 'horizontal');
-    document.querySelectorAll('#segWriting .seg-btn').forEach((b) =>
-      b.classList.toggle('active', b.dataset.val === (s.writing === 'vertical' ? 'vertical' : 'horizontal'))
-    );
     if (prevTheme && prevTheme !== (s.theme || 'paper') && (prevTheme === 'eink' || s.theme === 'eink')) {
       app.einkShowAll = false;
       ensureEinkLaws().then(() => { if (app.sidebarTab === 'laws') renderSidebar(); });
@@ -224,7 +219,6 @@
     $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
     elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
     elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
-    $('chkShowTerms').checked = s.showTerms !== false;
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
     $('chkParaNums').checked = !!s.showParaNums;
@@ -912,7 +906,6 @@
     const minIndent = law.chapters && law.chapters.length
       ? Math.min(...law.chapters.map((c) => c.indent))
       : 0;
-    const indentRank = [...new Set(items.filter((x) => x.t === 'C').map((x) => x.i))].sort((a, b) => a - b);
 
     for (let i = app.renderedCount; i < end; i++) {
       const it = items[i];
@@ -920,7 +913,6 @@
         const div = document.createElement('div');
         div.className = 'chapter-heading' + (it.i > minIndent + 1 ? ' indent-deep' : '');
         div.dataset.itemIdx = i;
-        div.dataset.lv = Math.max(0, Math.min(4, indentRank.indexOf(it.i)));
         div.textContent = it.x;
         frag.appendChild(div);
       } else {
@@ -999,25 +991,6 @@
     }).join('');
   }
 
-  // 直式用：條號阿拉伯數字轉國字（第 425-1 條 → 第四百二十五條之一），仿三民六法
-  function zhInt(n) {
-    const d = '〇一二三四五六七八九', u = ['', '十', '百', '千'];
-    if (!(n > 0) || n >= 10000) return String(n);
-    const ds = String(n).split('').map(Number); let out = '', zero = false;
-    ds.forEach((v, i) => {
-      const pos = ds.length - 1 - i;
-      if (v === 0) { zero = true; return; }
-      if (zero && out) out += '零';
-      zero = false; out += d[v] + u[pos];
-    });
-    return out.replace(/^一十/, '十');
-  }
-  function zhArticleNo(no) {
-    return String(no || '').replace(/\s+/g, '').replace(/(\d+)-(\d+)/g, (m, a, b) => `${a}之${b}`)
-      .replace(/(\d+)/g, (m) => zhInt(Number(m)))
-      .replace(/^(第[^條之]*)之([^條]*)條$/, '$1條之$2');
-  }
-
   function buildArticleCardElement(lawId, art, itemIdx) {
     const key = `${lawId}:${art.id}`;
     const s = Storage.getSettings();
@@ -1059,8 +1032,7 @@
         artKey: key
       });
     } else {
-      const terms = s.showTerms !== false ? Study.findTerms(art.c) : [];
-      bodyHTML = Engine.renderArticleBodyHTML(art.c, art.r || [], highlights, s.showParaNums, terms);
+      bodyHTML = Engine.renderArticleBodyHTML(art.c, art.r || [], highlights, s.showParaNums);
     }
 
     const attachments = Storage.listFor('attachments', key);
@@ -1157,7 +1129,7 @@
     card.innerHTML = `
       <div class="article-header">
         <div class="article-id-group">
-          <span class="article-no"><span class="no-h">${Engine.escapeHTML(art.no)}</span><span class="no-v">${Engine.escapeHTML(zhArticleNo(art.no))}</span></span>
+          <span class="article-no">${Engine.escapeHTML(art.no)}</span>
           ${art.att ? '<span class="article-att" title="本條文有附件（附表、圖式或書表），請點選法規名稱旁的原始網址查閱">📎附件</span>' : ''}
           ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
         </div>
@@ -1974,18 +1946,6 @@
       `);
     }
 
-    // 1b. 名詞解釋
-    if (q.length >= 2) {
-      const tHits = Study.allTerms().filter((g) => g.t.includes(q) || (g.al || []).some((a) => a.includes(q))).slice(0, 5);
-      const uHits = Object.keys(Storage.state.userTerms).filter((t) => t.includes(q) && !tHits.some((g) => g.t === t)).slice(0, 3);
-      if (tHits.length || uHits.length) {
-        sections.push('<div class="search-group-title">📖 名詞解釋</div>' + [...tHits.map((g) => [g.t, g.d]), ...uHits.map((t) => [t, Storage.state.userTerms[t].def])].map(([t, d]) => `
-          <button class="search-item" data-search-term="${Engine.escapeHTML(t)}" data-term="${Engine.escapeHTML(t)}">
-            <div class="search-item-head"><span class="search-item-law">${Engine.highlightQueryHTML(t, [q.toLowerCase()])}</span></div>
-            <div class="search-item-snippet">${Engine.escapeHTML((d || '').slice(0, 70))}${(d || '').length > 70 ? '…' : ''}</div>
-          </button>`).join(''));
-      }
-    }
     if (/釋|憲判|字第|大字|判例|號|台上|台抗|台非/.test(q)) {
       sections.push('<div id="rulingSearchSlot"><div class="search-group-title">⚖️ 判解字號（搜尋中…）</div></div>');
       Study.loadRulingIndex().then((idx) => {
@@ -2441,12 +2401,6 @@
       elOmniSearch.focus();
     });
     elSearchDropdown.addEventListener('click', (e) => {
-      const termItem = e.target.closest('[data-search-term]');
-      if (termItem) {
-        showTermPopover(termItem);
-        elSearchDropdown.classList.remove('open');
-        return;
-      }
       const go = e.target.closest('[data-search-go]');
       if (go) {
         const [lid, aid] = go.dataset.searchGo.split(':');
@@ -2473,7 +2427,6 @@
         hideSelectionUI();
         hideEditHighlightPopover();
         $('insertMenu').classList.remove('open');
-        $('termPopover').classList.remove('open');
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
       }
     });
@@ -2498,10 +2451,6 @@
       // Attachments (手繪圖 / 心智圖 / 圖片)
       const attTile = e.target.closest('[data-open-att]');
       if (attTile) { openAttachment(attTile.dataset.artKey, attTile.dataset.openAtt, attTile.dataset.attType); return; }
-
-      // Glossary term
-      const term = e.target.closest('.gl-term');
-      if (term && window.getSelection().isCollapsed && !e.target.closest('mark.hl')) { showTermPopover(term); return; }
 
       // Cross-reference link click -> Open Split Peek Drawer
       const xref = e.target.closest('a.xref-link');
@@ -2842,12 +2791,6 @@
       Storage.updateSettings({ theme: btn.dataset.val });
       applySettingsToDOM();
     });
-    $('segWriting').addEventListener('click', (e) => {
-      const btn = e.target.closest('.seg-btn');
-      if (!btn) return;
-      Storage.updateSettings({ writing: btn.dataset.val });
-      applySettingsToDOM();
-    });
     $('segFont').addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
       if (!btn) return;
@@ -2897,7 +2840,7 @@
         if (l.rulingCount) urls.push(`./data/rulings/${l.id}.json`);
         if (l.regs) urls.push(`./data/regs/${l.id}.json`);
       });
-      urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './data/glossary.json', './docs/guide/index.html');
+      urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './docs/guide/index.html');
       urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
       urls.push('./data/interp/labor_std.json', './data/interp/basis.json');
       if (reg.active) {
@@ -2931,7 +2874,6 @@
           const parsed = JSON.parse(reader.result);
           Storage.mergeIncoming(parsed, 'merge');
           await Storage.importAttachments(parsed);
-          Study.rebuildTermIndex(Storage.state.userTerms);
           Palette.setLabels(Storage.getSettings().colorLabels);
           renderColorDots();
           applySettingsToDOM();
@@ -2961,7 +2903,6 @@
     $('btnLocalSyncNow').addEventListener('click', async () => {
       try {
         await Storage.syncWithLocalServer();
-        Study.rebuildTermIndex(Storage.state.userTerms);
         Palette.setLabels(Storage.getSettings().colorLabels);
         renderColorDots();
         applySettingsToDOM();
@@ -3017,7 +2958,6 @@
     const rg = art.rg || 0;
     const ri = art.ri || 0;
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
-    const tc = Study.termsForArticle(art.c, key).length;
     const ec = Exams.countFor(key);
     const ic = window.SixLawsInterp ? SixLawsInterp.countFor(lawId, art.id) : 0;
     const rgc = window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0;
@@ -3026,14 +2966,13 @@
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
     const fx = window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
     const bk = window.SixLawsBook ? SixLawsBook.countFor(lawId, art.id) : 0;
-    if (!rc && !iq && !tc && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
+    if (!rc && !iq && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 參照・判解', bk) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題意識', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
-      ${tc ? chip('terms', '📖 名詞', tc) : ''}
       ${ic ? chip('interp', '🏛 函釋', ic) : ''}
       ${rgc ? chip('regs', '📜 命令', rgc) : ''}
       ${ec ? chip('exams', '📝 考題', ec) : ''}
@@ -3061,7 +3000,6 @@
       });
     }
     if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
-    if (panel === 'terms') return Study.renderTermsHTML(art.c, keyLabel, key);
     if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
     if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
@@ -3100,10 +3038,9 @@
     const art = law._artMap.get(artId);
     if (!art) return;
     const title = getDisplayTitle(lawId, artId, art.ti);
-    const [r, i, t] = await Promise.all([
+    const [r, i] = await Promise.all([
       studyPanelInner(lawId, art, key, 'rulings'),
-      studyPanelInner(lawId, art, key, 'issues'),
-      studyPanelInner(lawId, art, key, 'terms')
+      studyPanelInner(lawId, art, key, 'issues')
     ]);
     elDrawerBody.innerHTML = `
       <div style="margin-bottom:10px;">
@@ -3113,9 +3050,7 @@
       <div class="section-heading"><span>💡 問題意識</span></div>
       <div class="study-panel-body" data-panel-kind="issues" data-art-key="${key}">${i}</div>
       <div class="section-heading"><span>⚖️ 判解（憲法法庭・釋字・大法庭・判例）</span></div>
-      <div class="study-panel-body" data-panel-kind="rulings" data-art-key="${key}">${r}</div>
-      <div class="section-heading"><span>📖 名詞解釋</span></div>
-      <div class="study-panel-body" data-panel-kind="terms" data-art-key="${key}">${t}</div>`;
+      <div class="study-panel-body" data-panel-kind="rulings" data-art-key="${key}">${r}</div>`;
   }
 
   /** Shared click handling inside study panels (inline cards and drawer). */
@@ -3164,8 +3099,6 @@
       if (confirm('刪除這則問題意識？')) { Storage.removeFrom('userIssues', key, delIssue.dataset.uissueDel); refresh(); }
       return true;
     }
-    const termEd = e.target.closest('[data-term-edit]');
-    if (termEd) { openTermForm(termEd.dataset.termEdit); return true; }
     return false;
   }
 
@@ -3189,22 +3122,6 @@
     });
   }
 
-  function openTermForm(term, presetDef = '') {
-    const g = Study.getTerm(term);
-    openForm({
-      title: '名詞解釋', sub: g && g.d ? `收錄解釋：${g.d}` : '自訂名詞（會在所有條文中以虛線標示）',
-      l1: '名詞', v1: term, l2: '我的解釋（留空即刪除自訂解釋）', v2: (Storage.state.userTerms[term] && Storage.state.userTerms[term].def) || presetDef,
-      onSave: (v1, v2) => {
-        const t = v1.trim();
-        if (!t) return;
-        Storage.setUserTerm(t, v2);
-        Study.rebuildTermIndex(Storage.state.userTerms);
-        rerenderVisibleCards();
-        showToast(v2.trim() ? `已儲存名詞「${t}」` : `已移除自訂名詞「${t}」`);
-      }
-    });
-  }
-
   function openForm({ title, sub = '', l1 = '', v1 = '', l2 = '', v2 = '', single = false, onSave }) {
     $('formModalTitle').textContent = title;
     $('formModalSub').textContent = sub;
@@ -3217,30 +3134,6 @@
     app.formHandler = onSave;
     openModal('formModal');
     setTimeout(() => $('formInput1').focus(), 60);
-  }
-
-  function rerenderVisibleCards() {
-    elReadingContainer.querySelectorAll('.article-card').forEach((c) => rerenderArticleCard(c.dataset.lawId, c.dataset.artId));
-  }
-
-  function showTermPopover(el) {
-    const term = el.dataset.term;
-    const g = Study.getTerm(term);
-    const pop = $('termPopover');
-    const refs = g && g.a && g.a.length ? `<div class="term-refs">${g.a.map((k) => `<a class="xref-link" data-law="${k.split(':')[0]}" data-art="${k.split(':')[1]}" href="#${k}">${Engine.escapeHTML(keyLabel(k))}</a>`).join(' ')}</div>` : '';
-    pop.innerHTML = `
-      <div class="term-h">📖 ${Engine.escapeHTML(g ? g.t : term)}</div>
-      ${g && g.d ? `<div class="term-d">${Engine.escapeHTML(g.d)}</div>` : ''}
-      ${g && g.ud ? `<div class="term-d mine">✍️ ${Engine.escapeHTML(g.ud)}</div>` : ''}
-      ${refs}
-      <div style="text-align:right;margin-top:6px;"><button class="hl-popover-btn" data-term-edit="${Engine.escapeHTML(g ? g.t : term)}">✎ 我的解釋</button></div>`;
-    const r = el.getBoundingClientRect();
-    pop.classList.add('open');
-    const w = pop.offsetWidth || 300;
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
-    let top = r.bottom + 8;
-    if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(60, r.top - pop.offsetHeight - 8);
-    pop.style.top = `${top}px`;
   }
 
   // ---- Sidebar: 判解索引（大法庭裁定＋判解字號搜尋） ----
@@ -3945,10 +3838,6 @@
       Storage.updateSettings({ showStudyChips: Storage.getSettings().showStudyChips === false });
       applySettingsToDOM();
     });
-    $('chkShowTerms').addEventListener('change', (e) => {
-      Storage.updateSettings({ showTerms: e.target.checked });
-      rerenderVisibleCards();
-    });
 
     // Color label editor
     $('btnSettingsModal').addEventListener('click', renderColorLabelGrid);
@@ -3968,13 +3857,6 @@
     });
     document.addEventListener('mousedown', (e) => {
       if (!e.target.closest('#insertMenu') && !e.target.closest('[data-action="insert"]') && !e.target.closest('[data-drawer-insert]')) $('insertMenu').classList.remove('open');
-      if (!e.target.closest('#termPopover') && !e.target.closest('.gl-term')) $('termPopover').classList.remove('open');
-    });
-    $('termPopover').addEventListener('click', (e) => {
-      const x = e.target.closest('a.xref-link');
-      if (x) { e.preventDefault(); $('termPopover').classList.remove('open'); peekArticle(x.dataset.law, x.dataset.art); return; }
-      const ed = e.target.closest('[data-term-edit]');
-      if (ed) { $('termPopover').classList.remove('open'); openTermForm(ed.dataset.termEdit); }
     });
 
     $('imageFileInput').addEventListener('change', async (e) => {
@@ -4023,7 +3905,7 @@
       if (h) h($('formInput1').value, $('formInput2').value);
     });
 
-    // Selection → sticky / glossary term
+    // Selection → sticky
     const selToSticky = () => {
       if (!app.pendingSel) return;
       const { lawId, artId, text } = app.pendingSel;
@@ -4031,17 +3913,8 @@
       hideSelectionUI();
       addSticky(`${lawId}:${artId}`, `「${text}」\n`);
     };
-    const selToTerm = () => {
-      if (!app.pendingSel) return;
-      const t = app.pendingSel.text.trim().slice(0, 20);
-      window.getSelection().removeAllRanges();
-      hideSelectionUI();
-      openTermForm(t);
-    };
     $('btnHlSticky').addEventListener('click', selToSticky);
     $('btnTouchHlSticky').addEventListener('click', selToSticky);
-    $('btnHlTerm').addEventListener('click', selToTerm);
-    $('btnTouchHlTerm').addEventListener('click', selToTerm);
 
     // Drawer: study tab clicks
     elDrawerBody.addEventListener('click', (e) => {

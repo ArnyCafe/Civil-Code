@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-v64';
+const CACHE_NAME = 'six-laws-v65';
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,7 +28,6 @@ const APP_SHELL = [
   './docs/fanli.html',
   './data/search-index.json',
   './data/issues.json',
-  './data/glossary.json',
   './data/grand.json',
   './data/exams/index.json',
   './data/exams/refs.json',
