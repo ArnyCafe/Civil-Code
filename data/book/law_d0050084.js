@@ -1,0 +1,1 @@
+window.__BOOK__=window.__BOOK__||{};window.__BOOK__["law_d0050084"]={"6":{"notes":[{"t":"參見憲法第7條。","src":"釋字第398號","n":398,"ok":1,"see":1}]}};
