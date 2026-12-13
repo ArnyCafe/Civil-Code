@@ -912,6 +912,7 @@
     const minIndent = law.chapters && law.chapters.length
       ? Math.min(...law.chapters.map((c) => c.indent))
       : 0;
+    const indentRank = [...new Set(items.filter((x) => x.t === 'C').map((x) => x.i))].sort((a, b) => a - b);
 
     for (let i = app.renderedCount; i < end; i++) {
       const it = items[i];
@@ -919,6 +920,7 @@
         const div = document.createElement('div');
         div.className = 'chapter-heading' + (it.i > minIndent + 1 ? ' indent-deep' : '');
         div.dataset.itemIdx = i;
+        div.dataset.lv = Math.max(0, Math.min(4, indentRank.indexOf(it.i)));
         div.textContent = it.x;
         frag.appendChild(div);
       } else {
@@ -995,6 +997,25 @@
         </div>
       `;
     }).join('');
+  }
+
+  // 直式用：條號阿拉伯數字轉國字（第 425-1 條 → 第四百二十五條之一），仿三民六法
+  function zhInt(n) {
+    const d = '〇一二三四五六七八九', u = ['', '十', '百', '千'];
+    if (!(n > 0) || n >= 10000) return String(n);
+    const ds = String(n).split('').map(Number); let out = '', zero = false;
+    ds.forEach((v, i) => {
+      const pos = ds.length - 1 - i;
+      if (v === 0) { zero = true; return; }
+      if (zero && out) out += '零';
+      zero = false; out += d[v] + u[pos];
+    });
+    return out.replace(/^一十/, '十');
+  }
+  function zhArticleNo(no) {
+    return String(no || '').replace(/\s+/g, '').replace(/(\d+)-(\d+)/g, (m, a, b) => `${a}之${b}`)
+      .replace(/(\d+)/g, (m) => zhInt(Number(m)))
+      .replace(/^(第[^條之]*)之([^條]*)條$/, '$1條之$2');
   }
 
   function buildArticleCardElement(lawId, art, itemIdx) {
@@ -1136,7 +1157,7 @@
     card.innerHTML = `
       <div class="article-header">
         <div class="article-id-group">
-          <span class="article-no">${Engine.escapeHTML(art.no)}</span>
+          <span class="article-no"><span class="no-h">${Engine.escapeHTML(art.no)}</span><span class="no-v">${Engine.escapeHTML(zhArticleNo(art.no))}</span></span>
           ${art.att ? '<span class="article-att" title="本條文有附件（附表、圖式或書表），請點選法規名稱旁的原始網址查閱">📎附件</span>' : ''}
           ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
         </div>
