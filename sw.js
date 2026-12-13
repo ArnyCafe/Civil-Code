@@ -1,10 +1,13 @@
-const CACHE_NAME = 'six-laws-v37';
+const CACHE_NAME = 'six-laws-v38';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './css/app.css',
   './css/notes.css',
+  './fonts/NotoSerifTC-400.woff2',
+  './fonts/NotoSerifTC-600.woff2',
+  './fonts/NotoSerifTC-700.woff2',
   './js/palette.js',
   './js/attach.js',
   './js/storage.js',
@@ -15,6 +18,8 @@ const APP_SHELL = [
   './js/exams.js',
   './js/interp.js',
   './js/foreign.js',
+  './js/book.js',
+  './data/book/index.json',
   './js/app.js',
   './data/compare/foreign_map.json',
   './data/index.json',

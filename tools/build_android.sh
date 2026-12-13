@@ -17,7 +17,7 @@ trap 'rm -rf "$B"' EXIT
 
 # 1. 網頁資源（https 模式只讀 .json，不需 data 內的 .js 雙胞胎；不含 service worker）
 mkdir -p "$B/assets/web"
-for f in index.html manifest.json css js icons docs; do cp -R "$ROOT/$f" "$B/assets/web/"; done
+for f in index.html manifest.json css js icons docs fonts; do cp -R "$ROOT/$f" "$B/assets/web/"; done
 (cd "$ROOT" && find data -type f -name '*.json' -print0 | while IFS= read -r -d '' f; do
   mkdir -p "$B/assets/web/$(dirname "$f")"; cp "$f" "$B/assets/web/$f"; done)
 

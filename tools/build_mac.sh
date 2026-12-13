@@ -12,7 +12,7 @@ cp "$ROOT/mac/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/mac/launch" "$APP/Contents/MacOS/launch"
 cp "$ROOT/mac/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-for f in index.html manifest.json sw.js server.py css js data icons docs; do
+for f in index.html manifest.json sw.js server.py css js data icons docs fonts; do
   cp -R "$ROOT/$f" "$APP/Contents/Resources/web/"
 done
 cp "$ROOT/mac/一鍵安裝到應用程式.command" "$ROOT/mac/製作安裝程式pkg.command" \
