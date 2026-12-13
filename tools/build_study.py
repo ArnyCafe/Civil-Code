@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """
-整合「判解・大法庭・問題意識・名詞解釋」學習資料，並把各條統計寫回法規檔。
+整合「判解・大法庭・問題意識」學習資料，並把各條統計寫回法規檔。
 
 輸入：
   data/laws/<id>.json                 法規條文（由原六法全書資料而來）
   data/rulings/<id>.json              各條相關判解（tools/fetch_rulings_all.py 抓取）
   data-src/grand_raw.json             大法庭裁定原始資料（tools/fetch_grand.py 抓取，可省略）
   data-src/issues.json                編者整理的問題意識 { "lawId:artId": [ {q, a, tag} ] }
-  data-src/glossary.json              名詞解釋 [ {t, d, a:[lawId:artId], al:[別名]} ]
 輸出：
   data/rulings/<id>.json(.js)         加上 ty=G 大法庭裁定、imp 重要標記
   data/grand.json(.js)                大法庭裁定索引
   data/ruling-index.json(.js)         判解字號 → 條文 對照（搜尋用）
-  data/issues.json(.js)、data/glossary.json(.js)
+  data/issues.json(.js)
   data/laws/<id>.json(.js)            每條加上 rc（判解數）、ri（重要數）、rg（大法庭數）
   data/index.json(.js)                每部法規加上 rulingCount
 
@@ -245,15 +244,9 @@ def main():
         print("警告：問題意識條號不存在：", bad[:20])
     jsave(os.path.join(D, "issues.json"), issues, "__ISSUES__")
 
-    glossary = jload(os.path.join(SRC, "glossary.json"), []) or []
-    for g in glossary:
-        g["a"] = [k for k in g.get("a", []) if k in valid]
-    glossary.sort(key=lambda g: g["t"])
-    jsave(os.path.join(D, "glossary.json"), glossary, "__GLOSSARY__")
-
     n_r = sum(rcounts.values())
     print(f"判解 {n_r} 筆（{len(rindex)} 索引）、大法庭 {len(grand)} 則（對應 {len(grand_by_art)} 條）、"
-          f"問題意識 {sum(len(v) for v in issues.values())} 則／{len(issues)} 條、名詞 {len(glossary)} 個")
+          f"問題意識 {sum(len(v) for v in issues.values())} 則／{len(issues)} 條")
 
 
 if __name__ == "__main__":

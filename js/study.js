@@ -1,15 +1,11 @@
 /* ==========================================================================
    SixLawsStudy - 判解（憲法法庭判決、大法官解釋、大法庭裁定、判例）、
-   問題意識、名詞解釋的資料載入與畫面產生
+   問題意識的資料載入與畫面產生
    ========================================================================== */
 (function (global) {
   const rulingCache = new Map();
   const rulingPromises = new Map();
   let issues = null;      // { "lawId:artId": [ { q, a, tag } ] }
-  let glossary = null;    // [ { t, d, a: [keys], al: [alias] } ]
-  let termIndex = null;   // Map term/alias -> entry
-  let termRegex = null;
-  let termsByArt = null;  // Map "lawId:artId" -> [entry]
   let grandList = null;
   let rulingIndex = null;
 
@@ -59,13 +55,7 @@
   }
 
   async function loadStudyBase() {
-    const [iss, glo] = await Promise.all([
-      loadData('./data/issues.json', './data/issues.js', '__ISSUES__'),
-      loadData('./data/glossary.json', './data/glossary.js', '__GLOSSARY__')
-    ]);
-    issues = iss || {};
-    glossary = glo || [];
-    rebuildTermIndex({});
+    issues = (await loadData('./data/issues.json', './data/issues.js', '__ISSUES__')) || {};
   }
 
   async function loadGrand() {
@@ -80,61 +70,6 @@
     return rulingIndex;
   }
 
-  function rebuildTermIndex(userTerms) {
-    termIndex = new Map();
-    for (const g of glossary || []) {
-      termIndex.set(g.t, g);
-      for (const al of g.al || []) if (!termIndex.has(al)) termIndex.set(al, g);
-    }
-    for (const [t, v] of Object.entries(userTerms || {})) {
-      const base = termIndex.get(t);
-      termIndex.set(t, { ...(base || {}), t: base ? base.t : t, d: base ? base.d : '', ud: v.def, user: true, a: base ? base.a : [] });
-    }
-    termsByArt = new Map();
-    for (const g of glossary || []) {
-      for (const k of g.a || []) {
-        if (!termsByArt.has(k)) termsByArt.set(k, []);
-        termsByArt.get(k).push(g);
-      }
-    }
-    const keys = Array.from(termIndex.keys()).filter((k) => k.length >= 2).sort((a, b) => b.length - a.length);
-    termRegex = keys.length ? new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
-  }
-
-  /** Return [[start, end, term]] for first occurrence of each glossary term in text. */
-  function findTerms(text) {
-    if (!termRegex || !text) return [];
-    const out = [];
-    const seen = new Set();
-    termRegex.lastIndex = 0;
-    let m;
-    while ((m = termRegex.exec(text)) !== null) {
-      const entry = termIndex.get(m[0]);
-      const canon = entry ? entry.t : m[0];
-      if (seen.has(canon)) continue;
-      seen.add(canon);
-      out.push([m.index, m.index + m[0].length, m[0]]);
-    }
-    return out;
-  }
-
-  function getTerm(t) { return termIndex ? termIndex.get(t) : null; }
-
-  /** Canonical term names relevant to an article: those in its text, then those the glossary links to it. */
-  function termsForArticle(text, key) {
-    const out = [];
-    const seen = new Set();
-    for (const [, , t] of findTerms(text)) {
-      const g = getTerm(t);
-      const c = g ? g.t : t;
-      if (!seen.has(c)) { seen.add(c); out.push(c); }
-    }
-    for (const g of (termsByArt && key && termsByArt.get(key)) || []) {
-      if (!seen.has(g.t)) { seen.add(g.t); out.push(g.t); }
-    }
-    return out;
-  }
-  function allTerms() { return glossary || []; }
   function getIssues(key) { return (issues && issues[key]) || []; }
 
   function isImportant(r) {
@@ -226,35 +161,17 @@
       <button class="btn-secondary" data-uissue-add="1" style="margin-top:6px;">＋ 新增我的問題意識</button>`;
   }
 
-  function renderTermsHTML(text, labelFn, key) {
-    const lbl = labelFn || ((k) => k);
-    const found = termsForArticle(text, key);
-    if (!found.length) return '<div class="empty-hint" style="padding:10px;">本條未收錄名詞解釋，可選取文字後點「📖 名詞」自行新增。</div>';
-    return found.map((t) => {
-      const g = getTerm(t);
-      return `<div class="term-item"><div class="term-h">📖 ${esc(g ? g.t : t)}${g && g.user ? ' <span class="r-imp">自訂</span>' : ''}<button class="art-btn" data-term-edit="${esc(g ? g.t : t)}" title="編輯我的解釋">✎</button></div>
-        ${g && g.d ? `<div class="term-d">${esc(g.d)}</div>` : ''}${g && g.ud ? `<div class="term-d mine">✍️ ${esc(g.ud)}</div>` : ''}
-        ${g && g.a && g.a.length ? `<div class="term-refs">${g.a.map((k) => `<a class="xref-link" data-law="${k.split(':')[0]}" data-art="${k.split(':')[1]}" href="#${k}">${esc(lbl(k))}</a>`).join(' ')}</div>` : ''}</div>`;
-    }).join('');
-  }
-
   global.SixLawsStudy = {
     TYPE_META,
     loadRulings,
     loadStudyBase,
     loadGrand,
     loadRulingIndex,
-    rebuildTermIndex,
-    findTerms,
-    termsForArticle,
-    getTerm,
-    allTerms,
     getIssues,
     isImportant,
     isAbolished,
     rulingText,
     renderRulingsHTML,
-    renderIssuesHTML,
-    renderTermsHTML
+    renderIssuesHTML
   };
 })(window);
