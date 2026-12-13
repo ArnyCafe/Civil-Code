@@ -200,7 +200,16 @@
 
   function applySettingsToDOM() {
     const s = Storage.getSettings();
+    const prevTheme = document.documentElement.getAttribute('data-theme');
     document.documentElement.setAttribute('data-theme', s.theme || 'paper');
+    document.documentElement.setAttribute('data-writing', s.writing === 'vertical' ? 'vertical' : 'horizontal');
+    document.querySelectorAll('#segWriting .seg-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.val === (s.writing === 'vertical' ? 'vertical' : 'horizontal'))
+    );
+    if (prevTheme && prevTheme !== (s.theme || 'paper') && (prevTheme === 'eink' || s.theme === 'eink')) {
+      app.einkShowAll = false;
+      ensureEinkLaws().then(() => { if (app.sidebarTab === 'laws') renderSidebar(); });
+    }
     document.documentElement.setAttribute('data-font', s.font || 'sans');
     document.documentElement.setAttribute('data-kw-weight', s.kwWeight === 'heavier' ? 'heavier' : 'bold');
     document.documentElement.style.setProperty('--reading-size', `${s.fontSize || 17}px`);
@@ -433,9 +442,41 @@
     return parts.join('');
   }
 
+  // ---- 墨水屏簡化版：只列國家考試命題涉及的法律＋六法核心法典 ----
+  const EINK_CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
+  function isEink() { return (Storage.getSettings().theme || 'paper') === 'eink'; }
+  async function ensureEinkLaws() {
+    if (app.einkSet && app.einkSet.size) return app.einkSet;
+    let refs = {};
+    try { refs = (Exams && Exams.loadRefs) ? await Exams.loadRefs() : {}; } catch (e) { refs = {}; }
+    const cnt = new Map();
+    Object.entries(refs || {}).forEach(([k, v]) => {
+      const lid = k.split(':')[0];
+      cnt.set(lid, (cnt.get(lid) || 0) + (Array.isArray(v) ? v.length : 1));
+    });
+    EINK_CORE.forEach((id) => { if (!cnt.has(id)) cnt.set(id, 0); });
+    app.einkCount = cnt;
+    const set = new Set(Array.from(cnt.keys()).filter((id) => app.lawMap.has(id)));
+    app.einkSet = set.size ? set : null;
+    return set;
+  }
+  function renderEinkLawsList() {
+    if (!app.einkSet) {
+      elSidebarBody.innerHTML = '<div class="empty-hint">載入國考法規清單…</div>';
+      if (app.lawMap.size) ensureEinkLaws().then((st) => { if (st.size && app.sidebarTab === 'laws') renderSidebar(); });
+      return;
+    }
+    renderLawsListByCategory(app.einkSet);
+    const n = app.einkSet.size;
+    elSidebarBody.insertAdjacentHTML('afterbegin', `<div class="eink-scope">墨水屏簡化版：只列國家考試涉及的 ${n} 部法律（共收錄 ${app.catalog.length} 部）。<br><button class="btn-secondary" id="btnEinkShowAll">顯示全部法規</button></div>`);
+    const b = $('btnEinkShowAll');
+    if (b) b.onclick = () => { app.einkShowAll = true; renderSidebar(); };
+  }
+
   function renderLawsList() {
     const tx = taxonomy();
     const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
+    if (isEink() && !app.einkShowAll) { _pinCache = null; renderEinkLawsList(); return; }
     _pinCache = null;
     if (tx && !q0) { elSidebarBody.innerHTML = quickSectionsHTML() + renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>' + `<div class="tx-cutoff">${Engine.escapeHTML((document.querySelector('meta[name="app-build"]') || {}).content || '')}・法規收錄至民國 ${Engine.escapeHTML(dataCutoff())}<br>括號內為各法最後修正／公布日期</div>`; return; }
     if (tx && q0) {
@@ -451,12 +492,13 @@
     renderLawsListByCategory();
   }
 
-  function renderLawsListByCategory() {
+  function renderLawsListByCategory(only) {
     const q = (elSidebarLawFilter.value || '').trim().toLowerCase();
     const grouped = new Map();
     CATEGORY_ORDER.forEach((c) => grouped.set(c, []));
 
     for (const law of app.catalog) {
+      if (only && !only.has(law.id)) continue;
       if (q) {
         const hay = `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${law.category}`.toLowerCase();
         if (!hay.includes(q)) continue;
@@ -2777,6 +2819,12 @@
       const btn = e.target.closest('.seg-btn');
       if (!btn) return;
       Storage.updateSettings({ theme: btn.dataset.val });
+      applySettingsToDOM();
+    });
+    $('segWriting').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      Storage.updateSettings({ writing: btn.dataset.val });
       applySettingsToDOM();
     });
     $('segFont').addEventListener('click', (e) => {
