@@ -40,7 +40,7 @@
 
   function countFor(lawId, artId) {
     const e = entry(lawId, artId);
-    return e ? (e.ref || []).length + (e.notes || []).length : 0;
+    return e ? (e.ref || []).length + (e.notes || []).length + (e.fk || []).length : 0;
   }
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -59,8 +59,28 @@
         return `<li>${esc(n.t)}${src}${warn}</li>`;
       }).join('') + '</ol>';
     }
+    if (e.fk && e.fk.length) {
+      // 新學林分科六法：判例／裁判／決議，粗體依原書標示（bd = [[起, 迄], …] 字元位置）
+      const bold = (t, bd) => {
+        if (!bd || !bd.length) return esc(t).replace(/\n/g, '<br>');
+        let o = '', last = 0;
+        for (const [a, b] of bd) { o += esc(t.slice(last, a)) + '<b class="fk-b">' + esc(t.slice(a, b)) + '</b>'; last = b; }
+        return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
+      };
+      h += '<div class="bk-sec">◆ 分科六法（新學林）</div>';
+      for (const kind of ['判例', '裁判', '決議']) {
+        const xs = e.fk.filter((x) => x.k === kind);
+        if (!xs.length) continue;
+        h += `<div class="fk-kind">【${kind}】</div><ol class="bk-notes fk-list">` + xs.map((x) => {
+          const head = `<span class="bk-src fk-no">${esc(x.no)}${x.ab ? '・不再援用' : ''}</span>`;
+          const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
+          const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
+          return `<li>${head}${warn}<div class="fk-t">${body}</div></li>`;
+        }).join('') + '</ol>';
+      }
+    }
     const ed = (index && index.edition) || '';
-    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。</div></div>`;
+    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${e.fk && e.fk.length ? '「分科六法」區塊取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
     return h;
   }
 
