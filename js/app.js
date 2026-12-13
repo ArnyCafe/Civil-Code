@@ -2426,11 +2426,6 @@
 
       // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
       const sChip = e.target.closest('[data-study-toggle]');
-      if (sChip && sChip.dataset.studyToggle === 'foreign') {
-        app.activeInspectorKey = sChip.dataset.artKey;
-        openDrawer('foreign');
-        return;
-      }
       if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
       if (e.target.closest('.exam-q, [data-exam-open]') && handleExamClick(e)) return;
       if (e.target.closest('.study-panel') && !e.target.closest('a.xref-link')) {
@@ -3003,6 +2998,7 @@
     if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
     if (panel === 'scope') return window.SixLawsInterp ? SixLawsInterp.scopeHTML(lawId, art.id) : '';
     if (panel === 'book') return window.SixLawsBook ? SixLawsBook.panelHTML(lawId, art.id) : '';
+    if (panel === 'foreign') return window.SixLawsForeign ? SixLawsForeign.panelHTML(lawId, art.id, art.ti || '') : '';
     return '';
   }
 
