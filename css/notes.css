@@ -333,6 +333,12 @@
 .bk-notes li { margin: 4px 0 8px; text-align: justify; }
 .bk-src { color: var(--accent); white-space: nowrap; }
 .bk-ocr { display: inline-block; margin-left: 4px; padding: 0 4px; font-size: 10.5px; border: 1px solid var(--border, #ccc); border-radius: 3px; color: var(--text-secondary); vertical-align: 1px; }
+.fk-kind { font-weight: 600; margin: 4px 0 2px; font-size: .88em; color: var(--text-secondary); }
+.fk-list li { margin: 4px 0 10px; }
+.fk-no { font-weight: 600; }
+.fk-t { text-align: justify; }
+.fk-b { font-weight: 700; color: var(--text-primary, inherit); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 2px; }
+.fk-none { color: var(--text-secondary); }
 .bk-foot { margin-top: 6px; font-size: 11.5px; color: var(--text-secondary); }
 .fx-jump-sys { height: 30px; padding: 0 6px; font-size: 13px; width: auto; }
 .study-panel .fx-panel { padding: 4px 2px; }
