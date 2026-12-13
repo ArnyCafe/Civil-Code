@@ -2096,3 +2096,70 @@ mark.search-hit {
 /* 名稱加上括號日期後易被截斷：允許換行，日期不拆開 */
 .law-nav-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.4; }
 .law-nav-date { white-space: nowrap; }
+
+/* ===== 墨水屏（E-ink）：純黑白、無陰影、無動畫、高對比，側欄只列國考相關法規 ===== */
+[data-theme="eink"] {
+  --bg: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #ffffff;
+  --bg-hover: #e6e6e6;
+  --surface: #ffffff;
+  --border: #000000;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-secondary: #000000;
+  --text-muted: #333333;
+  --accent: #000000;
+  --accent-light: #e6e6e6;
+  --accent-hover: #000000;
+  --gold: #000000;
+  --gold-bg: #ffffff;
+  --link: #000000;
+  --link-underline: #000000;
+  --danger: #000000;
+  --danger-bg: #ffffff;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  /* 螢光筆在灰階螢幕上改為淺灰底，以框線色區分 */
+  --hl-yellow: #e6e6e6; --hl-yellow-b: #000;
+  --hl-pink: #d9d9d9; --hl-pink-b: #000;
+  --hl-green: #ececec; --hl-green-b: #000;
+  --hl-blue: #dcdcdc; --hl-blue-b: #000;
+  --hl-orange: #e0e0e0; --hl-orange-b: #000;
+}
+[data-theme="eink"] *, [data-theme="eink"] *::before, [data-theme="eink"] *::after {
+  transition: none !important;
+  animation: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+}
+[data-theme="eink"] body, [data-theme="eink"] .article-body { -webkit-font-smoothing: auto; }
+[data-theme="eink"] .article-body { font-weight: 450; }
+[data-theme="eink"] .article-card { border: 1px solid #000; background: #fff; }
+[data-theme="eink"] .article-card.is-bookmarked { border-width: 2px; }
+[data-theme="eink"] a { text-decoration: underline; }
+[data-theme="eink"] .modal-backdrop { background: rgba(255, 255, 255, 0.85); }
+[data-theme="eink"] .modal-card, [data-theme="eink"] .sidebar, [data-theme="eink"] .drawer { border: 1px solid #000; }
+[data-theme="eink"] .seg-btn.active, [data-theme="eink"] .filter-chip.active { background: #000; color: #fff; }
+[data-theme="eink"] img.decor, [data-theme="eink"] .study-dot { filter: grayscale(1); }
+.eink-scope { margin: 6px 10px 10px; padding: 8px 10px; border: 1px dashed var(--border-strong); font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+.eink-scope button { margin-top: 4px; }
+
+/* ===== 直式排列：條文由右而左、由上而下；每條可左右捲動 ===== */
+[data-writing="vertical"] .article-body {
+  writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
+  text-orientation: mixed;
+  max-height: min(72vh, 40em);
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  line-height: 1.95;
+  letter-spacing: 0.04em;
+  padding-bottom: 4px;
+}
+[data-writing="vertical"] .article-body .para-line { margin: 0 0 0 0.6em; margin-block-end: 0; margin-inline-start: 0; }
