@@ -63,14 +63,17 @@
 
   // ---- 勞動基準法：日本（日中對照）・韓國（中譯） ----
   const jpKey = (k) => String(k).trim().replace(/^第|条$|條$/g, '').replace(/[之の-]/g, '_');
-  function jpHTML(k, m) {
+  const jpNum = (k) => { const r = /^R/.test(k); const b = String(k).replace(/^R/, '').split('_'); return (r ? '施行規則' : '') + `第${b[0]}条${b[1] ? 'の' + b.slice(1).join('の') : ''}`; };
+  function jpHTML(k, m, pick) {
     const key = jpKey(k);
     const a = JK && JK.jp[key];
     const label = `労働基準法 ${key.replace(/_/g, '之')}`;
     if (!a) return `<div class="fx-art"><div class="fx-h">${esc(label)}</div><div class="empty-hint">現行労働基準法無此條。</div></div>`;
-    const url = `${JK.src.JP.url}#Mp-At_${encodeURIComponent(key)}`;
+    const isR = /^R/.test(key);
+    const url = `${(isR && JK.src.JPR ? JK.src.JPR : JK.src.JP).url}#Mp-At_${encodeURIComponent(key.replace(/^R/, ''))}`;
     const zh = a.z || null;
-    const rows = a.p.map((ja, i) => {
+    const idx = Array.isArray(pick) && pick.length ? pick : a.p.map((_, i) => i);
+    const rows = idx.map((i) => { const ja = a.p[i]; if (ja == null) return '';
       const z = zh ? zh[i] : '';
       const jaH = `<div class="fx-de fx-ja" lang="ja">${esc(ja)}</div>`;
       const zhH = z ? `<div class="fx-zh">${esc(z)}</div>` : '';
@@ -81,6 +84,7 @@
     return `<div class="fx-art">
       <div class="fx-h"><span class="fx-no" lang="ja">${esc(a.t)}</span> ${a.c ? `<span class="fx-ti fx-ti-ja" lang="ja">（${esc(a.c)}）</span>` : ''}
         <a class="fx-src" href="${esc(url)}" target="_blank" rel="noopener" title="日本 e-Gov 法令檢索">原文 ↗</a></div>
+      ${idx.length < a.p.length ? '<div class="fx-nozh">（節錄）</div>' : ''}
       ${rows}
       ${!zh && m !== 'jp' ? '<div class="fx-nozh">（本條尚無中文試譯，僅列日文原文）</div>' : ''}
     </div>`;
@@ -112,16 +116,17 @@
     const rel = (LMAP && LMAP.rel) || {};
     const sysName = { JP: '🇯🇵 日本労働基準法', KR: '🇰🇷 韓國勤勞基準法' };
     const body = list.map((e) => {
-      const refs = e.s === 'JP' ? e.r.map((k) => jpHTML(k, m)).join('') : e.r.map((k) => krHTML(k)).join('');
-      const nums = e.s === 'JP' ? e.r.map((k) => `第${esc(k.replace(/_/g, '条の'))}条`.replace(/条の(\d+)条$/, '条の$1')).join('、') : e.r.map((k) => `第${esc(k.replace('-', '條之'))}${k.includes('-') ? '' : '條'}`).join('、');
+      const refs = e.s === 'JP' ? e.r.map((k) => jpHTML(k, m, e.pi && e.pi[k])).join('') : e.r.map((k) => krHTML(k)).join('');
+      const nums = e.s === 'JP' ? e.r.map((k) => esc(jpNum(k))).join('、') : e.r.map((k) => `第${esc(k.replace('-', '條之'))}${k.includes('-') ? '' : '條'}`).join('、');
       return `<section class="fx-entry">
         <div class="fx-meta"><span class="fx-rel rel-${esc(e.rel)}">${esc(rel[e.rel] || e.rel)}</span>
           <span class="fx-sys">${sysName[e.s] || esc(e.s)}　${nums}</span></div>
+        ${e.t ? `<div class="fx-etitle">${esc(e.t)}</div>` : ''}
         <div class="fx-note">${esc(e.n)}</div>
         ${refs}
       </section>`;
     }).join('');
-    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索（${esc(JK.src.JP.stand)}）；韓國法依國家法令資訊中心（${esc(JK.src.KR.stand)}）譯為中文，不附韓文原文。中文皆為編者試譯，僅供學習參考，以各國官方原文為準。</div>`);
+    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索（${esc(JK.src.JP.stand)}${JK.src.JPR ? `；施行規則為${esc(JK.src.JPR.stand)}` : ''}）；韓國法依國家法令資訊中心（${esc(JK.src.KR.stand)}）譯為中文，不附韓文原文。中文皆為編者試譯，僅供學習參考，以各國官方原文為準。</div>`);
   }
 
   function bgbHTML(k, m) {

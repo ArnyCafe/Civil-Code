@@ -294,6 +294,7 @@
 .fx-rel.rel-reform { background: rgba(37,99,235,.13); color: #1d4ed8; }
 .fx-rel.rel-swiss { background: rgba(220,38,38,.12); color: #b91c1c; }
 .fx-note { margin: 6px 0 8px; font-size: 13.5px; line-height: 1.7; }
+.fx-etitle { margin: 6px 0 0; font-weight: 700; font-size: 14px; }
 .fx-art { border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 8px; }
 .fx-h { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
 .fx-no { font-weight: 800; color: var(--accent); }
