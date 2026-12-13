@@ -1,0 +1,1 @@
+window.__BOOK__=window.__BOOK__||{};window.__BOOK__["exam_yuan_org"]={"2":{"ref":["（考試院職權）憲83、86、87。"],"notes":[]},"3":{"ref":["（考試委員）憲84。"],"notes":[]}};

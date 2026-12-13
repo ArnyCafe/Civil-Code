@@ -1,0 +1,1 @@
+window.__BOOK__=window.__BOOK__||{};window.__BOOK__["legis_power"]={"16":{"notes":[{"t":"參見憲法第57條。","src":"釋字第520號","n":520,"ok":1,"see":1}]}};
