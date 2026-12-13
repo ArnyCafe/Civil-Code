@@ -210,6 +210,13 @@ def fetch(lid):
             keep.append({"d": f"{y + 1911:04d}-{m:02d}-{dd:02d}", "a": v["k"], "c": "\n".join(v["c"]), "r": "\n".join(v["r"])})
         if keep:
             out[a] = keep[::-1]
+    # 書載立法理由（三民六法「謹按」等，OCR 校對後存於 data-src/book_reasons）補入空白之制定理由
+    bp = os.path.join(os.path.dirname(D), "data-src", "book_reasons", lid + ".json")
+    if os.path.exists(bp):
+        for a, pieces in json.load(open(bp, encoding="utf-8")).items():
+            for e in out.get(a, []):
+                if e["a"] == "制定" and not e["r"]:
+                    e["r"] = "\n\n".join(pieces) + "\n\n（錄自三民書局《六法全書》所載民法立法理由）"
     pred = apply_predecessor(lid, arts, out, cutoff) if cutoff else None
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from build_study import jsave
