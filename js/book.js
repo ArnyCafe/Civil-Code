@@ -77,7 +77,9 @@
       h += '<div class="bk-sec">▲ 判解</div><ol class="bk-notes">' + e.notes.map((n) => {
         const src = n.src ? `<span class="bk-src">（${esc(n.src)}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
         const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
-        return `<li>${esc(n.t)}${src}${warn}</li>`;
+        const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
+        const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
+        return `<li>${st}${esc(n.t)}${src}${warn}${q}</li>`;
       }).join('') + '</ol>';
     }
     if (e.fk && e.fk.length) {
@@ -101,7 +103,8 @@
       }
     }
     const ed = (index && index.edition) || '';
-    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${e.fk && e.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '「分科六法」區塊取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
+    const rated = (e.notes || []).some((n) => n.st);
+    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${rated ? '★ 星等與 💡 問題意識為編者依考試及實務重要性評定，僅供閱讀排序參考，不代表裁判拘束力。' : ''}${e.fk && e.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '「分科六法」區塊取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
     return h;
   }
 
