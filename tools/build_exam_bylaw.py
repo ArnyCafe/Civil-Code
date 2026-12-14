@@ -7,7 +7,8 @@
 
 每題的條文分兩種：
   e：題目、選項或申論題【參考法條】明文引用的條文（build_exams.py 已抽出的 refs）
-  c：編者逐題校訂之條文（data-src/exams/curated.json；有校訂者不再自動推定）
+  c：編者逐題校訂之條文（data-src/exams/curated.json；有校訂者不再自動推定；
+     陣列首項為 "!" 者，表示題目引用條文抽取有誤，改以校訂條文完全取代）
   i：推定條文——依題目與選項用語，在該科目涵蓋的法律中以 BM25 比對條文內容與題旨，取分數最高者。
      題目點名某法（如「依勞動基準法規定」）時，只在該法中比對。
 
@@ -169,11 +170,13 @@ def main(evaluate=False):
                 tot += 1
                 hit += any(k in exp for k in inf)
                 continue
+            cur = curated.get(f"{m['id']}#{q['n']}")
+            if cur and cur[0] == '!':  # 題目引用條文抽取有誤：以校訂條文完全取代
+                exp, cur = [], cur[1:]
             arts_q = []
             for k in exp:
                 if k not in arts_q: arts_q.append((k, 'e'))
             seen = {k for k, _ in arts_q}
-            cur = curated.get(f"{m['id']}#{q['n']}")
             if cur is not None:
                 inf = []
                 for r in cur:

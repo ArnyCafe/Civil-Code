@@ -268,5 +268,2363 @@
 "labor_ins:20-1",
 "labor_ins:34",
 "labor_ins:36"
+],
+"115-2-0102#1": [
+"law_d0030006:51",
+"law_d0030006:52",
+"law_d0030006:60",
+"law_d0030006:61",
+"admin_proc:92",
+"admin_app:1",
+"admin_app:77",
+"admin_lit:5",
+"const:7",
+"const:22",
+"const:23",
+"pdpa:6",
+"const_proc:59"
+],
+"115-2-0102#2": [
+"civil_protect:19",
+"civil_protect:25",
+"civil_protect:77",
+"civil_merit:6",
+"civil_merit:12",
+"admin_lit:4",
+"const_proc:49"
+],
+"115-2-0104#1": [
+"income_tax:15",
+"income_tax:110",
+"admin_pen:7",
+"tax_coll:21"
+],
+"115-2-0104#2": [
+"land_tax:3",
+"land_tax:4"
+],
+"115-2-0105#1": [
+"maritime:21",
+"maritime:22",
+"maritime:24",
+"maritime:25",
+"maritime:27",
+"maritime:29",
+"maritime:96"
+],
+"115-2-0105#2": [
+"maritime:62",
+"maritime:63",
+"maritime:69",
+"maritime:70"
+],
+"115-2-0105#3": [],
+"115-2-0105#4": [],
+"115-2-0203#1": [
+"civil:125",
+"civil:127",
+"civil:128",
+"civil:144",
+"civil:147",
+"civil:184",
+"civil:193",
+"civil:195",
+"civil:197"
+],
+"115-2-0203#2": [
+"civil:1189",
+"civil:1191",
+"civil:1194",
+"civil:1198",
+"civil:1202",
+"civil:1215",
+"civil:1220",
+"civil:544",
+"civil:227",
+"civil:881"
+],
+"115-2-0204#1": [
+"company:210",
+"company:228",
+"civil:273",
+"civil:821",
+"civil:828",
+"civil:831",
+"civil:1151",
+"civ_proc:56",
+"civ_proc:107",
+"civ_proc:113",
+"civ_proc:262"
+],
+"115-2-0204#2": [
+"condo:3",
+"condo:10",
+"condo:38",
+"civ_proc:40",
+"civ_proc:496",
+"civ_proc:507-1",
+"civil:184",
+"civil:818",
+"civil:820"
+],
+"115-2-0205#1": [
+"patent:136",
+"patent:137"
+],
+"115-2-0205#2": [
+"copyright:3",
+"copyright:22",
+"copyright:24",
+"copyright:26-1"
+],
+"115-2-0205#3": [
+"trademark:35",
+"trademark:36",
+"trademark:68"
+],
+"115-2-0302#1": [
+"crim:13",
+"crim:14",
+"crim:28",
+"crim:271",
+"crim:276",
+"crim:320",
+"crim:349",
+"crim:174",
+"crim:247"
+],
+"115-2-0302#2": [
+"crim:339-4",
+"crim:276",
+"crim_proc:101",
+"crim_proc:116-2",
+"crim_proc:117",
+"crim_proc:121",
+"crim_proc:159",
+"crim_proc:159-5",
+"crim_proc:206",
+"crim_proc:208"
+],
+"115-2-0404#1": [
+"company:23",
+"company:206",
+"company:223",
+"company:369-1",
+"company:369-4"
+],
+"115-2-0404#2": [
+"insurance:90",
+"insurance:93",
+"insurance:94"
+],
+"115-2-0404#3": [
+"securities:32",
+"securities:43-1",
+"securities:43-4",
+"securities:43-5"
+],
+"113-2-0102#1": [
+"law_r0030001:7",
+"law_r0030001:9",
+"const:7",
+"const:18",
+"const:23",
+"const:141",
+"admin_lit:4",
+"admin_lit:8"
+],
+"113-2-0102#2": [
+"law_o0020001:30",
+"admin_proc:93",
+"admin_proc:4",
+"admin_lit:4",
+"admin_lit:9",
+"admin_lit:41",
+"admin_lit:42",
+"crsl:5",
+"const:23",
+"const_proc:59"
+],
+"113-2-0104#1": [
+"income_tax:17",
+"const:7",
+"const:19",
+"const:159"
+],
+"113-2-0104#2": [
+"income_tax:4",
+"income_tax:14",
+"land:30",
+"civil:758"
+],
+"113-2-0105#1": [
+"maritime:60",
+"maritime:62",
+"maritime:63",
+"maritime:74",
+"maritime:77",
+"maritime:78",
+"civ_proc:28"
+],
+"113-2-0105#2": [
+"maritime:21",
+"maritime:22",
+"maritime:69",
+"maritime:96"
+],
+"113-2-0105#3": [
+"territorial_sea:4",
+"territorial_sea:5"
+],
+"113-2-0105#4": [],
+"113-2-0203#1": [
+"civil:244",
+"civil:245",
+"civil:412",
+"civil:416",
+"civil:349",
+"civil:350",
+"civil:353",
+"civil:787",
+"civil:425-1"
+],
+"113-2-0203#2": [
+"civil:252",
+"civil:334",
+"civil:340",
+"civil:902",
+"civil:906",
+"civil:907",
+"civil:294",
+"civil:297",
+"civil:299",
+"civil:300"
+],
+"113-2-0204#1": [
+"civ_proc:53",
+"civ_proc:255",
+"civ_proc:247",
+"civ_proc:254",
+"civ_proc:56",
+"civ_proc:401",
+"civil:87",
+"civil:179",
+"civil:113",
+"civil:767"
+],
+"113-2-0204#2": [
+"civil:184",
+"civil:185",
+"civil:197",
+"civil:179",
+"civil:182",
+"civil:334",
+"civil:335",
+"civ_proc:244",
+"civ_proc:400"
+],
+"113-2-0205#1": [
+"patent:58",
+"patent:96"
+],
+"113-2-0205#2": [
+"copyright:22",
+"copyright:26-1",
+"copyright:65"
+],
+"113-2-0205#3": [
+"trademark:30",
+"trademark:68",
+"trademark:70"
+],
+"113-2-0302#1": [
+"crim:28",
+"crim:30",
+"crim:321",
+"crim:328",
+"crim:330",
+"crim:222",
+"crim:226-1",
+"crim:27",
+"crim:278",
+"crim:173",
+"crim:271",
+"crim:25",
+"crim:55"
+],
+"113-2-0302#2": [
+"crim_proc:180",
+"crim_proc:181",
+"crim_proc:186",
+"crim_proc:158-4",
+"crim_proc:159",
+"crim_proc:166",
+"drug:4",
+"drug:17",
+"comm_surv:5",
+"comm_surv:18-1"
+],
+"113-2-0404#1": [
+"company:205",
+"company:206",
+"company:266",
+"company:267",
+"company:191",
+"company:189"
+],
+"113-2-0404#2": [
+"insurance:53",
+"civil:184",
+"civil:191-2",
+"civil:217"
+],
+"113-2-0404#3": [
+"securities:14-4",
+"securities:14-5",
+"company:206",
+"company:223"
+],
+"114-2-0102#1": [
+"pharm:14",
+"pharm:19",
+"pharm:65",
+"pharm:66",
+"pharm:91",
+"pharm:92",
+"admin_pen:24",
+"admin_pen:25",
+"const:7",
+"const:11",
+"const:15",
+"const:23",
+"const_proc:59"
+],
+"114-2-0102#2": [
+"local_gov:18",
+"local_gov:30",
+"local_gov:43",
+"local_gov:75",
+"const:107",
+"const:108",
+"const:110",
+"admin_lit:4",
+"admin_lit:8",
+"car_ins:7",
+"const_proc:83"
+],
+"114-2-0104#1": [
+"const:19",
+"fee:6"
+],
+"114-2-0104#2": [
+"income_tax:14-8",
+"income_tax:4-5",
+"tax_coll:12-1"
+],
+"114-2-0104#3": [
+"estate_tax:4",
+"estate_tax:5-1",
+"estate_tax:10",
+"estate_tax:10-2",
+"admin_proc:8",
+"admin_proc:119",
+"tax_coll:12-1"
+],
+"114-2-0105#1": [
+"maritime:63",
+"maritime:64",
+"maritime:69"
+],
+"114-2-0105#2": [
+"maritime:24",
+"maritime:62",
+"maritime:69",
+"maritime:74"
+],
+"114-2-0105#3": [],
+"114-2-0105#4": [],
+"114-2-0203#1": [
+"civil:92",
+"civil:184",
+"civil:197",
+"civil:169",
+"civil:107",
+"civil:758",
+"civil:311",
+"civil:312",
+"civil:879"
+],
+"114-2-0203#2": [
+"civil:1065",
+"civil:1067",
+"civil:1069-1",
+"civil:1055",
+"civil:1073-1",
+"civil:1076-1",
+"civil:1079",
+"civil:971",
+"civil:1138",
+"civil:1140",
+"civil:1144",
+"civil:1145",
+"civil:1194"
+],
+"114-2-0204#1": [
+"civ_proc:199",
+"civ_proc:255",
+"civ_proc:400",
+"civ_proc:446",
+"civil:425-1",
+"civil:767",
+"civil:826-1"
+],
+"114-2-0204#2": [
+"civil:242",
+"civil:243",
+"civil:816",
+"civil:179",
+"civil:490",
+"civil:811",
+"civ_proc:244",
+"civ_proc:400",
+"civ_proc:401"
+],
+"114-2-0205#1": [
+"patent:58",
+"patent:96"
+],
+"114-2-0205#2": [
+"copyright:10-1",
+"copyright:22",
+"copyright:88"
+],
+"114-2-0205#3": [
+"trademark:29",
+"trademark:36",
+"trademark:68",
+"trademark:71"
+],
+"114-2-0302#1": [
+"crim:144",
+"crim:315-1",
+"crim:319-4",
+"crim:185-4",
+"crim:294",
+"crim:271",
+"crim:276",
+"crim:277",
+"crim:13",
+"crim:28",
+"crim:29"
+],
+"114-2-0302#2": [
+"crim:19",
+"crim:87",
+"crim:325",
+"crim:38-1",
+"crim_proc:88",
+"crim_proc:130",
+"crim_proc:131",
+"crim_proc:137",
+"crim_proc:152",
+"crim_proc:253-1",
+"crim_proc:253-3",
+"crim_proc:302",
+"crim_proc:303",
+"crim_proc:370",
+"crim_proc:455-12"
+],
+"114-2-0404#1": [
+"company:32",
+"company:209",
+"company:222",
+"company:227",
+"company:200",
+"securities:157"
+],
+"114-2-0404#2": [
+"insurance:16",
+"insurance:35",
+"insurance:36",
+"insurance:37",
+"insurance:38",
+"insurance:39",
+"insurance:40",
+"insurance:53"
+],
+"114-2-0404#3": [
+"securities:20",
+"securities:20-1"
+],
+"111-2-0102#1": [
+"law_d0080132:4",
+"law_d0080132:36",
+"law_d0080132:38",
+"habeas:1",
+"admin_lit:4",
+"admin_lit:6",
+"admin_lit:116",
+"const:8",
+"const:10",
+"const:14",
+"const:23",
+"assembly:8",
+"assembly:10",
+"assembly:11",
+"iccpr_act:2",
+"iccpr_act:4"
+],
+"111-2-0102#2": [
+"law_p0050013:5",
+"party:23",
+"party:34",
+"admin_pen:7",
+"admin_proc:93",
+"admin_proc:94",
+"admin_lit:4",
+"admin_lit:5",
+"const:7",
+"const:14",
+"const:23"
+],
+"111-2-0104#1": [
+"income_tax:14",
+"income_tax:38",
+"income_tax:83",
+"income_tax:110",
+"tax_coll:30",
+"admin_lit:111",
+"admin_lit:125",
+"admin_proc:36"
+],
+"111-2-0104#2": [
+"tax_coll:24",
+"admin_exec:17",
+"admin_proc:8",
+"const:10",
+"const:23"
+],
+"111-2-0105#1": [
+"maritime:1",
+"maritime:3",
+"maritime:21",
+"maritime:94",
+"maritime:96",
+"maritime:97",
+"state_comp:2"
+],
+"111-2-0105#2": [
+"maritime:56",
+"maritime:69",
+"maritime:70",
+"maritime:76",
+"civil:634",
+"civil:184",
+"civil:188"
+],
+"111-2-0105#3": [],
+"111-2-0105#4": [],
+"111-2-0203#1": [
+"civil:179",
+"civil:182",
+"civil:184",
+"civil:197",
+"civil:470",
+"civil:541",
+"civil:544",
+"civil:758",
+"civil:759",
+"civil:821",
+"civil:828",
+"civil:831",
+"civil:1148",
+"civil:1151"
+],
+"111-2-0203#2": [
+"civil:982",
+"civil:988",
+"civil:1030-1",
+"civil:1049",
+"civil:1050",
+"civil:1138",
+"civil:1140",
+"civil:1144",
+"civil:1145",
+"civil:1148",
+"civil:1153",
+"civil:1163",
+"civil:1173"
+],
+"111-2-0204#1": [
+"civil:787",
+"civil:788",
+"civ_proc:56",
+"civ_proc:247",
+"civ_proc:388"
+],
+"111-2-0204#2": [
+"civil:767",
+"civil:179",
+"civil:406",
+"civil:99",
+"civil:541",
+"civ_proc:199",
+"civ_proc:199-1",
+"civ_proc:244",
+"civ_proc:268-1",
+"civ_proc:270-1",
+"civ_proc:277",
+"civ_proc:286"
+],
+"111-2-0205#1": [
+"patent:5",
+"patent:7",
+"patent:10",
+"patent:35",
+"patent:71",
+"patent:119",
+"trade_secret:2"
+],
+"111-2-0205#2": [
+"trademark:30",
+"trademark:57",
+"trademark:58"
+],
+"111-2-0205#3": [
+"copyright:80-2",
+"copyright:87",
+"copyright:91",
+"copyright:96-1"
+],
+"111-2-0302#1": [
+"crim:266",
+"crim:268",
+"crim:339-3",
+"crim:359",
+"crim:305",
+"crim:150",
+"crim:271",
+"crim:276",
+"crim:25"
+],
+"111-2-0302#2": [
+"crim:210",
+"crim:216",
+"crim:339",
+"crim:343",
+"crim:324",
+"crim_proc:17",
+"crim_proc:18",
+"crim_proc:166",
+"crim_proc:166-7",
+"crim_proc:238",
+"crim_proc:273-1",
+"crim_proc:303",
+"crim_proc:449",
+"crim_proc:452"
+],
+"111-2-0404#1": [
+"company:27",
+"company:172",
+"company:174",
+"company:191",
+"company:199-1",
+"company:202",
+"company:204",
+"company:220",
+"company:241",
+"company:277"
+],
+"111-2-0404#2": [
+"insurance:64",
+"insurance:125",
+"insurance:127"
+],
+"111-2-0404#3": [
+"securities:20",
+"securities:20-1",
+"securities:174"
+],
+"112-2-0102#1": [
+"admin_proc:117",
+"admin_proc:128",
+"admin_lit:4",
+"admin_lit:5",
+"admin_lit:41",
+"admin_lit:42",
+"const:16",
+"const_add:10",
+"law_m0110006:37",
+"law_g0370001:38",
+"const_proc:59"
+],
+"112-2-0104#1": [
+"tax_coll:24",
+"civil:244"
+],
+"112-2-0104#2": [
+"income_tax:4",
+"income_tax:17",
+"tax_coll:12-1",
+"tax_coll:41"
+],
+"112-2-0105#1": [
+"maritime:54",
+"maritime:55",
+"maritime:56",
+"maritime:61",
+"maritime:69",
+"maritime:73"
+],
+"112-2-0105#2": [
+"maritime:61",
+"maritime:75"
+],
+"112-2-0105#3": [],
+"112-2-0105#4": [],
+"112-2-0203#1": [
+"civil:775",
+"civil:776",
+"civil:779",
+"civil:767",
+"civil:184",
+"civil:216",
+"civil:176",
+"civil:179"
+],
+"112-2-0203#2": [
+"civil:1052",
+"civil:982",
+"civil:988",
+"civil:1138",
+"civil:1144",
+"civil:1148",
+"civil:1151",
+"civil:821",
+"civil:828",
+"civil:831",
+"civil:767",
+"civil:439"
+],
+"112-2-0204#1": [
+"civil:252",
+"civil:254",
+"civil:259",
+"civil:179",
+"civ_proc:199",
+"civ_proc:259",
+"civ_proc:390",
+"civ_proc:395"
+],
+"112-2-0204#2": [
+"civil:185",
+"civil:187",
+"civil:188",
+"civil:217",
+"civil:273",
+"civil:280",
+"civ_proc:56",
+"civ_proc:244"
+],
+"112-2-0205#1": [
+"patent:7",
+"patent:21",
+"patent:22"
+],
+"112-2-0205#2": [
+"copyright:3",
+"copyright:5",
+"copyright:9"
+],
+"112-2-0205#3": [
+"trademark:30",
+"trademark:68",
+"trademark:70"
+],
+"112-2-0302#1": [
+"crim:23",
+"crim:25",
+"crim:27",
+"crim:28",
+"crim:224",
+"crim:328",
+"crim:330",
+"crim:310",
+"crim:311",
+"crim:169"
+],
+"112-2-0302#2": [
+"crim_proc:93",
+"crim_proc:95",
+"crim_proc:98",
+"crim_proc:100-3",
+"crim_proc:101",
+"crim_proc:156",
+"crim_proc:158-4",
+"crim_proc:159",
+"crim_proc:348",
+"crim_proc:370",
+"comm_surv:5",
+"comm_surv:18-1",
+"securities:157-1",
+"securities:171"
+],
+"112-2-0404#1": [
+"company:48",
+"company:102",
+"company:106",
+"company:109",
+"company:113",
+"company:175-1",
+"civil:71",
+"civil:252"
+],
+"112-2-0404#2": [
+"insurance:5",
+"insurance:105",
+"insurance:111",
+"insurance:119",
+"comp_exec:115",
+"comp_exec:122"
+],
+"112-2-0404#3": [
+"securities:14-4",
+"securities:14-5",
+"securities:43-1"
+],
+"109-2-0102#1": [
+"crim:140",
+"const:11",
+"const:23",
+"const_proc:55",
+"admin_lit:2",
+"admin_lit:8",
+"civil:184",
+"civil:195",
+"state_comp:2"
+],
+"109-2-0102#2": [
+"!",
+"const:8",
+"const:23",
+"habeas:1",
+"admin_lit:4",
+"admin_lit:6",
+"admin_lit:8",
+"const_proc:55"
+],
+"109-2-0104#1": [
+"taxpayer:4",
+"const:15",
+"const:19",
+"const:155",
+"income_tax:17"
+],
+"109-2-0104#2": [
+"estate_tax:4",
+"admin_lit:125",
+"admin_lit:133",
+"admin_lit:136",
+"civ_proc:277"
+],
+"109-2-0104#3": [
+"income_tax:2",
+"income_tax:7",
+"income_tax:71",
+"income_tax:88"
+],
+"109-2-0105#1": [
+"maritime:61",
+"maritime:62",
+"maritime:69"
+],
+"109-2-0105#2": [
+"maritime:54",
+"maritime:55",
+"maritime:74"
+],
+"109-2-0105#3": [],
+"109-2-0105#4": [],
+"109-2-0203#1": [
+"civil:425-1",
+"civil:767",
+"civil:179",
+"civil:181",
+"civil:962",
+"civil:184",
+"civil:196"
+],
+"109-2-0203#2": [
+"civil:184",
+"civil:185",
+"civil:188",
+"civil:192",
+"civil:194",
+"civil:196",
+"civil:273",
+"civil:276",
+"civil:280",
+"civil:736",
+"civil:737"
+],
+"109-2-0204#1": [
+"civ_proc:195",
+"civ_proc:266",
+"civ_proc:277",
+"civil:179",
+"civil:227",
+"civil:309",
+"civil:334"
+],
+"109-2-0204#2": [
+"civil:179",
+"civil:1063",
+"civil:1065",
+"civil:1067",
+"civil:1084",
+"family:61",
+"family:63",
+"family:64",
+"family:67"
+],
+"109-2-0205#1": [
+"copyright:3",
+"copyright:9",
+"copyright:10",
+"copyright:22"
+],
+"109-2-0205#2": [
+"patent:115",
+"patent:116",
+"patent:117",
+"patent:119"
+],
+"109-2-0205#3": [
+"trademark:30",
+"trademark:36",
+"trademark:48",
+"trademark:68"
+],
+"109-2-0302#1": [
+"crim:28",
+"crim:29",
+"crim:164",
+"crim:165",
+"crim:168",
+"crim:277",
+"crim:278",
+"crim:320",
+"crim:328",
+"crim:346"
+],
+"109-2-0302#2": [
+"crim:19",
+"crim:210",
+"crim:216",
+"crim:324",
+"crim:336",
+"crim:338",
+"crim_proc:166",
+"crim_proc:200",
+"crim_proc:210",
+"crim_proc:319",
+"crim_proc:321",
+"crim_proc:323",
+"crim_proc:326",
+"crim_proc:329"
+],
+"109-2-0404#1": [
+"company:172-1",
+"company:178",
+"company:317",
+"ma:18",
+"ma:19",
+"ma:22"
+],
+"109-2-0404#2": [
+"insurance:8-1",
+"insurance:64",
+"civil:105"
+],
+"109-2-0404#3": [
+"securities:7",
+"securities:22",
+"securities:32",
+"securities:43-6",
+"securities:43-7"
+],
+"110-2-0102#1": [
+"const:15",
+"const:23",
+"const_proc:43",
+"const_proc:53",
+"const_proc:59",
+"const_proc:60",
+"const_proc:61",
+"const_proc:91",
+"const_proc:92",
+"crim_proc:420",
+"crim_proc:441"
+],
+"110-2-0102#2": [
+"nhi:6",
+"nhi:66",
+"admin_lit:4",
+"admin_lit:5",
+"admin_lit:6",
+"admin_lit:8",
+"admin_proc:92",
+"admin_proc:135",
+"admin_proc:137",
+"admin_pen:24",
+"admin_pen:26"
+],
+"110-2-0104#1": [
+"income_tax:24",
+"income_tax:110",
+"tax_coll:44",
+"const:15",
+"const:19"
+],
+"110-2-0104#2": [
+"income_tax:17",
+"admin_proc:96",
+"admin_proc:114",
+"tax_coll:35"
+],
+"110-2-0104#3": [
+"income_tax:39",
+"const:7",
+"const:19"
+],
+"110-2-0105#1": [
+"maritime:56",
+"maritime:76",
+"civil:660",
+"civil:664"
+],
+"110-2-0105#2": [
+"maritime:53",
+"maritime:60",
+"maritime:70",
+"civil:629",
+"civil:630"
+],
+"110-2-0105#3": [],
+"110-2-0105#4": [],
+"110-2-0203#1": [
+"civil:179",
+"civil:184",
+"civil:191-2",
+"civil:294",
+"civil:348",
+"civil:354",
+"civil:359",
+"civil:360",
+"civil:528",
+"civil:541"
+],
+"110-2-0203#2": [
+"civil:983",
+"civil:988",
+"civil:1072",
+"civil:1073",
+"civil:1074",
+"civil:1138",
+"civil:1144",
+"civil:1145",
+"civil:1173",
+"civil:1187",
+"civil:1188",
+"civil:1194",
+"civil:1198",
+"civil:1223",
+"civil:1225"
+],
+"110-2-0204#1": [
+"civ_proc:20",
+"civ_proc:53",
+"civ_proc:199",
+"civ_proc:247",
+"civil:87",
+"civil:244",
+"civil:767"
+],
+"110-2-0204#2": [
+"civil:421",
+"civil:425",
+"civil:767",
+"civ_proc:249",
+"civ_proc:254",
+"civ_proc:400",
+"civ_proc:401"
+],
+"110-2-0205#1": [
+"patent:22",
+"patent:23",
+"patent:31",
+"patent:37"
+],
+"110-2-0205#2": [
+"trademark:5",
+"trademark:29",
+"trademark:36",
+"trademark:68"
+],
+"110-2-0205#3": [
+"copyright:3",
+"copyright:5",
+"copyright:10-1",
+"copyright:22",
+"copyright:91"
+],
+"110-2-0302#1": [
+"crim:13",
+"crim:173",
+"crim:174",
+"crim:175",
+"crim:271",
+"crim:337",
+"crim:339-1"
+],
+"110-2-0302#2": [
+"crim_proc:159",
+"crim_proc:159-2",
+"crim_proc:159-3",
+"crim_proc:159-5",
+"crim_proc:361",
+"crim_proc:367",
+"crim_proc:455-27",
+"crim:38",
+"crim:38-1",
+"law_m0110001:32"
+],
+"110-2-0404#1": [
+"company:8",
+"company:213",
+"company:221",
+"company:223",
+"company:369-2"
+],
+"110-2-0404#2": [
+"insurance:54",
+"insurance:54-1",
+"insurance:64",
+"insurance:66",
+"insurance:68"
+],
+"110-2-0404#3": [
+"securities:20",
+"securities:20-1",
+"civil:216",
+"civil:217"
+],
+"107-2-0102#1": [
+"crim:309",
+"const:11",
+"const:23",
+"const:80",
+"const_proc:53",
+"const_proc:55",
+"const_proc:59",
+"const_proc:91",
+"crim_proc:420",
+"crim_proc:441"
+],
+"107-2-0102#2": [
+"eia:14",
+"eia:22",
+"eia:23",
+"law_j0020001:27",
+"admin_lit:4",
+"admin_lit:5",
+"admin_lit:9",
+"const:7",
+"const:15"
+],
+"107-2-0104#1": [
+"const:19",
+"crsl:5",
+"crsl:6"
+],
+"107-2-0104#2": [
+"income_tax:24",
+"income_tax:110",
+"admin_pen:7"
+],
+"107-2-0104#3": [
+"!",
+"income_tax:14",
+"income_tax:83",
+"tax_coll:12-1"
+],
+"107-2-0105#1": [
+"maritime:21",
+"maritime:94",
+"maritime:96",
+"maritime:97"
+],
+"107-2-0105#2": [
+"maritime:61",
+"maritime:70"
+],
+"107-2-0105#3": [],
+"107-2-0105#4": [
+"territorial_sea:4",
+"territorial_sea:5"
+],
+"107-2-0203#1": [
+"civil:126",
+"civil:179",
+"civil:184",
+"civil:185",
+"civil:195",
+"civil:197",
+"civil:217",
+"civil:227",
+"civil:818",
+"civil:821"
+],
+"107-2-0203#2": [
+"civil:179",
+"civil:184",
+"civil:188",
+"civil:310",
+"civil:334",
+"civil:339",
+"civil:602",
+"civil:603"
+],
+"107-2-0204#1": [
+"civ_proc:10",
+"civ_proc:24",
+"civ_proc:26",
+"civ_proc:28",
+"civ_proc:54",
+"civ_proc:58",
+"civ_proc:61",
+"civ_proc:65",
+"civ_proc:67",
+"civ_proc:77-19"
+],
+"107-2-0204#2": [
+"civil:179",
+"civil:1055",
+"civil:1067",
+"civil:1069-1",
+"civil:1084",
+"civil:1116-2",
+"family:41",
+"family:42",
+"family:104",
+"family:107"
+],
+"107-2-0205#1": [
+"patent:22",
+"patent:23",
+"patent:30",
+"patent:43",
+"patent:67",
+"patent:71"
+],
+"107-2-0205#2": [
+"trademark:30",
+"trademark:48",
+"trademark:57"
+],
+"107-2-0205#3": [
+"copyright:22",
+"copyright:28",
+"copyright:84",
+"copyright:88",
+"copyright:89"
+],
+"107-2-0302#1": [
+"crim:15",
+"crim:25",
+"crim:26",
+"crim:27",
+"crim:185-4",
+"crim:276",
+"crim:294",
+"crim:320"
+],
+"107-2-0302#2": [
+"comm_surv:5",
+"comm_surv:6",
+"comm_surv:18-1",
+"crim_proc:159",
+"crim_proc:159-1",
+"crim_proc:159-2",
+"crim_proc:159-3",
+"crim_proc:165-1",
+"crim_proc:267",
+"crim_proc:348",
+"corruption:4",
+"corruption:11"
+],
+"107-2-0403#1": [
+"company:8",
+"company:23",
+"company:206",
+"company:214",
+"company:223",
+"securities:14-5",
+"securities:155",
+"securities:171"
+],
+"107-2-0403#2": [
+"securities:157-1"
+],
+"107-2-0403#3": [
+"insurance:59",
+"insurance:60",
+"insurance:116"
+],
+"108-2-0102#1": [
+"const:57",
+"const:67",
+"const:71",
+"legis_power:45",
+"legis_power:46",
+"legis_power:47",
+"legis_power:48",
+"gov_info:18"
+],
+"108-2-0102#2": [
+"civil:32",
+"civil:33",
+"civil:59",
+"land:37",
+"land_reg_rules:42",
+"admin_lit:4",
+"admin_lit:8",
+"crsl:5",
+"crsl:6",
+"const:15",
+"const:23"
+],
+"108-2-0104#1": [
+"const:15",
+"const:19"
+],
+"108-2-0104#2": [
+"income_tax:71",
+"income_tax:110",
+"tax_coll:21",
+"admin_pen:7",
+"admin_pen:8"
+],
+"108-2-0104#3": [
+"income_tax:4-1",
+"income_tax:14",
+"income_tax:17"
+],
+"108-2-0105#1": [
+"maritime:21",
+"maritime:69",
+"maritime:94",
+"maritime:96"
+],
+"108-2-0105#2": [
+"maritime:62",
+"maritime:63",
+"maritime:70"
+],
+"108-2-0105#3": [
+"territorial_sea:7",
+"territorial_sea:8",
+"territorial_sea:10",
+"territorial_sea:17"
+],
+"108-2-0105#4": [],
+"108-2-0203#1": [
+"civil:28",
+"civil:35",
+"civil:37",
+"civil:40",
+"civil:42",
+"civil:125",
+"civil:128",
+"civil:225",
+"civil:881-1",
+"civil:881-17"
+],
+"108-2-0203#2": [
+"civil:125",
+"civil:767",
+"civil:768",
+"civil:768-1",
+"civil:1065",
+"civil:1070",
+"civil:1138",
+"civil:1146"
+],
+"108-2-0204#1": [
+"civ_proc:56",
+"civ_proc:249",
+"civ_proc:385",
+"civil:144",
+"civil:272",
+"civil:273",
+"civil:276",
+"civil:474",
+"civil:739",
+"civil:742",
+"civil:747"
+],
+"108-2-0204#2": [
+"civil:184",
+"civil:185",
+"civil:188",
+"civil:224",
+"civil:227",
+"civil:535",
+"civ_proc:277",
+"medical:82"
+],
+"108-2-0205#1": [
+"trademark:5",
+"trademark:63"
+],
+"108-2-0205#2": [
+"copyright:3",
+"copyright:5",
+"copyright:22",
+"copyright:52",
+"copyright:65"
+],
+"108-2-0205#3": [
+"patent:7",
+"patent:8",
+"patent:35",
+"patent:58",
+"patent:71",
+"patent:96"
+],
+"108-2-0302#1": [
+"crim:10",
+"crim:23",
+"crim:25",
+"crim:28",
+"crim:29",
+"crim:30",
+"crim:277",
+"crim:278",
+"crim:306",
+"crim:354"
+],
+"108-2-0302#2": [
+"crim_proc:100-1",
+"crim_proc:100-2",
+"crim_proc:158-4",
+"crim_proc:169",
+"crim_proc:180",
+"crim_proc:184",
+"crim_proc:303",
+"crim_proc:455-34",
+"crim_proc:455-35",
+"crim_proc:455-36",
+"crim:38-1",
+"crim:40"
+],
+"108-2-0404#1": [
+"company:167",
+"company:172",
+"company:173",
+"company:173-1",
+"company:179",
+"company:189",
+"company:210"
+],
+"108-2-0404#2": [
+"securities:157-1"
+],
+"108-2-0404#3": [
+"insurance:64",
+"insurance:116",
+"insurance:127"
+],
+"105-2-0102#1": [
+"const:7",
+"const:10",
+"const:22",
+"const:23",
+"const_proc:55",
+"civil:148"
+],
+"105-2-0102#2": [
+"state_comp:2",
+"state_comp:3",
+"state_comp:4",
+"state_comp:5",
+"admin_proc:16"
+],
+"105-2-0102#3": [
+"admin_lit:7",
+"admin_lit:8",
+"admin_lit:196",
+"admin_lit:198",
+"admin_lit:199",
+"admin_proc:114",
+"admin_proc:115",
+"const_proc:49"
+],
+"105-2-0102#4": [
+"law_o0110001:2",
+"law_o0110001:15",
+"law_o0110001:38",
+"law_o0110001:53",
+"admin_lit:4",
+"const:15",
+"const:23",
+"const_proc:55"
+],
+"105-2-0103#1": [
+"maritime:61",
+"maritime:62",
+"maritime:63"
+],
+"105-2-0103#2": [
+"maritime:54",
+"maritime:55",
+"maritime:69",
+"maritime:78"
+],
+"105-2-0103#3": [],
+"105-2-0103#4": [],
+"105-2-0203#1": [
+"civil:13",
+"civil:77",
+"civil:79",
+"civil:87",
+"civil:118",
+"civil:294",
+"civil:297",
+"civil:298",
+"civil:310"
+],
+"105-2-0203#2": [
+"civil:179",
+"civil:767",
+"civil:832",
+"civil:840",
+"civil:940",
+"civil:962"
+],
+"105-2-0203#3": [
+"civil:1030-1",
+"civil:1077",
+"civil:1087",
+"civil:1088",
+"civil:1138",
+"civil:1144",
+"civil:1148",
+"civil:1153"
+],
+"105-2-0204#1": [
+"civ_proc:222",
+"civ_proc:277",
+"civ_proc:288",
+"civ_proc:467",
+"civ_proc:468",
+"civ_proc:469",
+"civ_proc:476",
+"civil:98",
+"civil:406",
+"civil:541"
+],
+"105-2-0204#2": [
+"civ_proc:56",
+"civ_proc:199",
+"civ_proc:244",
+"civ_proc:254",
+"civil:92",
+"civil:823",
+"civil:824",
+"civil:825"
+],
+"105-2-0204#3": [
+"civil:184",
+"civil:188",
+"civil:224",
+"civil:227",
+"civil:535",
+"civ_proc:255",
+"civ_proc:256"
+],
+"105-2-0302#1": [
+"crim:14",
+"crim:15",
+"crim:163",
+"crim:276"
+],
+"105-2-0302#2": [
+"crim:13",
+"crim:14",
+"crim:17",
+"crim:151",
+"crim:183",
+"crim:186-1",
+"crim:276"
+],
+"105-2-0302#3": [
+"crim_proc:133",
+"crim_proc:133-1",
+"crim_proc:133-2",
+"crim:38-1"
+],
+"105-2-0302#4": [
+"crim:174",
+"crim:175",
+"crim:354",
+"crim_proc:300",
+"crim_proc:303",
+"crim_proc:368",
+"crim_proc:369"
+],
+"105-2-0302#5": [
+"crim:16",
+"crim:135",
+"crim:149",
+"crim:150",
+"crim:277",
+"crim:304",
+"crim_proc:159",
+"crim_proc:159-4",
+"crim_proc:164",
+"crim_proc:165",
+"crim_proc:165-1"
+],
+"105-2-0403#1": [
+"company:200",
+"company:218",
+"company:245"
+],
+"105-2-0403#2": [
+"company:29",
+"company:192",
+"company:196"
+],
+"105-2-0403#3": [
+"insurance:54",
+"insurance:59",
+"insurance:60"
+],
+"105-2-0403#4": [
+"securities:22-2",
+"securities:25",
+"securities:157"
+],
+"105-2-0404#1": [
+"patent:22",
+"patent:23",
+"patent:46",
+"admin_app:1"
+],
+"105-2-0404#2": [
+"trademark:39",
+"trademark:68",
+"trademark:69"
+],
+"105-2-0404#3": [
+"copyright:6",
+"copyright:17",
+"copyright:22",
+"copyright:28",
+"copyright:52",
+"copyright:65"
+],
+"105-2-0406#1": [
+"income_tax:17",
+"const:19"
+],
+"105-2-0406#2": [
+"tax_coll:24"
+],
+"105-2-0406#3": [
+"income_tax:14",
+"income_tax:15",
+"income_tax:17",
+"const:19"
+],
+"105-2-0406#4": [
+"income_tax:24-3",
+"const:7",
+"const:19"
+],
+"106-2-0102#1": [
+"const:11",
+"const:21",
+"const:23",
+"const:162",
+"const_proc:43",
+"const_proc:59",
+"high_school:48"
+],
+"106-2-0102#2": [
+"gov_proc:50",
+"gov_proc:74",
+"gov_proc:75",
+"admin_lit:4",
+"admin_lit:5",
+"admin_lit:6",
+"admin_lit:116",
+"admin_lit:196",
+"admin_lit:298"
+],
+"106-2-0103#1": [
+"const:19"
+],
+"106-2-0103#2": [
+"tax_coll:44",
+"vat:51",
+"admin_pen:24",
+"const:19"
+],
+"106-2-0103#3": [
+"income_tax:4",
+"income_tax:14",
+"income_tax:14-4"
+],
+"106-2-0103#4": [
+"income_tax:4"
+],
+"106-2-0104#1": [
+"maritime:62",
+"maritime:63",
+"maritime:77",
+"conflict_laws:43"
+],
+"106-2-0104#2": [
+"maritime:4",
+"maritime:24",
+"maritime:33"
+],
+"106-2-0104#3": [],
+"106-2-0104#4": [],
+"106-2-0203#1": [
+"civil:179",
+"civil:184",
+"civil:191",
+"civil:224",
+"civil:227",
+"civil:423",
+"civil:425",
+"civil:435",
+"civil:441",
+"civil:541",
+"civil:542"
+],
+"106-2-0203#2": [
+"civil:77",
+"civil:79",
+"civil:84",
+"civil:85",
+"civil:1087",
+"civil:1088",
+"civil:1101",
+"civil:1103"
+],
+"106-2-0204#1": [
+"civ_proc:54",
+"civ_proc:56",
+"civ_proc:70",
+"civ_proc:427",
+"civ_proc:435",
+"civ_proc:436-1",
+"civ_proc:451"
+],
+"106-2-0204#2": [
+"civil:148",
+"civil:179",
+"civil:767",
+"civil:796",
+"civil:796-1",
+"civ_proc:397",
+"civ_proc:400"
+],
+"106-2-0205#1": [
+"patent:62",
+"patent:70",
+"patent:96",
+"patent:127",
+"patent:138"
+],
+"106-2-0205#2": [
+"trademark:36",
+"trademark:95",
+"trademark:97"
+],
+"106-2-0205#3": [
+"copyright:3",
+"copyright:24",
+"copyright:26",
+"copyright:55",
+"copyright:65"
+],
+"106-2-0302#1": [
+"crim:15",
+"crim:28",
+"crim:29",
+"crim:210",
+"crim:216",
+"crim:271",
+"crim:275"
+],
+"106-2-0302#2": [
+"crim:277",
+"crim:278",
+"crim:287",
+"crim_proc:31",
+"crim_proc:95",
+"crim_proc:233",
+"crim_proc:236",
+"crim_proc:238",
+"crim_proc:267",
+"crim_proc:268",
+"crim_proc:300",
+"crim_proc:303",
+"crim_proc:379"
+],
+"106-2-0403#1": [
+"company:203",
+"company:213",
+"company:214",
+"company:218",
+"company:220",
+"company:221",
+"company:223",
+"securities:157-1"
+],
+"106-2-0403#2": [
+"insurance:64",
+"insurance:111"
+],
+"102-2-0202#1": [
+"cross_strait:18",
+"const:7",
+"const:8",
+"const:10",
+"const:22",
+"const:23",
+"admin_proc:102"
+],
+"102-2-0202#2": [
+"house_tax:4",
+"tax_coll:19",
+"tax_coll:20",
+"admin_proc:92",
+"admin_exec:11"
+],
+"102-2-0202#3": [
+"!",
+"teacher:14",
+"teacher:33",
+"admin_proc:92",
+"admin_lit:4",
+"const:15",
+"const:23"
+],
+"102-2-0202#4": [
+"const:15",
+"const:23",
+"law_d0060058:18",
+"law_d0060058:22",
+"admin_lit:4",
+"admin_lit:5"
+],
+"102-2-0302#1": [
+"civil:184",
+"civil:191-2",
+"civil:193",
+"civil:195",
+"civil:213",
+"civil:216",
+"civil:217"
+],
+"102-2-0302#2": [
+"civil:300",
+"civil:301",
+"civil:304",
+"civil:425",
+"civil:866",
+"civil:879"
+],
+"102-2-0302#3": [
+"civil:1030-1",
+"civil:1114",
+"civil:1118-1",
+"civil:1145",
+"civil:1148",
+"civil:1148-1",
+"civil:1153",
+"civil:1173"
+],
+"102-2-0302#4": [
+"civ_proc:47",
+"civ_proc:52",
+"civ_proc:104",
+"civ_proc:106",
+"civ_proc:244",
+"civ_proc:535",
+"civ_proc:538-4",
+"civil:203",
+"civil:233"
+],
+"102-2-0302#5": [
+"civil:169",
+"civil:184",
+"civil:195",
+"civil:758",
+"civil:767",
+"civil:1052",
+"civil:1056",
+"civ_proc:249",
+"civ_proc:510",
+"civ_proc:516",
+"family:3",
+"family:10",
+"family:41",
+"family:45"
+],
+"102-2-0402#1": [
+"crim:29",
+"crim:121",
+"crim:122",
+"crim:168",
+"crim:214",
+"crim:217",
+"crim:234",
+"crim:320"
+],
+"102-2-0402#2": [
+"crim:15",
+"crim:276",
+"crim:286",
+"crim:294",
+"crim:302"
+],
+"102-2-0402#3": [
+"crim_proc:95",
+"crim_proc:245"
+],
+"102-2-0402#4": [
+"crim_proc:348",
+"crim_proc:370"
+],
+"102-2-0402#5": [
+"crim:271",
+"crim:274",
+"crim:277",
+"crim:288",
+"crim:289",
+"crim:291",
+"crim:294",
+"crim_proc:7",
+"crim_proc:265",
+"crim_proc:267",
+"crim_proc:268",
+"crim_proc:303"
+],
+"102-2-0502#1": [
+"company:232",
+"company:237",
+"company:239",
+"company:241"
+],
+"102-2-0502#2": [
+"company:23",
+"company:192",
+"company:193",
+"securities:14-2"
+],
+"102-2-0502#3": [
+"insurance:35",
+"insurance:36",
+"insurance:37",
+"insurance:38",
+"insurance:53",
+"insurance:73",
+"insurance:76",
+"insurance:77"
+],
+"102-2-0502#4": [
+"bill:11",
+"bill:14",
+"bill:16",
+"bill:25",
+"bill:30",
+"bill:130",
+"bill:131",
+"bill:135",
+"bill:136"
+],
+"102-2-0502#5": [
+"company:27",
+"company:222",
+"securities:26-3"
+],
+"103-2-0102#1": [
+"const:7",
+"const:13",
+"const:23",
+"local_gov:19",
+"local_gov:26",
+"local_gov:28"
+],
+"103-2-0102#2": [
+"assembly:11",
+"assembly:14",
+"assembly:25",
+"assembly:26",
+"admin_lit:6",
+"const:14"
+],
+"103-2-0102#3": [
+"admin_lit:8",
+"const:15"
+],
+"103-2-0102#4": [
+"admin_lit:8",
+"admin_proc:8",
+"const:15"
+],
+"103-2-0203#1": [
+"civil:12",
+"civil:13",
+"civil:77",
+"civil:184",
+"civil:187",
+"civil:188",
+"civil:191-2",
+"civil:490",
+"civil:506"
+],
+"103-2-0203#2": [
+"civil:179",
+"civil:184",
+"civil:767",
+"civil:818",
+"civil:821"
+],
+"103-2-0203#3": [
+"civil:972",
+"civil:982",
+"civil:988",
+"civil:1061",
+"civil:1063",
+"civil:1138",
+"civil:1144",
+"civil:1146",
+"law_l0070024:23"
+],
+"103-2-0204#1": [
+"civ_proc:199",
+"civ_proc:199-1",
+"civ_proc:244",
+"civil:179",
+"civil:244",
+"civil:541",
+"civil:549",
+"civil:767"
+],
+"103-2-0204#2": [
+"civ_proc:400",
+"civ_proc:401",
+"company:8",
+"company:57",
+"company:208",
+"civil:113",
+"civil:179",
+"civil:184"
+],
+"103-2-0204#3": [
+"civil:828",
+"civil:831",
+"civil:1151",
+"civil:1164",
+"civ_proc:56",
+"civ_proc:56-1"
+],
+"103-2-0302#1": [
+"crim:29",
+"crim:122",
+"crim:164",
+"crim:185-4",
+"crim:214",
+"crim:284"
+],
+"103-2-0302#2": [
+"crim:9",
+"crim:28",
+"crim:158",
+"crim:211",
+"crim:216",
+"crim:218",
+"crim:339-4",
+"crim:358",
+"crim:359"
+],
+"103-2-0302#3": [
+"crim:114",
+"crim:132",
+"crim_proc:4",
+"crim_proc:6",
+"crim_proc:7",
+"crim_proc:300"
+],
+"103-2-0302#4": [
+"crim:306",
+"crim:346",
+"crim_proc:8",
+"crim_proc:302",
+"crim_proc:303",
+"crim_proc:321",
+"crim_proc:323"
+],
+"103-2-0302#5": [
+"crim:28",
+"crim:31",
+"crim:321",
+"crim:324",
+"crim_proc:239",
+"crim_proc:253"
+],
+"103-2-0403#1": [
+"company:140",
+"company:156",
+"company:157",
+"company:167-2",
+"company:267"
+],
+"103-2-0403#2": [
+"company:157",
+"company:232",
+"company:240",
+"company:241",
+"company:248",
+"company:262"
+],
+"103-2-0403#3": [
+"insurance:58",
+"insurance:65",
+"insurance:90",
+"insurance:94"
+],
+"103-2-0403#4": [
+"bill:5",
+"bill:8",
+"bill:11",
+"bill:15",
+"bill:58",
+"bill:61",
+"bill:104",
+"bill:120",
+"bill:124",
+"civil:13",
+"civil:77"
+],
+"103-2-0403#5": [
+"securities:155",
+"securities:171"
+],
+"104-2-0102#1": [
+"const:8",
+"const:11",
+"const:14",
+"const:22",
+"const:23",
+"admin_exec:36",
+"admin_exec:37"
+],
+"104-2-0102#2": [
+"house_tax:9",
+"house_tax:10",
+"house_tax:11",
+"const:19",
+"crsl:5",
+"admin_lit:4"
+],
+"104-2-0102#3": [
+"eia:1",
+"eia:5",
+"eia:14",
+"admin_lit:4",
+"const:15"
+],
+"104-2-0102#4": [
+"admin_pen:1",
+"admin_pen:2",
+"admin_pen:7",
+"building:15",
+"admin_lit:4",
+"admin_proc:123",
+"const_proc:59"
+],
+"104-2-0103#1": [
+"maritime:70",
+"maritime:76",
+"civil:634"
+],
+"104-2-0103#2": [
+"maritime:21",
+"maritime:24",
+"maritime:27",
+"maritime:29"
+],
+"104-2-0103#3": [],
+"104-2-0103#4": [],
+"104-2-0203#1": [
+"civil:28",
+"civil:88",
+"civil:90",
+"civil:125",
+"civil:127",
+"civil:179",
+"civil:185",
+"civil:188",
+"civil:490",
+"civil:529",
+"civil:535",
+"civil:544"
+],
+"104-2-0203#2": [
+"civil:68",
+"civil:838-1",
+"civil:862",
+"civil:874",
+"civil:876",
+"civil:877"
+],
+"104-2-0203#3": [
+"civil:1030-1",
+"civil:1030-2",
+"civil:1030-3",
+"civil:1052",
+"civil:1148",
+"civil:1148-1",
+"civil:1153"
+],
+"104-2-0204#1": [
+"civ_proc:270-1",
+"civ_proc:277",
+"civ_proc:459",
+"civ_proc:460",
+"civil:474",
+"civil:739",
+"civil:1148"
+],
+"104-2-0204#2": [
+"family:3",
+"family:41",
+"family:52",
+"family:64",
+"family:67",
+"civil:767",
+"civil:1065",
+"civil:1148",
+"civil:1151"
+],
+"104-2-0204#3": [
+"civil:244",
+"civil:245",
+"civ_proc:56",
+"civ_proc:244"
+],
+"104-2-0302#1": [
+"crim:15",
+"crim:28",
+"crim:184"
+],
+"104-2-0302#2": [
+"crim:13",
+"crim:28",
+"crim:29",
+"crim:302",
+"crim:346",
+"crim:347"
+],
+"104-2-0302#3": [
+"crim_proc:95",
+"crim_proc:100-2",
+"crim_proc:156",
+"crim_proc:158-2",
+"crim_proc:158-4",
+"gun:7"
+],
+"104-2-0302#4": [
+"comm_surv:29",
+"crim_proc:158-4",
+"crim:231"
+],
+"104-2-0302#5": [
+"crim:28",
+"crim:221",
+"crim:222",
+"crim:306",
+"crim:315-1",
+"crim_proc:31",
+"crim_proc:159",
+"crim_proc:159-4",
+"crim_proc:159-5"
+],
+"104-2-0403#1": [
+"company:8",
+"company:206",
+"company:223"
+],
+"104-2-0403#2": [
+"company:246",
+"company:247",
+"company:248",
+"company:249",
+"company:250",
+"securities:43-6"
+],
+"104-2-0403#3": [
+"insurance:35",
+"insurance:38",
+"insurance:90",
+"insurance:94",
+"insurance:95"
+],
+"104-2-0403#4": [
+"securities:20",
+"securities:20-1",
+"securities:36"
+],
+"104-2-0404#1": [
+"patent:62",
+"patent:96",
+"patent:98"
+],
+"104-2-0404#2": [
+"trademark:68",
+"trademark:70"
+],
+"104-2-0404#3": [
+"copyright:8",
+"copyright:13",
+"copyright:22",
+"copyright:24",
+"copyright:26",
+"copyright:28",
+"copyright:40-1"
+],
+"104-2-0406#1": [
+"tax_coll:12-1"
+],
+"104-2-0406#2": [
+"tax_coll:21",
+"admin_proc:8",
+"admin_proc:119"
+],
+"104-2-0406#3": [
+"income_tax:14",
+"income_tax:17"
+],
+"104-2-0406#4": [
+"income_tax:43-1"
 ]
 }
