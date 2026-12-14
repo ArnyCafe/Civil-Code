@@ -2148,3 +2148,26 @@ mark.search-hit {
 [data-theme="eink"] img.decor, [data-theme="eink"] .study-dot { filter: grayscale(1); }
 .eink-scope { margin: 6px 10px 10px; padding: 8px 10px; border: 1px dashed var(--border-strong); font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
 .eink-scope button { margin-top: 4px; }
+
+/* ---- 各法條文最後的「考古題」分頁 ---- */
+.law-exam-tab { margin: 28px 0 40px; }
+.law-exam-tabbar { display: flex; align-items: flex-end; gap: 4px; border-bottom: 2px solid var(--accent); }
+.law-exam-tabbar > * { padding: 7px 16px; border-radius: 8px 8px 0 0; font-size: 14px; }
+.law-exam-tab-off { color: var(--text-muted); border: 1px solid var(--border); border-bottom: none; background: var(--bg-secondary, transparent); }
+.law-exam-tab-on { border: 2px solid var(--accent); border-bottom: none; background: var(--card-bg, #fff); color: var(--accent); font-weight: 700; cursor: pointer; margin-bottom: -2px; }
+.law-exam-tab:not(.open) .law-exam-tab-on { background: var(--accent); color: #fff; }
+.law-exam-n { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: rgba(0,0,0,.12); font-size: 12px; font-weight: 600; }
+.law-exam-body { padding: 12px 2px 0; }
+.law-exam-head { margin-bottom: 10px; }
+.law-exam-head .filter-chips { margin-top: 8px; }
+.law-exam-more { text-align: center; margin: 14px 0; }
+.exam-need { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; align-items: center; font-size: 12px; }
+.exam-need-h { font-weight: 700; color: var(--text-secondary); margin-right: 2px; }
+.exam-need-none { color: var(--text-muted); }
+.exam-ref .need-flag { margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10.5px; }
+.need-e .need-flag, .need-legend.need-e { background: #2e7d32; color: #fff; }
+.need-c .need-flag, .need-legend.need-c { background: #1565c0; color: #fff; }
+.need-i .need-flag, .need-legend.need-i { background: #9e9e9e; color: #fff; }
+.exam-ref.need-i { border-style: dashed; }
+.need-legend { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px; margin: 0 3px 0 6px; }
+.toc-exam { margin-top: 10px; border-top: 1px dashed var(--border); font-weight: 700; color: var(--accent); }

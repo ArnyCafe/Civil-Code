@@ -553,7 +553,7 @@
     }
     const chapters = app.currentLaw.chapters || [];
     if (chapters.length === 0) {
-      elSidebarBody.innerHTML = `<div class="empty-hint">《${Engine.escapeHTML(app.currentLaw.name)}》無分編章節，共有 ${app.currentLaw.activeCount} 條有效條文。</div>`;
+      elSidebarBody.innerHTML = `<div class="empty-hint">《${Engine.escapeHTML(app.currentLaw.name)}》無分編章節，共有 ${app.currentLaw.activeCount} 條有效條文。</div>` + lawExamTocHTML();
       return;
     }
     // Determine relative indent levels
@@ -562,7 +562,79 @@
       const lvl = Math.min(3, Math.max(0, uniqueIndents.indexOf(c.indent)));
       return `<button class="toc-item lvl-${lvl}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}</button>`;
     });
-    elSidebarBody.innerHTML = parts.join('');
+    elSidebarBody.innerHTML = parts.join('') + lawExamTocHTML();
+  }
+  function lawExamTocHTML() {
+    const n = app.currentLaw && window.SixLawsExams ? SixLawsExams.lawCount(app.currentLaw.id) : 0;
+    return n ? `<button class="toc-item lvl-0 toc-exam" data-law-exam-open="1">📝 考古題（${n} 題）</button>` : '';
+  }
+
+  // ---- 各法條文最後的「考古題」分頁 ----
+  async function appendLawExamTab(law) {
+    if (!window.SixLawsExams || elReadingContainer.querySelector('.law-exam-tab')) return;
+    const sec = document.createElement('section');
+    sec.className = 'law-exam-tab';
+    sec.id = 'lawExamTab';
+    elReadingContainer.appendChild(sec);
+    await SixLawsExams.loadBylaw();
+    if (!app.currentLaw || app.currentLaw.id !== law.id) return;
+    const n = SixLawsExams.lawCount(law.id);
+    if (!n) { sec.remove(); return; }
+    app.lawExam = { law: law.id, open: false, kind: 0, shown: 0 };
+    sec.innerHTML = `<div class="law-exam-tabbar"><span class="law-exam-tab-off">條文</span><button class="law-exam-tab-on" data-law-exam-toggle>📝 考古題<span class="law-exam-n">${n}</span></button></div>
+      <div class="law-exam-body" hidden></div>`;
+    if (app.sidebarTab === 'toc') renderSidebar();
+  }
+  async function renderLawExamBody(more) {
+    const st = app.lawExam; const sec = $('lawExamTab');
+    if (!st || !sec) return;
+    const body = sec.querySelector('.law-exam-body');
+    const all = SixLawsExams.lawList(st.law);
+    await SixLawsExams.loadIndex();
+    const list = all.filter(([pid]) => !st.kind || (SixLawsExams.meta(pid) || {}).test === st.kind);
+    const cnt = (k) => all.filter(([pid]) => (SixLawsExams.meta(pid) || {}).test === k).length;
+    if (!more) {
+      st.shown = 0;
+      const seg = (k, l, c) => `<button class="filter-chip${st.kind === k ? ' active' : ''}" data-law-exam-kind="${k}">${l}（${c}）</button>`;
+      const lawName = Engine.escapeHTML(app.currentLaw.name);
+      body.innerHTML = `<div class="law-exam-head">
+          <div class="exam-title">📝 ${lawName}・歷屆律師考題</div>
+          <div class="exam-sub">民國 102～115 年律師考試中涉及本法之題目，由新到舊。每題下方列出解題需要的法條，點選即可展開條文。<br>
+            <span class="need-legend need-e">題目引用</span>題目或參考法條明文引用　<span class="need-legend need-c">校訂</span>編者逐題校訂　<span class="need-legend need-i">推定</span>依題目用語比對條文推定，僅供參考</div>
+          <div class="filter-chips">${seg(0, '全部', all.length)}${seg(1, '一試選擇題', cnt(1))}${seg(2, '二試申論題', cnt(2))}</div>
+        </div><div class="law-exam-list"></div><div class="law-exam-more"></div>`;
+    }
+    const box = body.querySelector('.law-exam-list');
+    const PAGE = 20;
+    const slice = list.slice(st.shown, st.shown + PAGE);
+    const html = [];
+    for (const [pid, n] of slice) {
+      const paper = await SixLawsExams.loadPaper(pid);
+      const q = paper && paper.qs.find((x) => x.n === n);
+      if (!q) continue;
+      html.push(SixLawsExams.questionHTML(paper, q, examOpts({ mark: Storage.getExamMark(SixLawsExams.qid(pid, n)), showSource: true, need: st.law })));
+    }
+    box.insertAdjacentHTML('beforeend', html.join(''));
+    st.shown += slice.length;
+    body.querySelector('.law-exam-more').innerHTML = st.shown < list.length
+      ? `<button class="btn-secondary" data-law-exam-more>再載入 ${Math.min(PAGE, list.length - st.shown)} 題（已顯示 ${st.shown} / ${list.length}）</button>` : '';
+  }
+  async function openLawExamTab() {
+    const law = app.currentLaw; if (!law) return;
+    if (isFilterActive()) { app.articleFilter = 'all'; app.inLawQuery = ''; if ($('inLawFilterInput')) $('inLawFilterInput').value = ''; rebuildFilteredItemsAndRender(); }
+    appendLawItems((app.filteredItems || law.items).length);
+    await appendLawExamTab(law);
+    const sec = $('lawExamTab'); if (!sec || !app.lawExam) return;
+    if (!app.lawExam.open) await toggleLawExamTab();
+    sec.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+  async function toggleLawExamTab() {
+    const sec = $('lawExamTab'); if (!sec || !app.lawExam) return;
+    app.lawExam.open = !app.lawExam.open;
+    const body = sec.querySelector('.law-exam-body');
+    body.hidden = !app.lawExam.open;
+    sec.classList.toggle('open', app.lawExam.open);
+    if (app.lawExam.open && !body.innerHTML.trim()) await renderLawExamBody(false);
   }
 
   function renderStudyDashboard() {
@@ -688,6 +760,7 @@
       navListPush('sixlaws_recentLaws', lawId, 6);
       if ((lawId === 'civil' || lawId === 'labor_std') && window.SixLawsForeign) await SixLawsForeign.loadMap(lawId);
       if (window.SixLawsBook) await SixLawsBook.loadLaw(lawId);
+      if (window.SixLawsExams) SixLawsExams.loadBylaw().catch(() => {});
       if (window.SixLawsInterp) {
         if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
@@ -922,6 +995,7 @@
 
     app.renderedCount = end;
     elReadingContainer.appendChild(frag);
+    if (app.renderedCount >= items.length && !isFilterActive()) appendLawExamTab(law);
 
     if (app.renderedCount < items.length) {
       const moreBar = document.createElement('div');
@@ -2188,6 +2262,7 @@
         openLaw(lawBtn.dataset.openLaw);
         return;
       }
+      if (e.target.closest('[data-law-exam-open]')) { openLawExamTab(); if (window.innerWidth <= 860) { elSidebar.classList.add('collapsed'); updateBackdrop(); } return; }
       const tocBtn = e.target.closest('[data-jump-idx]');
       if (tocBtn) {
         const idx = Number(tocBtn.dataset.jumpIdx);
@@ -2443,6 +2518,10 @@
       // Study chips (判解 / 大法庭 / 問題意識 / 名詞)
       const sChip = e.target.closest('[data-study-toggle]');
       if (sChip) { toggleStudyPanel(sChip.dataset.artKey, sChip.dataset.studyToggle); return; }
+      if (e.target.closest('[data-law-exam-toggle]')) { toggleLawExamTab(); return; }
+      const lek = e.target.closest('[data-law-exam-kind]');
+      if (lek) { app.lawExam.kind = Number(lek.dataset.lawExamKind); renderLawExamBody(false); return; }
+      if (e.target.closest('[data-law-exam-more]')) { renderLawExamBody(true); return; }
       if (e.target.closest('.exam-q, [data-exam-open]') && handleExamClick(e)) return;
       if (e.target.closest('.study-panel') && !e.target.closest('a.xref-link')) {
         if (handleStudyClick(e)) return;
@@ -3395,7 +3474,8 @@
     const tmp = document.createElement('div');
     tmp.innerHTML = Exams.questionHTML(paper, q, examOpts({
       mark: Storage.getExamMark(id), showSource: el.dataset.src === '1',
-      reveal: (inModal && app.exam && app.exam.revealAll) || el.dataset.revealed === '1', noteOpen
+      reveal: (inModal && app.exam && app.exam.revealAll) || el.dataset.revealed === '1', noteOpen,
+      need: el.closest('.law-exam-tab') && app.lawExam ? app.lawExam.law : undefined
     }));
     const fresh = tmp.firstElementChild;
     if (el.dataset.revealed === '1') fresh.dataset.revealed = '1';
