@@ -69,6 +69,35 @@
     return idx.map((m) => papers.get(m.id)).filter(Boolean);
   }
 
+  // 各法「考古題」分頁：bylaw = {lawId: [[pid, n, [[art, flag], …]], …]}；flag e=題目引用 c=編者校訂 i=推定
+  let bylaw = null;
+  let qneed = null;
+  async function loadBylaw() {
+    if (bylaw) return bylaw;
+    bylaw = (await loadData('bylaw', '__EXAM_BYLAW__')) || {};
+    qneed = new Map();
+    for (const [lid, list] of Object.entries(bylaw)) {
+      for (const [pid, n, arts] of list) {
+        const k = qid(pid, n);
+        if (!qneed.has(k)) qneed.set(k, []);
+        for (const [a, f] of arts) qneed.get(k).push([`${lid}:${a}`, f]);
+      }
+    }
+    return bylaw;
+  }
+  function lawCount(lawId) { return bylaw && bylaw[lawId] ? bylaw[lawId].length : 0; }
+  function lawList(lawId) { return (bylaw && bylaw[lawId]) || []; }
+  const FLAG = { e: ['題目引用', '題目、選項或參考法條明文引用'], c: ['校訂', '編者逐題校訂'], i: ['推定', '依題目用語比對條文內容推定，僅供參考'] };
+  function needChips(id, curLaw, lawName) {
+    const list = (qneed && qneed.get(id)) || [];
+    if (!list.length) return '<div class="exam-need"><span class="exam-need-h">解題法條</span><span class="exam-need-none">（未能推定，請依題意查閱）</span></div>';
+    const sorted = list.slice().sort((a, b) => (b[0].startsWith(curLaw + ':') ? 1 : 0) - (a[0].startsWith(curLaw + ':') ? 1 : 0));
+    return `<div class="exam-need"><span class="exam-need-h">解題法條</span>${sorted.map(([k, f]) => {
+      const [l, a] = k.split(':');
+      return `<button class="exam-ref need-${f}" data-exam-ref="${esc(k)}" title="${esc(FLAG[f][1])}・點選展開條文">${esc(lawName(l))} §${esc(a)}<span class="need-flag">${FLAG[f][0]}</span></button>`;
+    }).join('')}</div>`;
+  }
+
   function meta(id) { return (index || []).find((m) => m.id === id) || null; }
   function countFor(key) { return refs && refs[key] ? refs[key].length : 0; }
 
@@ -146,7 +175,7 @@
     return `<div data-src="${opts.showSource ? 1 : 0}" class="exam-q${pick && q.a ? (isCorrect(q, pick) ? ' is-ok' : ' is-ng') : ''}" data-qid="${esc(id)}" id="exq-${esc(id.replace('#', '-'))}">
       <div class="exam-q-head"><span class="exam-no">${isEssay ? '第 ' + q.n + ' 題' : q.n + '.'}</span>${src}<span class="exam-q-tools">${status}${star}<button class="exam-note-btn${note ? ' on' : ''}" data-exam-note-toggle="${esc(id)}" title="${isEssay ? '寫作答筆記' : '寫筆記'}">📝</button></span></div>
       ${stem}${body}
-      ${refChips(q, opts.lawName || ((x) => x))}
+      ${opts.need ? needChips(id, opts.need, opts.lawName || ((x) => x)) : refChips(q, opts.lawName || ((x) => x))}
       <div class="exam-ref-box" data-ref-box="${esc(id)}"></div>
       <div class="exam-note${noteOpen ? '' : ' hidden'}" data-note-box="${esc(id)}"><textarea data-exam-note="${esc(id)}" placeholder="${isEssay ? '作答架構、爭點、參考條文與實務見解…' : '筆記：為什麼選這個、易混淆之處…'}">${esc(note)}</textarea></div>
     </div>`;
@@ -220,7 +249,7 @@
   }
 
   global.SixLawsExams = {
-    loadIndex, loadRefs, loadPaper, loadAll, meta, countFor, paperLabel, shortSubject,
+    loadIndex, loadRefs, loadPaper, loadAll, meta, countFor, loadBylaw, lawCount, lawList, paperLabel, shortSubject,
     questionHTML, articlePanelHTML, collectMarked, stats, statsFromMarks, isCorrect, search, qid,
     get index() { return index; }
   };

@@ -1,0 +1,272 @@
+{
+"_note": "編者逐題校訂之解題條文（覆蓋自動推定）。鍵為「試卷代號#題號」，值為「法規代號:條號」陣列。",
+"104-2-0405#1": [
+"labor_std:9",
+"labor_std_rules:6",
+"civil:71"
+],
+"104-2-0405#2": [
+"labor_std:30",
+"labor_std:35",
+"labor_std:24",
+"labor_std:32"
+],
+"104-2-0405#3": [
+"labor_disp:5",
+"labor_disp:6",
+"labor_disp:7",
+"labor_disp:9",
+"labor_disp:25",
+"labor_disp:53",
+"labor_std:32"
+],
+"104-2-0405#4": [
+"labor_ins:6",
+"labor_ins:11",
+"labor_ins:17",
+"labor_ins:19",
+"labor_ins:24",
+"labor_ins:63"
+],
+"105-2-0405#1": [
+"labor_std:2",
+"labor_std:17-1",
+"labor_std:22-1",
+"labor_std:63-1",
+"civil:482",
+"civil:490"
+],
+"105-2-0405#2": [
+"occ_victim:23",
+"labor_std:59",
+"labor_std:13",
+"labor_std:12",
+"labor_occ_ins:84"
+],
+"105-2-0405#3": [
+"labor_disp:53",
+"labor_disp:54",
+"labor_disp:55",
+"labor_disp:56",
+"crim:304"
+],
+"105-2-0405#4": [
+"labor_ins:17",
+"labor_ins:58",
+"labor_ins:63-1",
+"labor_ins:65-3",
+"const:15",
+"const:155"
+],
+"106-2-0404#1": [
+"labor_std:84-1",
+"labor_std:30",
+"labor_std:32",
+"labor_std:24",
+"labor_std:36",
+"labor_std:37",
+"labor_std:49",
+"labor_std_rules:50-1",
+"labor_std_rules:50-2"
+],
+"106-2-0404#2": [
+"labor_std:10-1",
+"labor_std:70",
+"labor_std:71"
+],
+"106-2-0404#3": [
+"labor_disp:8",
+"labor_disp:9",
+"labor_disp:10",
+"labor_inc:16"
+],
+"106-2-0404#4": [
+"labor_ins:19",
+"labor_ins:20",
+"labor_ins:5",
+"labor_ins:11",
+"labor_ins:72",
+"labor_std:13",
+"labor_std:12"
+],
+"107-2-0103#1": [
+"coll_agree:6",
+"coll_agree:12",
+"labor_union:35",
+"labor_disp:39"
+],
+"107-2-0103#2": [
+"labor_ins:6",
+"labor_ins:8",
+"admin_proc:117",
+"admin_proc:119",
+"admin_proc:120",
+"const:7",
+"const:155"
+],
+"107-2-0103#3": [
+"labor_std:9-1",
+"labor_std_rules:7-1",
+"labor_std_rules:7-2",
+"labor_std_rules:7-3",
+"civil:250",
+"civil:252"
+],
+"108-2-0103#1": [
+"labor_ins:6",
+"labor_ins:19",
+"labor_ins:30",
+"labor_ins:34",
+"labor_ins:72"
+],
+"108-2-0103#2": [
+"labor_std:11",
+"labor_std:21",
+"labor_std:24",
+"labor_std:30",
+"labor_std:32",
+"labor_pen:6"
+],
+"108-2-0103#3": [
+"labor_union:35",
+"labor_disp:39",
+"labor_disp:51"
+],
+"109-2-0103#1": [
+"labor_ins:6",
+"labor_ins:10",
+"labor_ins:15",
+"labor_ins:17",
+"const:155"
+],
+"109-2-0103#2": [
+"labor_std:38",
+"labor_std_rules:24",
+"labor_std_rules:24-1"
+],
+"109-2-0103#3": [
+"labor_disp:8",
+"labor_disp:9",
+"labor_std:10-1",
+"labor_std:12"
+],
+"110-2-0103#1": [
+"labor_std:15-1",
+"labor_std:11",
+"civil:179"
+],
+"110-2-0103#2": [
+"labor_disp:25",
+"labor_disp:35",
+"labor_disp:37"
+],
+"110-2-0103#3": [
+"labor_ins:63",
+"labor_ins:63-1",
+"labor_ins:63-2",
+"labor_ins:63-3",
+"const:155"
+],
+"111-2-0103#1": [
+"labor_std:14",
+"labor_std:70",
+"labor_std:71",
+"labor_std_rules:37",
+"labor_std_rules:38"
+],
+"111-2-0103#2": [
+"labor_union:36",
+"labor_union:35",
+"labor_disp:39"
+],
+"111-2-0103#3": [
+"labor_occ_ins:6",
+"labor_occ_ins:12",
+"labor_occ_ins:36",
+"labor_occ_ins:96",
+"labor_std:59"
+],
+"112-2-0103#1": [
+"labor_std:38",
+"labor_std:12",
+"labor_std_rules:24-1"
+],
+"112-2-0103#2": [
+"labor_disp:5",
+"labor_disp:53",
+"labor_disp:54",
+"labor_disp:55"
+],
+"112-2-0103#3": [
+"labor_occ_ins:43",
+"labor_occ_ins:58",
+"const:155"
+],
+"113-2-0103#1": [
+"labor_std:49",
+"coll_agree:19"
+],
+"113-2-0103#2": [
+"labor_disp:53",
+"labor_disp:54",
+"labor_union:35",
+"labor_std:32",
+"labor_std:83",
+"labor_mgmt_meeting:5"
+],
+"113-2-0103#3": [
+"labor_occ_ins:27",
+"labor_occ_ins:42",
+"labor_occ_ins:43",
+"labor_occ_ins:49",
+"labor_occ_ins:102",
+"labor_ins:23",
+"labor_ins:26"
+],
+"114-2-0103#1": [
+"emp_ins:11",
+"emp_ins:13",
+"emp_ins:14",
+"emp_ins:15",
+"admin_proc:8"
+],
+"114-2-0103#2": [
+"labor_union:6",
+"labor_union:9",
+"labor_union:11",
+"labor_union:38",
+"union_rules:9",
+"union_rules:33",
+"labor_mgmt_meeting:5",
+"labor_union:35"
+],
+"114-2-0103#3": [
+"civil:72",
+"labor_std:9-1",
+"fair_trade:15",
+"const:15"
+],
+"115-2-0103#1": [
+"osha:2",
+"osha:22-1",
+"osha:22-2",
+"osha:22-3",
+"bully_rules:2",
+"bully_rules:10"
+],
+"115-2-0103#2": [
+"labor_std:30",
+"labor_std:32",
+"labor_std:24",
+"labor_std:35",
+"labor_std:38",
+"labor_std_rules:24-1",
+"labor_inc:38"
+],
+"115-2-0103#3": [
+"labor_ins:20",
+"labor_ins:20-1",
+"labor_ins:34",
+"labor_ins:36"
+]
+}
