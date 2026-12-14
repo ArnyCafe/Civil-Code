@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-v71';
+const CACHE_NAME = 'six-laws-v72';
 const APP_SHELL = [
   './',
   './index.html',
