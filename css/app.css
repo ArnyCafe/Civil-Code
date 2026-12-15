@@ -2171,3 +2171,110 @@ mark.search-hit {
 .exam-ref.need-i { border-style: dashed; }
 .need-legend { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 11px; margin: 0 3px 0 6px; }
 .toc-exam { margin-top: 10px; border-top: 1px dashed var(--border); font-weight: 700; color: var(--accent); }
+
+/* ==========================================================================
+   內容分色：共用格式（卡片外框、工具列、研讀列）維持中性灰，
+   條號、主旨、條文各自有專屬顏色與網底，一眼可分。
+   ========================================================================== */
+:root {
+  --c-chrome-bg: #f1ece2;        /* 共用格式：卡片標頭底 */
+  --c-chrome-line: #e2d9c7;
+  --c-no-bg: #1e3a5f;            /* 條號：深藍底白字 */
+  --c-no-fg: #ffffff;
+  --c-subj-bg: #f8ead0;          /* 主旨：琥珀網底 */
+  --c-subj-fg: #8a5a10;
+  --c-subj-line: #e3c88f;
+  --c-body-bg: #fbfaf4;          /* 條文：米白網底＋綠色邊線 */
+  --c-body-line: #6f9a6a;
+  --c-para-bg: #e3eee0;          /* 項次 ①② */
+  --c-para-fg: #3f6b3a;
+}
+[data-theme="light"] {
+  --c-chrome-bg: #eef2f7;
+  --c-chrome-line: #dde3ec;
+  --c-no-bg: #1d4e89;
+  --c-no-fg: #ffffff;
+  --c-subj-bg: #fdf0d8;
+  --c-subj-fg: #84580f;
+  --c-subj-line: #ecd29c;
+  --c-body-bg: #fafcf8;
+  --c-body-line: #5e9a62;
+  --c-para-bg: #e2f0e3;
+  --c-para-fg: #2f6b36;
+}
+[data-theme="dark"] {
+  --c-chrome-bg: #222731;
+  --c-chrome-line: #2f3644;
+  --c-no-bg: #74a9e8;
+  --c-no-fg: #0f1722;
+  --c-subj-bg: rgba(230, 186, 107, 0.16);
+  --c-subj-fg: #f0c679;
+  --c-subj-line: rgba(230, 186, 107, 0.4);
+  --c-body-bg: #1a1e25;
+  --c-body-line: #6fae79;
+  --c-para-bg: rgba(111, 174, 121, 0.2);
+  --c-para-fg: #9fd3a6;
+}
+[data-theme="eink"] {
+  --c-chrome-bg: #ffffff;
+  --c-chrome-line: #000000;
+  --c-no-bg: #000000;
+  --c-no-fg: #ffffff;
+  --c-subj-bg: #e6e6e6;
+  --c-subj-fg: #000000;
+  --c-subj-line: #000000;
+  --c-body-bg: #ffffff;
+  --c-body-line: #000000;
+  --c-para-bg: #ffffff;
+  --c-para-fg: #000000;
+}
+
+/* 共用格式：卡片標頭帶淡灰底，與條文區隔 */
+.article-card:not(.is-deleted) > .article-header {
+  margin: -15px -18px 10px;
+  padding: 8px 14px 8px 14px;
+  background: var(--c-chrome-bg);
+  border-bottom: 1px solid var(--c-chrome-line);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.article-card.is-bookmarked:not(.is-deleted) > .article-header { border-top-left-radius: 0; }
+
+/* 條號 */
+.article-no {
+  color: var(--c-no-fg);
+  background: var(--c-no-bg);
+  letter-spacing: 0.5px;
+}
+
+/* 主旨 */
+.article-subject:not(.empty) {
+  color: var(--c-subj-fg);
+  background: var(--c-subj-bg);
+  border: 1px solid var(--c-subj-line);
+  padding: 1px 8px;
+}
+.article-subject:not(.empty):hover { filter: brightness(0.97); background: var(--c-subj-bg); }
+
+/* 條文 */
+.article-card .article-body {
+  background: var(--c-body-bg);
+  border-left: 3px solid var(--c-body-line);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 8px 12px;
+}
+.article-card.is-deleted .article-body { background: transparent; border-left: 0; padding: 0; }
+
+/* 項次 */
+.article-body .para-num {
+  color: var(--c-para-fg);
+  background: var(--c-para-bg);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+@media (max-width: 860px) {
+  .article-card:not(.is-deleted) > .article-header { margin: -13px -14px 10px; padding: 7px 10px; }
+}
+@media print {
+  .article-card:not(.is-deleted) > .article-header { background: none; }
+}
