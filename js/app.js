@@ -838,6 +838,16 @@
     return app.articleFilter !== 'all' || (app.inLawQuery && app.inLawQuery.trim().length > 0);
   }
 
+  function clearArticleFilter() {
+    app.articleFilter = 'all';
+    app.inLawQuery = '';
+    const inLawInp = $('inLawFilterInput');
+    if (inLawInp) inLawInp.value = '';
+    document.querySelectorAll('[data-art-filter]').forEach((b) =>
+      b.classList.toggle('active', b.dataset.artFilter === 'all')
+    );
+  }
+
   function computeFilteredItems() {
     const law = app.currentLaw;
     if (!law) return [];
@@ -915,7 +925,16 @@
   function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null) {
     const law = app.currentLaw;
     if (!law) return;
-    const items = computeFilteredItems();
+    let items = computeFilteredItems();
+    // Explicit jump (e.g. omni-search「民184」) must not be silently blocked
+    // by an active in-law filter that excludes the target article: clear the
+    // filter, tell the user, and render the full law so the jump can land.
+    if (targetArtId && isFilterActive() && law._artMap && law._artMap.has(targetArtId)
+        && !items.some((it) => it.t === 'A' && it.id === targetArtId)) {
+      clearArticleFilter();
+      items = computeFilteredItems();
+      showToast(`已清除本法篩選，跳至第 ${targetArtId} 條`);
+    }
     app.filteredItems = items;
 
     const badge = $('filterCountBadge');
@@ -1248,13 +1267,8 @@
     let items = app.filteredItems || law.items;
     let idx = items.findIndex((it) => it.t === 'A' && it.id === artId);
     if (idx < 0 && isFilterActive() && law._artMap.has(artId)) {
-      // Auto-reset filter if user explicitly jumped to a valid article
-      app.articleFilter = 'all';
-      app.inLawQuery = '';
-      if ($('inLawFilterInput')) $('inLawFilterInput').value = '';
-      document.querySelectorAll('[data-art-filter]').forEach((b) =>
-        b.classList.toggle('active', b.dataset.artFilter === 'all')
-      );
+      // Auto-reset filter if user explicitly jumped to a valid article.
+      // rebuildFilteredItemsAndRender clears the filter and shows the toast.
       rebuildFilteredItemsAndRender(artId);
       return;
     }
