@@ -273,15 +273,17 @@
       let files = 0;
       for (const k of keys) files += (await (await caches.open(k)).keys()).length;
       let size = '';
-      if (navigator.storage && navigator.storage.estimate) {
-        const est = await navigator.storage.estimate();
-        if (est && est.usage) size = `・約 ${(est.usage / 1048576).toFixed(1)} MB`;
-      }
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const est = await navigator.storage.estimate();
+          if (est && est.usage) size = `・約 ${(est.usage / 1048576).toFixed(1)} MB`;
+        }
+      } catch (_) {}
       const last = localStorage.getItem('sixlaws_cacheAllAt');
       el.textContent = files
         ? `目前離線快取：${files} 個檔案${size}${last ? `・全部快取完成於 ${last}` : ''}（清除快取不會刪除筆記與畫線）`
         : '目前尚無離線快取';
-    } catch (_) { el.textContent = ''; }
+    } catch (_) { el.textContent = '離線快取狀態無法讀取（不影響閱讀與筆記）'; }
   }
 
   function registerServiceWorker() {

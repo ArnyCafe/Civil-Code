@@ -2048,7 +2048,7 @@ mark.search-hit {
 
 /* 卡片右上動作圖示：平時淡化，滑過卡片才清楚；已有內容者維持明亮 */
 @media (hover: hover) {
-  .article-actions .art-btn:not(.has-data):not(.bookmarked) { opacity: .55; transition: opacity .15s; }
+  .article-actions .art-btn:not(.has-data):not(.bookmarked) { opacity: .8; transition: opacity .15s; }
   .article-card:hover .article-actions .art-btn,
   .article-card:focus-within .article-actions .art-btn,
   .article-actions .art-btn:focus-visible { opacity: 1; }
