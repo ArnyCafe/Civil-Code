@@ -183,14 +183,21 @@
     registerServiceWorker();
     checkServer();
 
+    // Back/forward buttons and pasted links: follow hash changes.
+    window.addEventListener('hashchange', () => {
+      const parsed = parseLocationHash();
+      if (!parsed || !app.lawMap.has(parsed.lid)) return;
+      const curHash = app.currentLaw
+        ? `#${app.currentLaw.id}${app.currentArtId ? ':' + app.currentArtId : ''}` : '';
+      if (location.hash === curHash) return;
+      openLaw(parsed.lid, parsed.aid, null, { fromHash: true });
+    });
+
     // Determine initial law/article from URL hash or last visited
-    const hash = location.hash.replace(/^#/, '');
-    if (hash && hash.includes(':')) {
-      const [lid, aid] = hash.split(':');
-      if (app.lawMap.has(lid)) {
-        await openLaw(lid, aid);
-        return;
-      }
+    const parsed = parseLocationHash();
+    if (parsed && app.lawMap.has(parsed.lid)) {
+      await openLaw(parsed.lid, parsed.aid, null, { fromHash: true });
+      return;
     }
     const settings = Storage.getSettings();
     const startLaw = app.lawMap.has(settings.lastLawId) ? settings.lastLawId : app.catalog[0].id;
@@ -756,7 +763,27 @@
     box.style.display = html ? '' : 'none';
   }
 
-  async function openLaw(lawId, targetArtId = null, targetIdx = null) {
+  // URL hash routing: #lawId or #lawId:artId, so a specific article can be
+  // bookmarked/shared and the browser back button returns to it.
+  function parseLocationHash() {
+    const hash = location.hash.replace(/^#/, '');
+    if (!hash) return null;
+    const [lid, aid] = hash.split(':');
+    try {
+      return { lid: decodeURIComponent(lid), aid: aid ? decodeURIComponent(aid) : null };
+    } catch (_) {
+      return { lid, aid: aid || null };
+    }
+  }
+
+  function syncLocationHash(lawId, artId, mode) {
+    const hash = `#${lawId}${artId ? ':' + artId : ''}`;
+    if (location.hash === hash) return;
+    if (mode === 'push') history.pushState(null, '', hash);
+    else if (mode === 'replace') history.replaceState(null, '', hash);
+  }
+
+  async function openLaw(lawId, targetArtId = null, targetIdx = null, opts = {}) {
     try {
       const law = await Engine.loadLaw(lawId);
       navListPush('sixlaws_recentLaws', lawId, 6);
@@ -768,7 +795,11 @@
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
       }
       const isSameLaw = app.currentLaw && app.currentLaw.id === lawId;
+      const hadCurrentLaw = !!app.currentLaw;
       app.currentLaw = law;
+      const validTarget = targetArtId && law._artMap && law._artMap.has(targetArtId)
+        ? targetArtId : null;
+      if (!isSameLaw || targetArtId) app.currentArtId = validTarget;
       Storage.updateSettings({ lastLawId: lawId, lastArtId: targetArtId });
 
       if (!isSameLaw) {
@@ -821,6 +852,13 @@
       }
 
       rebuildFilteredItemsAndRender(targetArtId, targetIdx);
+
+      // Reflect location in the URL. Same-law re-renders without a target
+      // (settings toggles etc.) keep the current hash; the first load
+      // replaces instead of pushing an extra history entry.
+      if (!opts.fromHash && (!isSameLaw || targetArtId)) {
+        syncLocationHash(lawId, app.currentArtId, hadCurrentLaw ? 'push' : 'replace');
+      }
 
       if (app.sidebarTab === 'laws' || app.sidebarTab === 'toc') {
         renderSidebar();
@@ -1283,6 +1321,8 @@
     }
     const card = elReadingContainer.querySelector(`.article-card[data-art-id="${artId}"]`);
     if (card) {
+      app.currentArtId = artId;
+      syncLocationHash(law.id, artId, location.hash ? 'push' : 'replace');
       card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       card.classList.remove('flash-focus');
       void card.offsetWidth;
