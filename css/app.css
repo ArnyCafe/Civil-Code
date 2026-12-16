@@ -1603,7 +1603,7 @@ a.xref-link:hover {
 }
 .law-filter-bar::-webkit-scrollbar { height: 0; }
 .law-filter-input {
-  width: 185px;
+  width: 215px;
   min-width: 140px;
   height: 28px;
   padding: 0 10px;

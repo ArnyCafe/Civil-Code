@@ -882,9 +882,9 @@
       $('btnOldNew').style.display = law.pred ? '' : 'none';
 
       const inLawInp2 = $('inLawFilterInput');
-      if (inLawInp2) inLawInp2.placeholder = `🔎 只篩《${law.name}》條文：關鍵字（空白分隔）`;
+      if (inLawInp2) inLawInp2.placeholder = `🔎 只篩《${law.name}》：關鍵字`;
       const jumpInp = $('jumpArtInput');
-      if (jumpInp) jumpInp.placeholder = `《${law.name}》跳條：184`;
+      if (jumpInp) jumpInp.placeholder = '本法跳條：184'; jumpInp.title = `只跳到《${law.name}》的條號（例如 184 或 191-3），按 Enter`;
       $('currentLawName').innerHTML = Engine.escapeHTML(law.name)
         + (law.modifiedDate ? `<span class="law-title-date" title="最後修正／公布日期">（${formatDate(law.modifiedDate).replace(/ /g, '').replace(/修正$/, '')}）</span>` : '');
       $('currentLawMeta').textContent = `${law.activeCount} 條有效條文`
