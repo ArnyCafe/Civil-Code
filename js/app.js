@@ -219,6 +219,8 @@
     $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
     elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
     elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
+    elReadingContainer.classList.toggle('compact-cards', !!s.compactCards);
+    $('btnToggleCompact').classList.toggle('active', !!s.compactCards);
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
     $('chkParaNums').checked = !!s.showParaNums;
@@ -2361,6 +2363,7 @@
       app.reciteMode = !app.reciteMode;
       $('btnReciteMode').classList.toggle('active', app.reciteMode);
       $('reciteBar').classList.toggle('open', app.reciteMode);
+      elReadingContainer.classList.toggle('recite-on', app.reciteMode);
       if (app.reciteMode) {
         hideSelectionUI();
         showToast('🧠 已開啟背誦填空模式（點空格顯示答案）');
@@ -2436,6 +2439,13 @@
       const next = !Storage.getSettings().showTitles;
       Storage.updateSettings({ showTitles: next });
       applySettingsToDOM();
+    });
+
+    $('btnToggleCompact').addEventListener('click', () => {
+      const next = !Storage.getSettings().compactCards;
+      Storage.updateSettings({ compactCards: next });
+      applySettingsToDOM();
+      showToast(next ? '只看條文：已收起按鈕、判解列與註解' : '已展開所有選項');
     });
 
     $('btnToggleDeleted').addEventListener('click', () => {
