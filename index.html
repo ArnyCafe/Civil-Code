@@ -36,7 +36,7 @@
         type="search"
         id="omniSearch"
         class="omni-search"
-        placeholder="速查：民184、釋字748、多關鍵字 (⌘K)"
+        placeholder="🌐 全法典速查：民184、釋字748、關鍵字 (⌘K)" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"
         autocomplete="off"
         spellcheck="false"
       >
@@ -86,7 +86,7 @@
         <button class="sidebar-tab" data-stab="exams">考題</button>
       </div>
       <div class="sidebar-filter" id="sidebarFilterWrap">
-        <input type="search" id="sidebarLawFilter" placeholder="篩選法規名稱或簡稱（如：勞安、民訴）...">
+        <input type="search" id="sidebarLawFilter" placeholder="📚 找法規：名稱或簡稱（勞安、民訴）" aria-label="篩選法規名稱" title="只篩選左側法規清單，不搜尋條文內容">
       </div>
       <div class="sidebar-body" id="sidebarBody"></div>
     </aside>
@@ -100,7 +100,7 @@
           <span class="law-alias-note" id="currentLawNote" style="display:none;"></span>
         </div>
         <div class="law-controls">
-          <input type="text" id="jumpArtInput" class="jump-input" placeholder="跳條號 (如 184)">
+          <input type="text" id="jumpArtInput" class="jump-input" placeholder="本法跳條：184" aria-label="跳到本法條號" title="只跳到目前這部法的條號（例如 184 或 191-3），按 Enter">
           <details class="dd" id="ddDisplay">
             <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
             <div class="dd-menu right">
@@ -135,7 +135,7 @@
           </div>
         </details>
         <button class="filter-chip active filter-current" id="filterCurrent" style="display:none" title="取消篩選"></button>
-        <input type="search" id="inLawFilterInput" class="law-filter-input" placeholder="本法篩選（多關鍵字用空白分隔）">
+        <input type="search" id="inLawFilterInput" class="law-filter-input" placeholder="🔎 只篩本法條文：關鍵字（空白分隔）" aria-label="只篩選本法條文" title="只顯示目前這部法中符合關鍵字的條文；要搜全部法典請用上方全法典速查">
         <span class="filter-count-badge" id="filterCountBadge"></span>
         <details class="dd" id="ddExport" style="margin-left:auto">
           <summary class="filter-chip" title="把目前顯示（篩選後）的條文匯出">⤓ 匯出</summary>

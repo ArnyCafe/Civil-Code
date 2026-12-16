@@ -881,6 +881,10 @@
       if (histChip) histChip.style.display = law.hasHistory ? 'inline-block' : 'none';
       $('btnOldNew').style.display = law.pred ? '' : 'none';
 
+      const inLawInp2 = $('inLawFilterInput');
+      if (inLawInp2) inLawInp2.placeholder = `🔎 只篩《${law.name}》條文：關鍵字（空白分隔）`;
+      const jumpInp = $('jumpArtInput');
+      if (jumpInp) jumpInp.placeholder = `《${law.name}》跳條：184`;
       $('currentLawName').innerHTML = Engine.escapeHTML(law.name)
         + (law.modifiedDate ? `<span class="law-title-date" title="最後修正／公布日期">（${formatDate(law.modifiedDate).replace(/ /g, '').replace(/修正$/, '')}）</span>` : '');
       $('currentLawMeta').textContent = `${law.activeCount} 條有效條文`
@@ -1061,7 +1065,14 @@
     app.renderedCount = 0;
 
     if (items.length === 0) {
-      elReadingContainer.innerHTML = `<div class="empty-hint">目前篩選條件在《${Engine.escapeHTML(law.name)}》中無符合條文。<br><button class="btn-secondary" id="btnResetArtFilter" style="margin-top:10px;">重置篩選</button></div>`;
+      const bridgeQ = (app.inLawQuery || '').trim();
+      elReadingContainer.innerHTML = `<div class="empty-hint">目前篩選條件在《${Engine.escapeHTML(law.name)}》中無符合條文。${bridgeQ ? `<br>「${Engine.escapeHTML(bridgeQ)}」也許在其他法規裡——` : ''}<br><button class="btn-secondary" id="btnResetArtFilter" style="margin-top:10px;">重置篩選</button>${bridgeQ ? ` <button class="btn-primary" id="btnBridgeOmni" style="margin-top:10px;">🌐 改用全法典速查搜「${Engine.escapeHTML(bridgeQ)}」</button>` : ''}</div>`;
+      const bridgeBtn = $('btnBridgeOmni');
+      if (bridgeBtn) bridgeBtn.addEventListener('click', () => {
+        elOmniSearch.value = bridgeQ;
+        elOmniSearch.focus();
+        renderOmniSearch(bridgeQ);
+      });
       $('btnResetArtFilter')?.addEventListener('click', () => {
         app.articleFilter = 'all';
         app.inLawQuery = '';
@@ -2125,7 +2136,15 @@
     const q = (rawQuery || '').trim();
     elClearSearch.classList.toggle('visible', q.length > 0);
     if (!q) {
-      elSearchDropdown.classList.remove('open');
+      // Scope guide: the four search boxes differ only by range.
+      elSearchDropdown.innerHTML = `
+        <div class="search-group-title">🌐 全法典速查（這個框）</div>
+        <div class="search-item-snippet" style="padding:2px 12px 8px;">民184 直接跳條、釋字748 查判解、關鍵字搜全部 ${app.catalog.length} 部法典的主旨與全文</div>
+        <div class="search-group-title">其他搜尋框的範圍</div>
+        <div class="search-item-snippet" style="padding:2px 12px 4px;">📚 左側「找法規」：只篩法規名稱／簡稱</div>
+        <div class="search-item-snippet" style="padding:2px 12px 4px;">🔎 條文上方「只篩本法條文」：只顯示目前這部法符合關鍵字的條文</div>
+        <div class="search-item-snippet" style="padding:2px 12px 10px;">↪ 「跳條」：只跳目前這部法的條號</div>`;
+      elSearchDropdown.classList.add('open');
       return;
     }
 
@@ -2607,7 +2626,7 @@
       searchTimer = setTimeout(() => renderOmniSearch(elOmniSearch.value), 100);
     });
     elOmniSearch.addEventListener('focus', () => {
-      if (elOmniSearch.value.trim()) renderOmniSearch(elOmniSearch.value);
+      renderOmniSearch(elOmniSearch.value);
     });
     elOmniSearch.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
