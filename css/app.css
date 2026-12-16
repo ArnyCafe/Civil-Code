@@ -16,7 +16,7 @@
   --border-strong: #c8bca6;
   --text: #22201c;
   --text-secondary: #5a5346;
-  --text-muted: #8a8070;
+  --text-muted: #6b6252;
   --accent: #1e3a5f;
   --accent-light: #e7eef6;
   --accent-hover: #142944;
@@ -72,7 +72,7 @@
   --border-strong: #c0cad6;
   --text: #18202c;
   --text-secondary: #4c596b;
-  --text-muted: #7c8a9d;
+  --text-muted: #5d6b7d;
   --accent: #1d4e89;
   --accent-light: #e8f1fb;
   --accent-hover: #133864;
@@ -92,7 +92,7 @@
   --border-strong: #3f4859;
   --text: #e8eaee;
   --text-secondary: #adb5c2;
-  --text-muted: #7a8394;
+  --text-muted: #8b94a5;
   --accent: #74a9e8;
   --accent-light: rgba(116, 169, 232, 0.16);
   --accent-hover: #9bc1f0;
@@ -337,9 +337,9 @@ button {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 36px;
-  min-width: 36px;
-  padding: 0 9px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 13.5px;
@@ -365,8 +365,8 @@ button {
 }
 
 .color-dot {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid transparent;
   display: inline-flex;
@@ -809,12 +809,12 @@ button {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 30px;
-  min-width: 30px;
-  padding: 0 7px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
   border-radius: 6px;
-  font-size: 12.5px;
-  color: var(--text-muted);
+  font-size: 13px;
+  color: var(--text-secondary);
   transition: background 0.12s, color 0.12s;
 }
 .art-btn:hover { background: var(--bg-subtle); color: var(--text); }
@@ -1361,7 +1361,7 @@ a.xref-link:hover {
   box-shadow: var(--shadow-lg);
 }
 .touch-hl-bar.open { display: flex; }
-.touch-hl-bar .color-dot { width: 32px; height: 32px; }
+.touch-hl-bar .color-dot { width: 40px; height: 40px; }
 .touch-hl-bar .hl-popover-btn { padding: 8px 14px; font-size: 14px; }
 
 /* Hover Tooltip on Desktop */
@@ -2038,7 +2038,7 @@ mark.search-hit {
 /* ===== 介面減噪 ===== */
 /* 條文下方標籤：無膠囊框、以 · 分隔；「問題意識」保留暖色底 */
 .study-row { gap: 0; align-items: center; }
-.study-row .study-chip, .study-row .study-chip.has { height: 24px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; }
+.study-row .study-chip, .study-row .study-chip.has { height: 32px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; }
 .study-row .study-chip + .study-chip::before { content: '·'; color: var(--text-muted); margin: 0 6px 0 -6px; padding-right: 0; pointer-events: none; }
 .study-row .study-chip:hover { background: var(--bg-subtle); color: var(--text); }
 .study-row .study-chip.chip-issue { background: rgba(251, 191, 36, .16); color: #92400e; }
@@ -2048,7 +2048,7 @@ mark.search-hit {
 
 /* 卡片右上動作圖示：平時淡化，滑過卡片才清楚；已有內容者維持明亮 */
 @media (hover: hover) {
-  .article-actions .art-btn:not(.has-data):not(.bookmarked) { opacity: .18; transition: opacity .15s; }
+  .article-actions .art-btn:not(.has-data):not(.bookmarked) { opacity: .55; transition: opacity .15s; }
   .article-card:hover .article-actions .art-btn,
   .article-card:focus-within .article-actions .art-btn,
   .article-actions .art-btn:focus-visible { opacity: 1; }
@@ -2087,7 +2087,7 @@ mark.search-hit {
 .tx-pin:hover { opacity: 1 !important; filter: none; }
 .tx-pin.on { opacity: .9; filter: none; }
 .tx-quick { background: var(--bg-subtle); }
-@media (hover: none) { .tx-pin { opacity: .3; } }
+@media (hover: none) { .tx-pin { opacity: .55; } }
 
 /* v38：法規名稱後括號標示最後修正日期 */
 .law-nav-date { font-size: .82em; color: var(--text-tertiary, var(--text-secondary)); font-weight: 400; margin-left: 1px; }
@@ -2292,3 +2292,22 @@ mark.search-hit {
 .compact-cards .article-subject.empty { display: none !important; }
 .compact-cards .article-card { padding-bottom: 12px; }
 #btnToggleCompact.active { background: var(--c-no-bg); border-color: var(--c-no-bg); color: var(--c-no-fg); }
+
+/* ===== H2/H3：對比、觸控目標、焦點可見、長列表渲染 ===== */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.article-card { content-visibility: auto; contain-intrinsic-size: auto 180px; }
+@media (hover: none) {
+  .art-btn { height: 40px; min-width: 40px; }
+  .study-row .study-chip, .study-row .study-chip.has { height: 36px; }
+}
+/* PWA 更新提示橫幅 */
+.update-banner {
+  position: fixed; left: 50%; bottom: calc(18px + var(--safe-bottom)); transform: translateX(-50%);
+  z-index: 300; display: none; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 12px; background: var(--bg-elevated); color: var(--text);
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); font-size: 14px;
+}
+.update-banner.show { display: flex; }
+.cache-progress { height: 8px; border-radius: 4px; background: var(--bg-subtle); overflow: hidden; margin-top: 8px; display: none; }
+.cache-progress.show { display: block; }
+.cache-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }

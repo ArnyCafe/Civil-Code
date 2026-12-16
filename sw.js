@@ -1,4 +1,7 @@
-const CACHE_NAME = 'six-laws-v84';
+const CACHE_NAME = 'six-laws-shell-v85';
+// Law data lives in a version-independent cache so app updates do not
+// wipe a completed "cache all laws" download (~50 MB).
+const DATA_CACHE = 'six-laws-data';
 const APP_SHELL = [
   './',
   './index.html',
@@ -46,18 +49,28 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then(async (keys) => {
-      const old = keys.filter((k) => k !== CACHE_NAME);
-      await Promise.all(old.map((k) => caches.delete(k)));
-      await self.clients.claim();
-      // 由舊版升級時，把已開啟的頁面重新載入，避免畫面停在舊版
-      if (old.length) {
-        const wins = await self.clients.matchAll({ type: 'window' });
-        wins.forEach((c) => { try { c.navigate(c.url); } catch (_) {} });
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const old = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE);
+    // Migrate previously cached law data out of old mixed caches before
+    // deleting them, so upgrading never loses the offline download.
+    if (old.length) {
+      const dataCache = await caches.open(DATA_CACHE);
+      for (const k of old) {
+        const oldCache = await caches.open(k);
+        for (const req of await oldCache.keys()) {
+          if (new URL(req.url).pathname.includes('/data/') && !(await dataCache.match(req))) {
+            const resp = await oldCache.match(req);
+            if (resp) await dataCache.put(req, resp);
+          }
+        }
       }
-    })
-  );
+      await Promise.all(old.map((k) => caches.delete(k)));
+    }
+    await self.clients.claim();
+    // No forced reload: the page shows an update banner and lets the
+    // user reload when ready (HTML/CSS/JS are network-first anyway).
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -89,7 +102,8 @@ self.addEventListener('fetch', (event) => {
       return fetch(req, { cache: 'no-cache' }).then((resp) => {
         if (resp && resp.status === 200 && url.origin === self.location.origin) {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          const target = url.pathname.includes('/data/') ? DATA_CACHE : CACHE_NAME;
+          caches.open(target).then((cache) => cache.put(req, clone));
         }
         return resp;
       }).catch(() => cached);
@@ -101,7 +115,7 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'CACHE_ALL_LAWS' && Array.isArray(event.data.urls)) {
     const urls = event.data.urls;
     event.waitUntil(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      caches.open(DATA_CACHE).then(async (cache) => {
         let done = 0;
         const batchSize = 8;
         for (let i = 0; i < urls.length; i += batchSize) {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v84">
+  <meta name="app-build" content="v85">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -297,10 +297,16 @@
 
       <div class="setting-row">
         <div>
-          <div class="setting-label">iPhone / iPad / 瀏覽器全法典離線快取</div>
-          <div class="setting-desc" id="offlineCacheDesc">將全部法規完整快取於本機，無網路也能閱讀</div>
+          <div class="setting-label">安裝 App / 全法典離線快取</div>
+          <div class="setting-desc" id="offlineCacheDesc">將全部法規完整快取於本機（約 50 MB），無網路也能閱讀</div>
+          <div class="cache-progress" id="cacheProgress"><div id="cacheProgressBar"></div></div>
+          <div class="setting-desc" id="cacheStatusDesc"></div>
         </div>
-        <button class="btn-primary" id="btnCacheAllOffline">📥 全部快取</button>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="btn-primary" id="btnInstallApp" style="display:none;">📲 安裝 App</button>
+          <button class="btn-primary" id="btnCacheAllOffline">📥 全部快取</button>
+          <button class="btn-secondary" id="btnClearCache">清除離線快取</button>
+        </div>
       </div>
     </div>
   </div>
@@ -493,6 +499,11 @@
 
   <!-- Toast -->
   <div class="toast" id="toast"></div>
+  <div class="update-banner" id="updateBanner" role="status">
+    <span>✨ 有新版本可用</span>
+    <button class="btn-primary" id="btnUpdateReload" style="padding:6px 12px;">立即更新</button>
+    <button class="btn-secondary" id="btnUpdateDismiss" style="padding:6px 10px;">稍後</button>
+  </div>
 
   <script src="./js/palette.js"></script>
   <script src="./js/attach.js"></script>

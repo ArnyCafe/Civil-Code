@@ -246,18 +246,79 @@
     );
   }
 
+  let deferredInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = $('btnInstallApp');
+    if (btn) btn.style.display = '';
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const btn = $('btnInstallApp');
+    if (btn) btn.style.display = 'none';
+    showToast('✅ 已安裝，可從主畫面／桌面開啟');
+  });
+
+  async function refreshCacheStatus() {
+    const el = $('cacheStatusDesc');
+    if (!el) return;
+    if (location.protocol === 'file:' || window.AndroidBridge) {
+      el.textContent = '檔案／App 模式：法規已內建於本機';
+      return;
+    }
+    if (!('caches' in window)) { el.textContent = '此瀏覽器不支援離線快取'; return; }
+    try {
+      const keys = await caches.keys();
+      let files = 0;
+      for (const k of keys) files += (await (await caches.open(k)).keys()).length;
+      let size = '';
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        if (est && est.usage) size = `・約 ${(est.usage / 1048576).toFixed(1)} MB`;
+      }
+      const last = localStorage.getItem('sixlaws_cacheAllAt');
+      el.textContent = files
+        ? `目前離線快取：${files} 個檔案${size}${last ? `・全部快取完成於 ${last}` : ''}（清除快取不會刪除筆記與畫線）`
+        : '目前尚無離線快取';
+    } catch (_) { el.textContent = ''; }
+  }
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.AndroidBridge) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        // New version downloaded in the background: offer a reload instead
+        // of silently running the old shell until some later visit.
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              $('updateBanner')?.classList.add('show');
+            }
+          });
+        });
+        setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+      }).catch(() => {});
       navigator.serviceWorker.addEventListener('message', (e) => {
         if (e.data && e.data.type === 'CACHE_PROGRESS') {
           const { done, total } = e.data;
           const desc = $('offlineCacheDesc');
+          const bar = $('cacheProgress');
+          const fill = $('cacheProgressBar');
+          const btn = $('btnCacheAllOffline');
+          if (bar) bar.classList.add('show');
+          if (fill) fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
           if (done >= total) {
             desc.textContent = `已完成！全部法規、判解與立法理由（${total} 個檔案）均已離線快取，可單獨離線使用`;
             showToast(`✅ 全部 ${app.catalog.length} 部法規已離線快取完成`);
+            if (btn) { btn.disabled = false; btn.textContent = '📥 全部快取'; }
+            localStorage.setItem('sixlaws_cacheAllAt', new Date().toLocaleString('zh-TW'));
+            refreshCacheStatus();
+            setTimeout(() => bar && bar.classList.remove('show'), 4000);
           } else {
             desc.textContent = `正在快取法規... (${done} / ${total})`;
+            if (btn) { btn.disabled = true; btn.textContent = `快取中 ${total ? Math.round((done / total) * 100) : 0}%`; }
           }
         }
       });
@@ -736,7 +797,7 @@
   // =========================================================================
   // Main Reading Pane: Load & Progressive Render
   // =========================================================================
-  const CHUNK_SIZE = 180;
+  const CHUNK_SIZE = 60;
 
   // 勞基法子法：顯示母法依據條文與其立法院修正理由（data/interp/basis.json）
   async function renderBasisBox(law) {
@@ -989,9 +1050,9 @@
     let initialLimit = Math.min(items.length, CHUNK_SIZE);
     if (targetArtId) {
       const idx = items.findIndex((it) => it.t === 'A' && it.id === targetArtId);
-      if (idx >= 0) initialLimit = Math.min(items.length, Math.max(initialLimit, idx + 60));
+      if (idx >= 0) initialLimit = Math.min(items.length, Math.max(initialLimit, idx + 24));
     } else if (typeof targetIdx === 'number' && !isFilterActive()) {
-      initialLimit = Math.min(items.length, Math.max(initialLimit, targetIdx + 60));
+      initialLimit = Math.min(items.length, Math.max(initialLimit, targetIdx + 24));
     }
 
     elReadingContainer.innerHTML = '';
@@ -1317,7 +1378,7 @@
       return;
     }
     if (idx >= app.renderedCount) {
-      appendLawItems(idx + 60);
+      appendLawItems(idx + 24);
     }
     const card = elReadingContainer.querySelector(`.article-card[data-art-id="${artId}"]`);
     if (card) {
@@ -1516,6 +1577,9 @@
   function closeDrawer() {
     app.drawerOpen = false;
     elRightDrawer.classList.add('closed');
+    // Free the drawer's DOM (incl. the 786-law select options) while closed;
+    // openDrawer re-renders it on demand.
+    elDrawerBody.innerHTML = '';
     if (app.sidebarAutoCollapsed) { elSidebar.classList.remove('collapsed'); app.sidebarAutoCollapsed = false; }
     updateBackdrop();
   }
@@ -1538,6 +1602,30 @@
   function openInspector(artKey, tab = 'note') {
     app.activeInspectorKey = artKey;
     openDrawer(tab);
+  }
+
+
+  // Law <select> with 786 options is heavy DOM; render only the selected
+  // law up front and populate the full list on first focus/pointerdown.
+  function lawSelectHTML(id, selectedId, extra = '') {
+    const sel = app.lawMap.get(selectedId);
+    return `<select id="${id}" class="select-input" ${extra}>`
+      + (sel ? `<option value="${sel.id}" selected>${Engine.escapeHTML(sel.name)}</option>` : '')
+      + '</select>';
+  }
+  function armLazyLawSelect(id) {
+    const el = $(id);
+    if (!el || el.dataset.lazyArmed) return;
+    el.dataset.lazyArmed = '1';
+    const fill = () => {
+      if (el.options.length > 1) return;
+      const cur = el.value;
+      el.innerHTML = app.catalog.map((l) =>
+        `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`).join('');
+      el.value = cur;
+    };
+    el.addEventListener('focus', fill);
+    el.addEventListener('pointerdown', fill);
   }
 
   async function renderDrawer() {
@@ -1591,9 +1679,6 @@
     }
 
     const [lawId, artId] = key.split(':');
-    const lawOptions = app.catalog.map((l) =>
-      `<option value="${l.id}"${l.id === lawId ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`
-    ).join('');
 
     elDrawerBody.innerHTML = '<div class="empty-hint">載入對照條文中...</div>';
     try {
@@ -1621,7 +1706,7 @@
       elDrawerBody.innerHTML = `
         <div class="compare-bar">
           <div class="compare-bar-row">
-            <select id="compareLawSelect" class="select-input" title="選擇對照法規">${lawOptions}</select>
+            ${lawSelectHTML('compareLawSelect', lawId, 'title="選擇對照法規"')}
             <input type="text" id="compareArtInput" class="text-input" value="${Engine.escapeHTML(effArtId)}" placeholder="條號">
             <button class="btn-primary" id="btnCompareGo" style="padding:5px 10px;height:32px;">跳</button>
           </div>
@@ -1679,6 +1764,7 @@
         }
       };
 
+      armLazyLawSelect('compareLawSelect');
       $('compareLawSelect').addEventListener('change', async () => {
         const lid = $('compareLawSelect').value;
         const targetLaw = await Engine.loadLaw(lid);
@@ -1930,10 +2016,6 @@
     }
     const backlinks = art.b || [];
 
-    const lawOptions = app.catalog.map((l) =>
-      `<option value="${l.id}"${l.id === lawId ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`
-    ).join('');
-
     const renderLinkRow = (targetKey, extraTag = '', deleteId = null) => {
       const [tl, ta] = targetKey.split(':');
       const tlName = (app.lawMap.get(tl) && app.lawMap.get(tl).name) || tl;
@@ -1961,7 +2043,7 @@
       <div class="peek-card" style="padding:12px;">
         <div style="font-size:13px;font-weight:700;margin-bottom:8px;">➕ 新增自訂雙向互連</div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <select id="linkTargetLaw" class="select-input">${lawOptions}</select>
+          ${lawSelectHTML('linkTargetLaw', lawId)}
           <div style="display:flex;gap:6px;">
             <input type="text" id="linkTargetArt" class="text-input" placeholder="條號（如 277 或 191-3）" style="flex:1;">
             <input type="text" id="linkRelationTag" class="text-input" placeholder="關聯標籤（如 舉證責任）" style="flex:1;">
@@ -1989,6 +2071,7 @@
       }
     `;
 
+    armLazyLawSelect('linkTargetLaw');
     $('btnAddCustomLink').addEventListener('click', async () => {
       const targetLawId = $('linkTargetLaw').value;
       const targetArtRaw = $('linkTargetArt').value.trim().replace(/[第條\s]/g, '').replace(/之/g, '-');
@@ -2322,7 +2405,7 @@
       const tocBtn = e.target.closest('[data-jump-idx]');
       if (tocBtn) {
         const idx = Number(tocBtn.dataset.jumpIdx);
-        if (idx >= app.renderedCount) appendLawItems(idx + 60);
+        if (idx >= app.renderedCount) appendLawItems(idx + 24);
         const el = elReadingContainer.querySelector(`[data-item-idx="${idx}"]`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (window.innerWidth <= 860) {
@@ -2915,6 +2998,7 @@
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
       if (info) info.textContent = `目前版本：${build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      refreshCacheStatus();
       openModal('settingsModal');
     });
     $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
@@ -2966,7 +3050,25 @@
       if (app.currentLaw) openLaw(app.currentLaw.id);
     });
 
-    // Offline Cache All 56 Laws
+    $('btnUpdateReload')?.addEventListener('click', () => location.reload());
+    $('btnUpdateDismiss')?.addEventListener('click', () => $('updateBanner')?.classList.remove('show'));
+    $('btnInstallApp')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) { showToast('請用瀏覽器選單「加入主畫面／安裝應用程式」'); return; }
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+      if (choice && choice.outcome === 'accepted') $('btnInstallApp').style.display = 'none';
+      deferredInstallPrompt = null;
+    });
+    $('btnClearCache')?.addEventListener('click', async () => {
+      if (!('caches' in window)) { showToast('此瀏覽器不支援離線快取'); return; }
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+      localStorage.removeItem('sixlaws_cacheAllAt');
+      showToast('已清除離線快取（筆記與畫線不受影響）');
+      refreshCacheStatus();
+    });
+
+    // Offline Cache All Laws
     $('btnCacheAllOffline').addEventListener('click', async () => {
       if (location.protocol === 'file:' || window.AndroidBridge) {
         showToast('全部法規已內建於本機，無需快取！');
