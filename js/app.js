@@ -207,6 +207,8 @@
         activeCount: 44, totalCount: 44, hasHistory: false, rulingCount: 0, parent: 'admin_exec' };
       if (ae) app.catalog.splice(app.catalog.indexOf(ae) + 1, 0, enf); else app.catalog.push(enf);
     }
+    const cw = app.catalog.find((l) => l.id === 'child_welfare');
+    if (cw) { cw.rulingCount = 6; cw.note = '第16條經115憲判8部分違憲失效'; }
     const da = app.catalog.find((l) => l.id === 'dispute_aid');
     if (da) { da.modifiedDate = '20261215'; da.note = '第6條資力門檻7萬元，116.01.01施行'; }
     // 補收：外國人勞動權益網相關法規＋發展署主管法規缺漏
