@@ -757,8 +757,8 @@
       const seg = (k, l, c) => `<button class="filter-chip${st.kind === k ? ' active' : ''}" data-law-exam-kind="${k}">${l}（${c}）</button>`;
       const lawName = Engine.escapeHTML(app.currentLaw.name);
       body.innerHTML = `<div class="law-exam-head">
-          <div class="exam-title">📝 ${lawName}・歷屆律師考題</div>
-          <div class="exam-sub">民國 102～115 年律師考試中涉及本法之題目，由新到舊。每題下方列出解題需要的法條，點選即可展開條文。<br>
+          <div class="exam-title">📝 ${lawName}・歷屆考題</div>
+          <div class="exam-sub">民國 102～115 年律師、111～115 年司法特考與高考二、三級考試中涉及本法之設例題目，由新到舊。每題下方列出解題需要的法條，點選即可展開條文。<br>
             <span class="need-legend need-e">題目引用</span>題目或參考法條明文引用　<span class="need-legend need-c">校訂</span>編者逐題校訂　<span class="need-legend need-i">推定</span>依題目用語比對條文推定，僅供參考</div>
           <div class="filter-chips">${seg(0, '全部', all.length)}${seg(1, '一試選擇題', cnt(1))}${seg(2, '二試申論題', cnt(2))}</div>
         </div><div class="law-exam-list"></div><div class="law-exam-more"></div>`;
@@ -3699,7 +3699,7 @@
   }
 
   // =========================================================================
-  // 📝 歷屆律師考題
+  // 📝 歷屆考題
   // =========================================================================
   const EXAM_GROUPS = ['公法', '民事', '刑事', '商事', '選試'];
 
@@ -3712,10 +3712,10 @@
   async function renderExamsSidebar() {
     elSidebarBody.innerHTML = '<div class="empty-hint">載入歷屆考題中...</div>';
     const idx = await Exams.loadIndex();
-    const f = app.examFilter || (app.examFilter = { test: 0, group: '' });
+    const f = app.examFilter || (app.examFilter = { test: 0, group: '', cat: '' });
     const marks = Storage.state.examMarks || {};
     const mc = examMarkCounts();
-    const list = idx.filter((m) => (!f.test || m.test === f.test) && (!f.group || m.group === f.group));
+    const list = idx.filter((m) => (!f.test || m.test === f.test) && (!f.group || m.group === f.group) && (!f.cat || (m.cat || '律師') === f.cat));
     const years = [...new Set(list.map((m) => m.roc))];
     const seg = (v, l) => `<button class="filter-chip${f.test === v ? ' active' : ''}" data-exam-test="${v}">${l}</button>`;
     const grp = (g) => `<button class="filter-chip${f.group === g ? ' active' : ''}" data-exam-group="${g}">${g || '全部科目'}</button>`;
@@ -3728,13 +3728,14 @@
         <button class="study-card" data-exam-list="wrong"><div class="study-card-head"><span>✗ 錯題本</span></div><div class="study-card-text">一試答錯的題目，重新練習</div></button>
         <button class="study-card" data-exam-list="star"><div class="study-card-head"><span>★ 我標記的考題</span><span>${mc.star}</span></div><div class="study-card-text">按題目右上 ☆ 標記</div></button>
       </div>
-      <div class="filter-chips exam-side-filters">${seg(0, '全部')}${seg(1, '一試選擇題')}${seg(2, '二試申論題')}</div>
+      <div class="filter-chips exam-side-filters">${['', '律師', '司法特考', '高考二級', '高考三級'].map((c) => `<button class="filter-chip${(f.cat || '') === c ? ' active' : ''}" data-exam-cat="${c}">${c || '全部考試'}</button>`).join('')}</div>
+      <div class="filter-chips exam-side-filters">${seg(0, '全部')}${seg(1, '一試選擇題')}${seg(2, '申論題')}</div>
       <div class="filter-chips exam-side-filters">${grp('')}${EXAM_GROUPS.map(grp).join('')}</div>
       ${years.map((y) => `<div class="search-group-title">${y} 年</div>` + list.filter((m) => m.roc === y).map((m) => {
         const st = Exams.statsFromMarks(m, marks);
         const prog = m.test === 1 && st.answered ? `<span class="exam-prog">已答 ${st.answered}/${m.n}</span>` : '';
         return `<button class="study-card exam-paper-card" data-exam-open="${m.id}">
-          <div class="study-card-head"><span><span class="exam-badge t${m.test}">${m.test === 1 ? '一試' : '二試'}</span> ${Engine.escapeHTML(Exams.shortSubject(m.subject))}</span>${prog}</div>
+          <div class="study-card-head"><span><span class="exam-badge t${m.test}">${m.cat || (m.test === 1 ? '一試' : '二試')}</span> ${Engine.escapeHTML(Exams.shortSubject(m.subject))}</span>${prog}</div>
           <div class="study-card-text">${m.test === 1 ? `選擇題 ${m.n} 題` : `申論題 ${m.n} 題`}</div></button>`;
       }).join('')).join('') || '<div class="empty-hint">沒有符合的試卷</div>'}
       <div class="exam-side-src">資料來源：考選部考畢試題查詢。條文對應僅限題目明文引用之條文。</div>`;
@@ -3749,6 +3750,8 @@
   function handleExamSidebarClick(e) {
     const t = e.target.closest('[data-exam-test]');
     if (t) { app.examFilter.test = Number(t.dataset.examTest); renderExamsSidebar(); return true; }
+    const cc = e.target.closest('[data-exam-cat]');
+    if (cc) { app.examFilter.cat = cc.dataset.examCat; renderExamsSidebar(); return true; }
     const g = e.target.closest('[data-exam-group]');
     if (g) { app.examFilter.group = g.dataset.examGroup; renderExamsSidebar(); return true; }
     const l = e.target.closest('[data-exam-list]');

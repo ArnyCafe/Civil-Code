@@ -103,8 +103,9 @@
 
   function paperLabel(m, short) {
     if (!m) return '';
-    const t = m.test === 1 ? '一試' : '二試';
     const subj = short ? shortSubject(m.subject) : m.subject;
+    if (m.cat) return `${m.roc} 年${m.cat}・${subj}`;
+    const t = m.test === 1 ? '一試' : '二試';
     return `${m.roc} 年律師${t}・${subj}`;
   }
   function shortSubject(s) {
@@ -185,7 +186,7 @@
   async function articlePanelHTML(key, getMark, lawName) {
     const r = await loadRefs();
     const list = (r[key] || []).slice();
-    if (!list.length) return '<div class="empty-hint" style="padding:10px;">歷屆律師考題尚無明文引用本條。</div>';
+    if (!list.length) return '<div class="empty-hint" style="padding:10px;">歷屆考題尚無明文引用本條。</div>';
     await loadIndex();
     const out = [];
     for (const [pid, n] of list) {
@@ -194,7 +195,7 @@
       if (!q) continue;
       out.push(questionHTML(paper, q, { mark: getMark(qid(pid, n)), showSource: true, lawName }));
     }
-    return `<div class="exam-panel-hint">歷屆律師考題中，題目或選項明文引用本條者（${out.length} 題）。選擇題可直接作答。</div>${out.join('')}`;
+    return `<div class="exam-panel-hint">歷屆考題中，題目或選項明文引用本條者（${out.length} 題）。選擇題可直接作答。</div>${out.join('')}`;
   }
 
   /** 錯題、★ 標記題的清單 */
