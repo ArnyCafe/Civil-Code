@@ -793,7 +793,7 @@ button {
 .article-no {
   display: inline-flex;
   align-items: center;
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--accent);
   background: var(--accent-light);
@@ -2439,3 +2439,26 @@ mark.search-hit {
 .reading-vertical .article-card:not(.is-deleted) > .article-header { margin: 0; height: 100%; }
 .reading-vertical .article-body { height: 100%; }
 .reading-vertical { height: calc(100dvh - 250px); }
+
+/* 快速拉取桿：閱讀區右緣，每50條一節點 */
+.main-pane { position: relative; }
+.scrub-rail {
+  position: absolute; right: 2px; top: 150px; bottom: 30px; width: 26px;
+  z-index: 30; cursor: pointer; touch-action: none;
+}
+.scrub-rail::before {
+  content: ''; position: absolute; right: 5px; top: 0; bottom: 0;
+  width: 3px; border-radius: 2px; background: var(--border);
+}
+.scrub-node {
+  position: absolute; right: 0; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 2px;
+  font-size: 9px; color: var(--text-muted); pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.scrub-node::after {
+  content: ''; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent); flex: none;
+}
+.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node { color: var(--accent); font-weight: 700; }
+@media (max-width: 700px) { .scrub-rail { top: 170px; width: 22px; } }

@@ -1098,6 +1098,7 @@
     }
 
     appendLawItems(initialLimit);
+    renderScrubRail();
 
     if (targetArtId) {
       scrollToArticle(targetArtId);
@@ -1106,6 +1107,42 @@
       if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
     } else {
       elReadingScroll.scrollTop = 0;
+    }
+  }
+
+  // 快速拉取桿：每 50 條一節點，點/拖跳條
+  function renderScrubRail() {
+    const rail = $('scrubRail');
+    if (!rail || !app.currentLaw) return;
+    const arts = (app.currentLaw.items || []).filter((it) => it.t === 'A');
+    if (arts.length < 60) { rail.innerHTML = ''; rail.style.display = 'none'; return; }
+    rail.style.display = '';
+    let html = '';
+    arts.forEach((a, i) => {
+      const n = parseInt(a.id, 10);
+      if (i === 0 || (n && n % 50 === 0)) {
+        html += `<span class="scrub-node" style="top:${(i / (arts.length - 1) * 100).toFixed(2)}%">${a.id}</span>`;
+      }
+    });
+    rail.innerHTML = html;
+    if (!rail.dataset.wired) {
+      rail.dataset.wired = '1';
+      const jump = (e) => {
+        const law = app.currentLaw; if (!law) return;
+        const list = (law.items || []).filter((it) => it.t === 'A');
+        if (!list.length) return;
+        const r = rail.getBoundingClientRect();
+        const frac = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+        const art = list[Math.round(frac * (list.length - 1))];
+        if (art) { app.currentArtId = art.id; scrollToArticle(art.id); }
+      };
+      rail.addEventListener('pointerdown', (e) => {
+        rail.classList.add('scrubbing'); rail.setPointerCapture(e.pointerId); jump(e);
+        const move = (ev) => jump(ev);
+        const up = () => { rail.classList.remove('scrubbing');
+          rail.removeEventListener('pointermove', move); rail.removeEventListener('pointerup', up); };
+        rail.addEventListener('pointermove', move); rail.addEventListener('pointerup', up);
+      });
     }
   }
 
