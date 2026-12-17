@@ -130,7 +130,7 @@
     }
     if (dd.merged) h += `<div class="bk-merged">已合併兩書重複收錄的 ${dd.merged} 則（文字相同者只顯示一次，字號保留）</div>`;
     if (e.ref && e.ref.length) {
-      h += '<div class="bk-sec">＊ 參照</div><ul class="bk-ref">' + e.ref.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>';
+      h += '<div class="bk-sec">＊ 參照</div><ul class="bk-ref">' + e.ref.map((r) => `<li>${esc(r.replace('工作物所有人之責任）民19','工作物所有人之責任）民191'))}</li>`).join('') + '</ul>';
     }
     if (dd.notes.length) {
       h += '<div class="bk-sec">▲ 判解</div><ol class="bk-notes">' + dd.notes.map((n) => {
