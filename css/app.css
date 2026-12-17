@@ -2492,7 +2492,7 @@ mark.search-hit {
 @media (max-width: 700px) { .scrub-rail { top: 170px; width: 22px; } }
 
 /* 函釋已不適用 + 面板畫重點 */
-.ip-obsolete { opacity: .55; }
+.ip-obsolete { }
 .ip-obs-badge { display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; background:var(--danger-bg,#fde8e8); color:var(--danger,#b91c1c); font-size:11px; font-weight:700; vertical-align:1px; }
 .ip-hide-obs .ip-obsolete { display:none; }
 .ip-show-obs { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; color:var(--text-secondary); white-space:nowrap; cursor:pointer; }
