@@ -237,7 +237,7 @@ button {
 @font-face { font-family:"Zhi Mang Xing"; font-display:swap; src:url("https://fonts.gstatic.com/l/font?kit=f0Xw0ey79sErYFtWQ9a2rq-g0ac1dQSpkHmGUtLsnY9qIg&skey=5b1480357843eeb2&v=v19") format("truetype"); }
 .brand{align-items:flex-end}.brand-small{font-family:"Huiwen Fangsong","FangSong","STFangsong",serif;font-size:12px;font-weight:500;color:#000;letter-spacing:0;padding-bottom:1px;margin-right:2px}
 .brand-seal{font-family:"Moe Li","DFKai-SB",serif;font-size:14px;font-weight:400;line-height:1;color:#000;letter-spacing:0}
-.brand-cursive{font-family:"Moe Li","DFKai-SB",serif;font-size:14px;line-height:1;color:#000;display:inline-block;letter-spacing:0}
+.brand-cursive{font-family:"Moe Li","DFKai-SB",serif;font-size:14px;font-weight:400;line-height:1;color:#000;display:inline-block;letter-spacing:0}
 .brand-badge {
   display: inline-flex;
   align-items: center;
