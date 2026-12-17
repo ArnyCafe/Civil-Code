@@ -2380,10 +2380,54 @@ mark.search-hit {
   padding-bottom: 6px;
 }
 .reading-vertical .chapter-heading { max-height: 40vh; }
-.reading-vertical .article-no, .reading-vertical .article-subject { writing-mode: horizontal-tb; }
+.reading-vertical .article-no, .reading-vertical .article-subject { writing-mode: vertical-rl; text-orientation: mixed; }
 
 .reading-vertical .study-panel:not([data-panel-kind="foreign"]) .study-panel-body {
   max-height: 68vh;
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* 直排：去卡片框，條文相連成欄，由右至左連續閱讀 */
+.reading-vertical {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: calc(100dvh - 210px);
+  min-height: 420px;
+}
+.reading-vertical .article-card {
+  flex: 0 0 auto;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+  margin: 0;
+  padding: 2px 7px;
+  height: 100%;
+}
+.reading-vertical .article-card:not(.is-deleted) > .article-header {
+  margin: 0 0 4px;
+  padding: 0;
+  background: transparent;
+  border-bottom: 0;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.reading-vertical .article-body {
+  max-height: none;
+  height: calc(100% - 92px);
+  overflow: visible;
+}
+.reading-vertical .chapter-heading {
+  flex: 0 0 auto;
+  max-height: none;
+  height: 100%;
+  margin: 0 4px;
+  border-left: 0;
+  border-right: 3px solid var(--accent);
+  border-radius: 0;
+}
+.reading-vertical .study-row { flex-direction: column; align-items: flex-start; }
