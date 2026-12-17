@@ -2302,8 +2302,8 @@ mark.search-hit {
 
 /* 共用格式：卡片標頭帶淡灰底，與條文區隔 */
 .article-card:not(.is-deleted) > .article-header {
-  margin: -7px -12px 5px;
-  padding: 3px 10px;
+  margin: -7px -12px 4px;
+  padding: 1px 8px;
   background: var(--c-chrome-bg);
   border-bottom: 1px solid var(--c-chrome-line);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
