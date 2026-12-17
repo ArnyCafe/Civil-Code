@@ -235,9 +235,9 @@ button {
 @font-face { font-family:"Moe Li"; font-display:swap; src:url("https://cdn.jsdelivr.net/npm/@fontpkg/tw-moe-li@3.0.0/MoeLI%28%E9%9A%B8%E6%9B%B83.0%E7%89%881080724%E4%B8%8A%E7%B6%B2%29.ttf") format("truetype"); unicode-range:U+516D,U+6CD5,U+5168,U+66F8,U+91CB,U+7FA9; }
 @font-face { font-family:"Zhi Mang Xing"; font-display:swap; src:url("https://fonts.gstatic.com/l/font?kit=f0Xw0ey79sErYFtWQ9a2rq-g0ac1fwaSkXWEdA&skey=5b1480357843eeb2&v=v19") format("truetype"); }
 @font-face { font-family:"Zhi Mang Xing"; font-display:swap; src:url("https://fonts.gstatic.com/l/font?kit=f0Xw0ey79sErYFtWQ9a2rq-g0ac1dQSpkHmGUtLsnY9qIg&skey=5b1480357843eeb2&v=v19") format("truetype"); }
-.brand{align-items:flex-end}.brand-small{font-family:"Huiwen Fangsong","FangSong","STFangsong",serif;font-size:12px;font-weight:500;color:#000;letter-spacing:0;padding-bottom:1px;margin-right:2px}
-.brand-seal{font-family:"Moe Li","DFKai-SB",serif;font-size:14px;font-weight:400;line-height:1;color:#000;letter-spacing:0}
-.brand-cursive{font-family:"Moe Li","DFKai-SB",serif;font-size:14px;font-weight:400;line-height:1;color:#000;display:inline-block;letter-spacing:0}
+.brand{align-items:flex-end}.brand-small{font-family:"Huiwen Fangsong","FangSong","STFangsong",serif;font-size:10px;font-weight:500;color:#000;letter-spacing:0;padding-bottom:1px;margin-right:2px}
+.brand-seal{font-family:"Moe Li","DFKai-SB",serif;font-size:15px;font-weight:400;line-height:1;color:#000;letter-spacing:0}
+.brand-cursive{font-family:"Moe Li","DFKai-SB",serif;font-size:15px;font-weight:400;line-height:1;color:#000;display:inline-block;letter-spacing:0}
 .brand-badge {
   display: inline-flex;
   align-items: center;
