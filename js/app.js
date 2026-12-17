@@ -522,9 +522,11 @@
       emitNodes(g.c, depth + 1, p);
       parts.push('</div></div>');
     };
-    const emitLaw = (lid, depth, prefix) => {
+    const emitLaw = (lid, depth, prefix, viaKids) => {
       const law = app.lawMap.get(lid);
       if (!law) return;
+      // 民法各編/施行法只在民法展開區出現，分類清單不重複列
+      if (!viaKids && law.parent === 'civil') return;
       const sub = tx.subs[lid];
       const kids = sub ? null : (tx.kids.get(lid) || []).filter((k) => app.lawMap.has(k));
       if (!sub && !kids.length) { parts.push(lawNavButton(law, depth)); return; }
@@ -537,7 +539,7 @@
         <div class="tx-lawrow">${lawNavButton(law, depth)}<button class="tx-kids" data-tx-toggle="${key}" title="${open ? '收合' : '展開'}子法（${n} 部）"><span class="cat-chevron">▼</span>${n}</button></div>
         <div class="tx-list">`);
       if (sub) emitNodes(sub, depth + 1, p);
-      else for (const k of kids) emitLaw(k, depth + 1, p);
+      else for (const k of kids) emitLaw(k, depth + 1, p, true);
       parts.push('</div></div>');
     };
     emitNodes(tx.tree, 0, []);
