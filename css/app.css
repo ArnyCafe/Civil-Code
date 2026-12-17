@@ -141,6 +141,11 @@
 [data-font="noto-serif"] {
   --font-reading: "Noto Serif TC Local", "Noto Serif TC", "Source Han Serif TC", var(--font-serif);
 }
+/* 匯文仿宋（Terry Wang，免費商用；CDN 載入，僅選用時下載） */
+@font-face { font-family: "Huiwen Fangsong"; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontpkg/huiwen-fangsong@1.0.0/%E6%B1%87%E6%96%87%E4%BB%BF%E5%AE%8B.ttf") format("truetype"); }
+[data-font="fangsong"] {
+  --font-reading: "Huiwen Fangsong", "FangSong", "STFangsong", var(--font-serif);
+}
 /* 深黑：一般字重、字色最深 */
 [data-font="heavy"] {
   --font-reading: var(--font-sans);
