@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-shell-v85';
+const CACHE_NAME = 'six-laws-shell-v86';
 // Law data lives in a version-independent cache so app updates do not
 // wipe a completed "cache all laws" download (~50 MB).
 const DATA_CACHE = 'six-laws-data';
@@ -80,7 +80,7 @@ self.addEventListener('fetch', (event) => {
   // Never cache local sync API
   if (url.pathname.startsWith('/api/')) return;
 
-  const isAppCode = url.pathname.endsWith('/') || /\.(html|css|js)$/i.test(url.pathname);
+  const isAppCode = url.pathname.endsWith('/') || /\.(html|css|js|json)$/i.test(url.pathname);
 
   if (isAppCode) {
     // Network-first for HTML/CSS/JS so updates apply immediately, fallback to cache offline
@@ -88,7 +88,8 @@ self.addEventListener('fetch', (event) => {
       fetch(req, { cache: 'no-cache' }).then((resp) => {
         if (resp && resp.status === 200 && url.origin === self.location.origin) {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          const target = url.pathname.includes('/data/') ? DATA_CACHE : CACHE_NAME;
+          caches.open(target).then((cache) => cache.put(req, clone));
         }
         return resp;
       }).catch(() => caches.match(req))
