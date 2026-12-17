@@ -138,6 +138,18 @@
     return s ? `<span class="law-nav-date" title="最後修正／公布日期">（${s}）</span>` : '';
   }
 
+
+  // 條號螢光筆（考生自訂重要性）
+  const NO_HL_KEY = 'sixlaws_noHl';
+  function noHlMap() { try { return JSON.parse(localStorage.getItem(NO_HL_KEY) || '{}'); } catch (_) { return {}; } }
+  function noHlStyle(key) {
+    const cid = noHlMap()[key];
+    if (!cid || !window.SixLawsPalette || !SixLawsPalette.has(cid)) return '';
+    const c = SixLawsPalette.get(cid);
+    return ` style="background:${c.hex};"`;
+  }
+  function noHlClass(key) { return noHlMap()[key] ? ' no-hl' : ''; }
+
   function getDisplayTitle(lawId, artId, fallbackDefault = '') {
     const key = `${lawId}:${artId}`;
     const custom = Storage.getCustomTitle(key);
@@ -1493,7 +1505,7 @@
     card.innerHTML = `
       <div class="article-header">
         <div class="article-id-group">
-          <span class="article-no">${Engine.escapeHTML(art.no)}</span>
+          <span class="article-no${noHlClass(key)}" data-no-hl="${key}"${noHlStyle(key)} title="點選上螢光筆，標記本條重要性">${Engine.escapeHTML(art.no)}</span>
           ${art.att ? '<span class="article-att" title="本條文有附件（附表、圖式或書表），請點選法規名稱旁的原始網址查閱">📎附件</span>' : ''}
           ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
         </div>
@@ -2900,6 +2912,40 @@
           openEditHighlightPopover(mark, card.dataset.artKey);
           return;
         }
+      }
+
+
+      // 條號螢光筆
+      const noEl = e.target.closest('[data-no-hl]');
+      if (noEl) {
+        document.querySelectorAll('.no-hl-pop').forEach((x) => x.remove());
+        const key2 = noEl.dataset.noHl;
+        const cur = noHlMap()[key2] || '';
+        const pop = document.createElement('div');
+        pop.className = 'no-hl-pop';
+        pop.innerHTML = (window.SixLawsPalette ? SixLawsPalette.dotsHTML('data-no-pick', cur) : '')
+          + '<button type="button" class="no-hl-clear" data-no-clear="1">清除</button>';
+        document.body.appendChild(pop);
+        const r = noEl.getBoundingClientRect();
+        pop.style.left = Math.min(r.left, innerWidth - 290) + 'px';
+        pop.style.top = (r.bottom + 6) + 'px';
+        pop.addEventListener('click', (ev) => {
+          const pick = ev.target.closest('[data-no-pick]');
+          const clr = ev.target.closest('[data-no-clear]');
+          if (!pick && !clr) return;
+          const m = noHlMap();
+          if (clr) delete m[key2]; else m[key2] = pick.dataset.noPick;
+          try { localStorage.setItem(NO_HL_KEY, JSON.stringify(m)); } catch (_) {}
+          document.querySelectorAll(`[data-no-hl="${CSS.escape(key2)}"]`).forEach((el) => {
+            el.classList.toggle('no-hl', !!m[key2]);
+            el.style.background = m[key2] ? SixLawsPalette.get(m[key2]).hex : '';
+          });
+          pop.remove();
+        });
+        setTimeout(() => document.addEventListener('click', function off(ev2) {
+          if (!pop.contains(ev2.target)) { pop.remove(); document.removeEventListener('click', off); }
+        }), 0);
+        return;
       }
 
       // Edit 條文主旨

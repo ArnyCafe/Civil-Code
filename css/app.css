@@ -813,7 +813,7 @@ button {
 .article-no {
   display: inline-flex;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   font-weight: 700;
   color: var(--accent);
@@ -2311,21 +2311,29 @@ mark.search-hit {
 }
 .article-card.is-bookmarked:not(.is-deleted) > .article-header { border-top-left-radius: 0; }
 
-/* 條號 */
+/* 條號（原主旨樣式） */
 .article-no {
-  color: var(--c-no-fg);
-  background: var(--c-no-bg);
-  letter-spacing: 0.5px;
-}
-
-/* 主旨 */
-.article-subject:not(.empty) {
   color: var(--c-subj-fg);
   background: var(--c-subj-bg);
   border: 1px solid var(--c-subj-line);
   padding: 1px 8px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
 }
-.article-subject:not(.empty):hover { filter: brightness(0.97); background: var(--c-subj-bg); }
+.article-no:hover { filter: brightness(0.97); }
+.article-no.no-hl { color: #1a1a1a; border-color: transparent; }
+
+/* 主旨（原條號樣式） */
+.article-subject:not(.empty) {
+  color: var(--c-no-fg);
+  background: var(--c-no-bg);
+  padding: 1px 8px;
+}
+.article-subject:not(.empty):hover { filter: brightness(0.97); background: var(--c-no-bg); }
+.no-hl-pop { position: fixed; z-index: 9999; background: var(--surface, #fff); border: 1px solid var(--border, #ccc); border-radius: 10px; padding: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 280px; }
+.no-hl-pop .color-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); cursor: pointer; padding: 0; }
+.no-hl-pop .color-dot.selected { border-color: #000; transform: scale(1.15); }
+.no-hl-clear { font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border,#ccc); background: transparent; cursor: pointer; color: inherit; }
 
 /* 條文 */
 .article-card .article-body {
@@ -2408,7 +2416,9 @@ mark.search-hit {
   padding-bottom: 6px;
 }
 .reading-vertical .chapter-heading { max-height: 40vh; }
-.reading-vertical .article-no, .reading-vertical .article-subject { writing-mode: vertical-rl; text-orientation: mixed; font-size: 9.5px; }
+.reading-vertical .article-no, .reading-vertical .article-subject { writing-mode: vertical-rl; text-orientation: mixed; }
+.reading-vertical .article-no { font-size: 12px; }
+.reading-vertical .article-subject { font-size: 9.5px; }
 
 .reading-vertical .study-panel:not([data-panel-kind="foreign"]) .study-panel-body {
   max-height: 68vh;
