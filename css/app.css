@@ -2219,6 +2219,32 @@ mark.search-hit {
   --c-para-bg: #e4f1ef;
   --c-para-fg: #2f6f67;
 }
+[data-theme="indigo"] {
+  --c-chrome-bg: #e8edf6;
+  --c-chrome-line: #ccd6e6;
+  --c-no-bg: #2f4f9e;
+  --c-no-fg: #ffffff;
+  --c-subj-bg: #e3eaf8;
+  --c-subj-fg: #2c4a8a;
+  --c-subj-line: #b9c9e6;
+  --c-body-bg: #f7f9fd;
+  --c-body-line: #2f4f9e;
+  --c-para-bg: #e2e9f7;
+  --c-para-fg: #274690;
+}
+[data-theme="forest"] {
+  --c-chrome-bg: #e6eee2;
+  --c-chrome-line: #c9d6c2;
+  --c-no-bg: #245c46;
+  --c-no-fg: #ffffff;
+  --c-subj-bg: #e0efe6;
+  --c-subj-fg: #1f5c40;
+  --c-subj-line: #a9cbb6;
+  --c-body-bg: #f7fbf7;
+  --c-body-line: #2e7d5b;
+  --c-para-bg: #e0efe6;
+  --c-para-fg: #245c46;
+}
 [data-theme="dark"] {
   --c-chrome-bg: #24282d;
   --c-chrome-line: #343a40;
