@@ -813,7 +813,8 @@ button {
 .article-no {
   display: inline-flex;
   align-items: center;
-  font-size: 9.5px;
+  font-size: 11px;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--accent);
   background: var(--accent-light);
