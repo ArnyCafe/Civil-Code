@@ -1121,7 +1121,7 @@
     arts.forEach((a, i) => {
       const n = parseInt(a.id, 10);
       if (i === 0 || (n && n % 50 === 0)) {
-        html += `<span class="scrub-node" style="top:${(i / (arts.length - 1) * 100).toFixed(2)}%">${a.id}</span>`;
+        html += `<span class="scrub-node" data-art="${a.id}" style="top:${(i / (arts.length - 1) * 100).toFixed(2)}%">${a.id}</span>`;
       }
     });
     rail.innerHTML = html;
@@ -1132,6 +1132,13 @@
         const list = (law.items || []).filter((it) => it.t === 'A');
         if (!list.length) return;
         const r = rail.getBoundingClientRect();
+        // 靠近節點時吸附到節點條號
+        for (const nd of rail.querySelectorAll('.scrub-node')) {
+          const nr = nd.getBoundingClientRect();
+          if (Math.abs(e.clientY - (nr.top + nr.height / 2)) <= 12) {
+            app.currentArtId = nd.dataset.art; scrollToArticle(nd.dataset.art); return;
+          }
+        }
         const frac = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
         const art = list[Math.round(frac * (list.length - 1))];
         if (art) { app.currentArtId = art.id; scrollToArticle(art.id); }
