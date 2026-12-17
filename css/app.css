@@ -2500,3 +2500,11 @@ mark.search-hit {
 .phl-pop { z-index: 400; align-items:center; gap:4px; flex-wrap:wrap; max-width:min(92vw,430px); }
 .phl-label { font-size:12.5px; font-weight:700; color:var(--text-secondary); margin-right:2px; }
 mark.phl { cursor:pointer; }
+.phl-notes { margin:8px 0 2px; display:flex; flex-direction:column; gap:4px; }
+.phl-note { font-size:13px; line-height:1.6; background:var(--gold-bg,#fdf6e0); border-left:3px solid var(--gold,#c9a227); border-radius:4px; padding:4px 8px; }
+.phl-note-quote { color:var(--text-secondary); font-size:12.5px; }
+.phl-note-btn { border:none; background:none; cursor:pointer; font-size:12px; padding:2px 4px; color:var(--text-secondary); }
+.phl-note-editor { display:flex; flex-direction:column; gap:6px; width:min(86vw,340px); }
+.phl-note-input { width:100%; box-sizing:border-box; border:1px solid var(--border); border-radius:8px; padding:8px; font-size:14px; background:var(--surface); color:var(--text); }
+.phl-note-actions { display:flex; gap:6px; justify-content:flex-end; }
+.ip-subj, .bk-ref li, .bk-stars li, .ruling-head { -webkit-user-select:text; user-select:text; }
