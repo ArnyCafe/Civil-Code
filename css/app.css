@@ -233,7 +233,7 @@ button {
 }
 
 @font-face { font-family:"ChongXi Seal"; font-display:swap; src:url("https://cdn.jsdelivr.net/npm/@fontpkg/chong-xi-small-seal@1.0.0/Chong%20Xi%20Small%20Seal.otf") format("opentype"); unicode-range:U+91CB,U+7FA9; }
-@font-face { font-family:"Zhi Mang Xing"; font-display:swap; src:url("https://fonts.gstatic.com/l/font?kit=f0Xw0ey79sErYFtWQ9a2rq-g0ac1fwaSkXWEdA&skey=5b1480357843eeb2&v=v19") format("truetype"); }
+@font-face { font-family:"Zhi Mang Xing"; font-display:swap; src:url("https://fonts.gstatic.com/l/font?kit=f0Xw0ey79sErYFtWQ9a2rq-g0ac1dQSpkHmGUtLsnY9qIg&skey=5b1480357843eeb2&v=v19") format("truetype"); }
 .brand{align-items:flex-end}.brand-small{font-size:10px;font-weight:500;color:var(--text-muted);letter-spacing:2px;padding-bottom:3px}
 .brand-seal{font-family:"Zhi Mang Xing","DFKai-SB",cursive;font-size:22px;font-weight:400;line-height:1;color:var(--accent)}
 .brand-cursive{font-family:"ChongXi Seal","Songti TC",serif;font-size:33px;line-height:.9;color:var(--gold);margin:0 -2px;text-shadow:0 0 .8px currentColor;display:inline-block}
