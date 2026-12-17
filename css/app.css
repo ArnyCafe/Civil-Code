@@ -813,7 +813,7 @@ button {
 .article-no {
   display: inline-flex;
   align-items: center;
-  font-size: 13.5px;
+  font-size: 9.5px;
   font-weight: 700;
   color: var(--accent);
   background: var(--accent-light);
@@ -2407,7 +2407,7 @@ mark.search-hit {
   padding-bottom: 6px;
 }
 .reading-vertical .chapter-heading { max-height: 40vh; }
-.reading-vertical .article-no, .reading-vertical .article-subject { writing-mode: vertical-rl; text-orientation: mixed; }
+.reading-vertical .article-no, .reading-vertical .article-subject { writing-mode: vertical-rl; text-orientation: mixed; font-size: 9.5px; }
 
 .reading-vertical .study-panel:not([data-panel-kind="foreign"]) .study-panel-body {
   max-height: 68vh;
