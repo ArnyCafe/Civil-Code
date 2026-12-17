@@ -207,8 +207,10 @@
         activeCount: 44, totalCount: 44, hasHistory: false, rulingCount: 0, parent: 'admin_exec' };
       if (ae) app.catalog.splice(app.catalog.indexOf(ae) + 1, 0, enf); else app.catalog.push(enf);
     }
+    const da = app.catalog.find((l) => l.id === 'dispute_aid');
+    if (da) { da.modifiedDate = '20261215'; da.note = '第6條資力門檻7萬元，116.01.01施行'; }
     // 補收：外國人勞動權益網相關法規＋發展署主管法規缺漏
-    for (const nl of [{"id": "human_trafficking", "name": "人口販運防制法", "category": "勞動法規", "shorts": ["人口販運防制法"], "note": "", "modifiedDate": "20230614", "activeCount": 47, "totalCount": 47, "hasHistory": false, "rulingCount": 0, "parent": "emp_serv"}, {"id": "foreign_health", "name": "受聘僱外國人健康檢查管理辦法", "category": "勞動法規", "shorts": ["受聘僱外國人健康檢查管理辦法"], "note": "", "modifiedDate": "20251231", "activeCount": 18, "totalCount": 18, "hasHistory": false, "rulingCount": 0, "parent": "emp_serv"}, {"id": "foreign_stay", "name": "外國人停留居留及永久居留辦法", "category": "交通、警政及社會安全", "shorts": ["外國人停留居留及永久居留辦法"], "note": "", "modifiedDate": "20251230", "activeCount": 24, "totalCount": 24, "hasHistory": false, "rulingCount": 0, "parent": "law_d0080132"}, {"id": "foreign_work_std_8_11", "name": "外國人從事就業服務法第四十六條第一項第八款至第十一款工作資格及審查標準", "category": "勞動法規", "shorts": ["外國人從事就業服務法第四十六條第一項第八款至第十一款工作資格及審查標準"], "note": "", "modifiedDate": "20260411", "activeCount": 81, "totalCount": 81, "hasHistory": false, "rulingCount": 0, "parent": "emp_serv"}, {"id": "special_family", "name": "特殊境遇家庭扶助條例", "category": "社會福利及醫療衛生", "shorts": ["特殊境遇家庭扶助條例"], "note": "", "modifiedDate": "20210120", "activeCount": 20, "totalCount": 20, "hasHistory": false, "rulingCount": 0, "parent": "social_aid"}]) {
+    for (const nl of [{"id": "human_trafficking", "name": "人口販運防制法", "category": "勞動法規", "shorts": ["人口販運防制法"], "note": "", "modifiedDate": "20230614", "activeCount": 47, "totalCount": 47, "hasHistory": false, "rulingCount": 0, "parent": "emp_serv"}, {"id": "foreign_health", "name": "受聘僱外國人健康檢查管理辦法", "category": "勞動法規", "shorts": ["受聘僱外國人健康檢查管理辦法"], "note": "", "modifiedDate": "20251231", "activeCount": 18, "totalCount": 18, "hasHistory": false, "rulingCount": 0, "parent": "emp_serv"}, {"id": "foreign_stay", "name": "外國人停留居留及永久居留辦法", "category": "交通、警政及社會安全", "shorts": ["外國人停留居留及永久居留辦法"], "note": "", "modifiedDate": "20251230", "activeCount": 24, "totalCount": 24, "hasHistory": false, "rulingCount": 0, "parent": "law_d0080132"}, {"id": "special_family", "name": "特殊境遇家庭扶助條例", "category": "社會福利及醫療衛生", "shorts": ["特殊境遇家庭扶助條例"], "note": "", "modifiedDate": "20210120", "activeCount": 20, "totalCount": 20, "hasHistory": false, "rulingCount": 0, "parent": "social_aid"}]) {
       if (app.catalog.some((l) => l.id === nl.id)) continue;
       const par = app.catalog.find((l) => l.id === nl.parent);
       if (par) app.catalog.splice(app.catalog.indexOf(par) + 1, 0, nl); else app.catalog.push(nl);
@@ -895,7 +897,8 @@
   function parseLocationHash() {
     const hash = location.hash.replace(/^#/, '');
     if (!hash) return null;
-    const [lid, aid] = hash.split(':');
+    let [lid, aid] = hash.split(':');
+    if (lid === 'foreign_work_std_8_11') lid = 'migrant_quals'; // 已合併至原收錄（同法規改名）
     try {
       return { lid: decodeURIComponent(lid), aid: aid ? decodeURIComponent(aid) : null };
     } catch (_) {
