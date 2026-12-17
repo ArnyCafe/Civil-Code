@@ -3409,7 +3409,8 @@
     const ri = art.ri || 0;
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
     const ec = Exams.countFor(key);
-    const ic = window.SixLawsInterp ? SixLawsInterp.countFor(lawId, art.id) : 0;
+    const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, art.id) : { valid: 0, obsolete: 0 };
+    const ic = icc.valid;
     const rgc = window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0;
     const scc = window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0;
     const open = app.openStudy.get(key);
@@ -3423,7 +3424,7 @@
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
-      ${ic ? chip('interp', '🏛 函釋', ic) : ''}
+      ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
       ${rgc ? chip('regs', '📜 命令', rgc) : ''}
       ${ec ? chip('exams', '📝 考題', ec) : ''}
       ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx) : ''}

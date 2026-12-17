@@ -60,6 +60,22 @@
     return idsFor(lid, artId).length;
   }
 
+  // 已不適用函釋：勞動部法令查詢系統以字號「廢」開頭標示，或內文註記「本筆資料…停止適用」
+  function isObsolete(x) {
+    if (!x) return false;
+    if (/^廢/.test(x.no || '')) return true;
+    return /本筆資料[^:]*停止適用/.test(x.body || '');
+  }
+  function countsFor(lid, artId) {
+    const d = data(lid);
+    const ids = idsFor(lid, artId);
+    let obsolete = 0;
+    for (const id of ids) if (d && isObsolete(d.docs[id])) obsolete++;
+    return { total: ids.length, obsolete, valid: ids.length - obsolete };
+  }
+  const SHOW_OBS_KEY = 'sixlaws_ipShowObsolete';
+  function showObsolete() { try { return localStorage.getItem(SHOW_OBS_KEY) !== '0'; } catch (_) { return true; } }
+
   // 子法命令反查：data/regs/<母法 id>.json，由 tools/build_regs.py 產生
   const regsCache = {};
   const regsValues = {};
@@ -125,23 +141,26 @@
     const ids = idsFor(lid, artId);
     if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有勞動部行政函釋。</div>';
     const pinned = pins();
+    const obsCount = ids.filter((id) => isObsolete(d.docs[id])).length;
     const items = ids.slice().sort((a, b) => pinned.has(b) - pinned.has(a)).map((id) => {
       const x = d.docs[id] || {};
+      const obs = isObsolete(x);
       const body = esc(x.body || '（無內容，請按原文連結）').replace(/\n/g, '<br>');
       const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
       const pin = pinned.has(id);
-      return `<details class="ip-item${pin ? ' pinned' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-hay="${hay}">
-        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>
+      return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-hay="${hay}">
+        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
           <div class="ip-subj">${esc(x.subject || '')}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
       </details>`;
     }).join('');
-    const tools = ids.length > 3 ? `<div class="ip-tools">
+    const tools = (ids.length > 3 || obsCount) ? `<div class="ip-tools">
         <input type="search" class="ip-q" placeholder="在 ${ids.length} 份函釋中篩選（多關鍵字用空白）">
         <select class="ip-sort"><option value="desc">新 → 舊</option><option value="asc">舊 → 新</option></select>
+        ${obsCount ? `<label class="ip-show-obs"><input type="checkbox" class="ip-obs-toggle" ${showObsolete() ? 'checked' : ''}> 顯示已不適用（${obsCount}）</label>` : ''}
         <span class="ip-cnt"></span></div>` : '';
-    return `<div class="ip-wrap"><div class="ip-note">勞動部行政函釋（${ids.length} 份）。內容摘自勞動部法令查詢系統；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前。</div>${tools}<div class="ip-list">${items}</div></div>`;
+    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">勞動部行政函釋（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自勞動部法令查詢系統；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
   }
 
   function arrange(wrap) {
@@ -149,10 +168,11 @@
     if (!list) return;
     const q = ((wrap.querySelector('.ip-q') || {}).value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const asc = ((wrap.querySelector('.ip-sort') || {}).value) === 'asc';
+    const showObs = showObsolete();
     const els = Array.from(list.children);
     let shown = 0;
     for (const el of els) {
-      const ok = q.every((w) => el.dataset.hay.includes(w));
+      const ok = q.every((w) => el.dataset.hay.includes(w)) && (showObs || el.dataset.obsolete !== '1');
       el.style.display = ok ? '' : 'none';
       if (ok) shown++;
     }
@@ -168,7 +188,12 @@
   });
   document.addEventListener('change', (e) => {
     const w = e.target.closest && e.target.closest('.ip-wrap');
-    if (w && e.target.classList.contains('ip-sort')) arrange(w);
+    if (!w) return;
+    if (e.target.classList.contains('ip-obs-toggle')) {
+      try { localStorage.setItem(SHOW_OBS_KEY, e.target.checked ? '1' : '0'); } catch (_) {}
+      document.querySelectorAll('.ip-obs-toggle').forEach((t) => { t.checked = e.target.checked; });
+      document.querySelectorAll('.ip-wrap').forEach(arrange);
+    } else if (e.target.classList.contains('ip-sort')) arrange(w);
   });
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-ip-pin]');
@@ -251,5 +276,5 @@
       <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
   }
 
-  window.SixLawsInterp = { load, countFor, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
+  window.SixLawsInterp = { load, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
 })();

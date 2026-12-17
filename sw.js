@@ -22,6 +22,7 @@ const APP_SHELL = [
   './js/interp.js',
   './js/foreign.js',
   './js/book.js',
+  './js/panel-hl.js',
   './data/book/index.json',
   './js/app.js',
   './js/tts.js',
