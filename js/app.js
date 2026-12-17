@@ -3243,14 +3243,14 @@
     if (!rc && !iq && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
-      ${bk ? chip('book', '📕 參照・判解', bk) : ''}
+      ${bk ? chip('book', '📕 參照', bk) : ''}
       ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
-      ${iq ? chip('issues', '💡 問題意識', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
+      ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${ic ? chip('interp', '🏛 函釋', ic) : ''}
       ${rgc ? chip('regs', '📜 命令', rgc) : ''}
       ${ec ? chip('exams', '📝 考題', ec) : ''}
-      ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較法`, fx) : ''}
+      ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx) : ''}
     </div>`;
   }
 
