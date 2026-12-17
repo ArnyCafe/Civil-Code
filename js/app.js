@@ -455,7 +455,7 @@
     };
     place(src.tree, []);
     const lawCount = (lid) => {
-      let n = 1;
+      let n = lid === 'civil' ? 0 : 1; // 完整民法已刪除，只算五編與施行法
       if (src.subs && src.subs[lid]) n += nodesCount(src.subs[lid]);
       else for (const k of kids.get(lid) || []) n += lawCount(k);
       return n;
@@ -470,7 +470,7 @@
     return TX;
   }
 
-  function navList(key) { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter((id) => app.lawMap.has(id)) : []; } catch (_) { return []; } }
+  function navList(key) { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter((id) => id !== 'civil' && app.lawMap.has(id)) : []; } catch (_) { return []; } }
   function navListPush(key, id, max) {
     const a = navList(key).filter((x) => x !== id); a.unshift(id);
     try { localStorage.setItem(key, JSON.stringify(a.slice(0, max))); } catch (_) {}
