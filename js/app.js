@@ -221,7 +221,7 @@
     elReadingContainer.classList.toggle('hide-deleted', !!s.hideDeleted);
 
     $('btnToggleTitles').classList.toggle('active', !!s.showTitles);
-    $('btnToggleDeleted').classList.toggle('active', !!s.hideDeleted);
+    $('btnToggleDeleted').classList.toggle('active', !s.hideDeleted);
     $('btnToggleStickies').classList.toggle('active', s.showStickies !== false);
     $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
     elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
@@ -634,9 +634,14 @@
     }
     // Determine relative indent levels
     const uniqueIndents = Array.from(new Set(chapters.map((c) => c.indent))).sort((a, b) => a - b);
-    const parts = chapters.map((c) => {
+    let curIdx = -1;
+    if (app.currentArtId) {
+      const ai = (app.currentLaw.items || []).findIndex((it) => it.t === 'A' && it.id === app.currentArtId);
+      chapters.forEach((c, i) => { if (ai >= 0 && c.idx <= ai) curIdx = i; });
+    }
+    const parts = chapters.map((c, i) => {
       const lvl = Math.min(3, Math.max(0, uniqueIndents.indexOf(c.indent)));
-      return `<button class="toc-item lvl-${lvl}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}</button>`;
+      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}</button>`;
     });
     elSidebarBody.innerHTML = parts.join('') + lawExamTocHTML();
   }
@@ -2522,6 +2527,10 @@
     };
 
     $('btnReciteMode')?.addEventListener('click', () => {
+      if (!app.reciteMode && app.filteredItems && !app.filteredItems.some((it) => it.t === 'A')) {
+        showToast('目前篩選下沒有條文，先重置篩選再開啟背誦模式');
+        return;
+      }
       app.reciteMode = !app.reciteMode;
       $('btnReciteMode').classList.toggle('active', app.reciteMode);
       $('reciteBar').classList.toggle('open', app.reciteMode);
