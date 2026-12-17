@@ -231,6 +231,9 @@
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
     const lh = s.lineHeight || 1.5;
+    elReadingContainer.classList.toggle('reading-vertical', s.direction === 'vertical');
+    document.querySelectorAll('#directionGroup .seg-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.direction === (s.direction || 'horizontal')));
     document.documentElement.style.setProperty('--reading-lh', lh);
     if ($('lineHeightSlider')) $('lineHeightSlider').value = lh;
     if ($('lineHeightVal')) $('lineHeightVal').textContent = Number(lh).toFixed(2);
@@ -1333,7 +1336,7 @@
     const studyRowHTML = art.d ? '' : buildStudyRowHTML(lawId, art, key);
     const openPanel = app.openStudy.get(key);
     const studyPanelHTML = (!art.d && openPanel)
-      ? `<div class="study-panel" data-study-panel="${key}"><div class="study-panel-body"><div class="empty-hint" style="padding:10px;">載入中...</div></div></div>`
+      ? `<div class="study-panel" data-study-panel="${key}" data-panel-kind="${openPanel}"><div class="study-panel-body"><div class="empty-hint" style="padding:10px;">載入中...</div></div></div>`
       : '';
     const stickyHTML = (!art.d && stickies.length) ? `<div class="sticky-layer">${stickies.map((st) => stickyHTML1(st, key)).join('')}</div>` : '';
 
@@ -3082,6 +3085,12 @@
       Storage.updateSettings({ lineHeight: Number(e.target.value) });
       applySettingsToDOM();
     });
+    document.querySelectorAll('#directionGroup .seg-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        Storage.updateSettings({ direction: b.dataset.direction });
+        applySettingsToDOM();
+        showToast(b.dataset.direction === 'vertical' ? '已切換直排（比較法維持橫排）' : '已切換橫排');
+      }));
     $('chkParaNums').addEventListener('change', (e) => {
       Storage.updateSettings({ showParaNums: e.target.checked });
       applySettingsToDOM();
