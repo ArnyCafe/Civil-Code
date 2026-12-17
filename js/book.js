@@ -43,10 +43,63 @@
     return d && d[artId];
   }
 
+  // The two source books overlap heavily: identical ruling text often
+  // appears in both ▲判解 and ◆分科六法 (830 cases), and sometimes twice
+  // within ▲判解 (111 cases). Dedupe at render time, merging source
+  // labels, so the underlying data and its provenance stay intact.
+  const normText = (s) => String(s || '').replace(/[\s，。、；：（）()「」『』]/g, '');
+  function deduped(e) {
+    const seen = new Map();
+    const notes = [];
+    let merged = 0;
+    for (const n of e.notes || []) {
+      const k = normText(n.t);
+      if (k && seen.has(k)) {
+        merged++;
+        const first = seen.get(k);
+        if (n.src && !(first.srcs || [first.src]).includes(n.src)) {
+          first.srcs = [...(first.srcs || [first.src]), n.src];
+        }
+        if (n.ok) first.ok = 1;
+        continue;
+      }
+      const copy = { ...n };
+      if (k) seen.set(k, copy);
+      notes.push(copy);
+    }
+    const fk = [];
+    for (const x of e.fk || []) {
+      const k = normText(x.t);
+      if (k && seen.has(k)) { merged++; continue; }
+      if (k) seen.set(k, x);
+      fk.push(x);
+    }
+    return { notes, fk, merged };
+  }
+
   function countFor(lawId, artId) {
     const e = entry(lawId, artId);
-    return (e ? (e.ref || []).length + (e.notes || []).length + (e.fk || []).length : 0) + starRows(lawId, artId).length;
+    if (!e) return starRows(lawId, artId).length;
+    const d = deduped(e);
+    return (e.ref || []).length + d.notes.length + d.fk.length + starRows(lawId, artId).length;
   }
+
+  // Keyword filter inside a (possibly 200+ item) panel.
+  document.addEventListener('input', (ev) => {
+    const inp = ev.target.closest && ev.target.closest('.bk-filter');
+    if (!inp) return;
+    const panel = inp.closest('.bk-panel');
+    if (!panel) return;
+    const q = inp.value.trim().toLowerCase();
+    let shown = 0;
+    panel.querySelectorAll('li[data-bk-text]').forEach((li) => {
+      const hit = !q || li.dataset.bkText.includes(q);
+      li.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    const cnt = panel.querySelector('.bk-filter-count');
+    if (cnt) cnt.textContent = q ? `符合 ${shown} 則` : '';
+  });
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -70,19 +123,26 @@
         `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map(esc).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div></li>`).join('') + '</ul>';
     }
     if (!e) return h + '<div class="bk-foot">星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。</div></div>';
+    const dd = deduped(e);
+    const totalItems = dd.notes.length + dd.fk.length;
+    if (totalItems > 12) {
+      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則判解中篩選關鍵字或字號" aria-label="篩選本條判解"><span class="bk-filter-count"></span></div>`;
+    }
+    if (dd.merged) h += `<div class="bk-merged">已合併兩書重複收錄的 ${dd.merged} 則（文字相同者只顯示一次，字號保留）</div>`;
     if (e.ref && e.ref.length) {
       h += '<div class="bk-sec">＊ 參照</div><ul class="bk-ref">' + e.ref.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>';
     }
-    if (e.notes && e.notes.length) {
-      h += '<div class="bk-sec">▲ 判解</div><ol class="bk-notes">' + e.notes.map((n) => {
-        const src = n.src ? `<span class="bk-src">（${esc(n.src)}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
+    if (dd.notes.length) {
+      h += '<div class="bk-sec">▲ 判解</div><ol class="bk-notes">' + dd.notes.map((n) => {
+        const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
+        const src = srcLabel ? `<span class="bk-src">（${esc(srcLabel)}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
         const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
         const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
         const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
-        return `<li>${st}${esc(n.t)}${src}${warn}${q}</li>`;
+        return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${src}${warn}${q}</li>`;
       }).join('') + '</ol>';
     }
-    if (e.fk && e.fk.length) {
+    if (dd.fk.length) {
       // 新學林分科六法：解釋／判例／裁判／決議（ab=1 不再援用，ab=2 廢止），粗體依原書標示（bd = [[起, 迄], …] 字元位置）
       const bold = (t, bd) => {
         if (!bd || !bd.length) return esc(t).replace(/\n/g, '<br>');
@@ -92,19 +152,19 @@
       };
       h += '<div class="bk-sec">◆ 分科六法（新學林）</div>';
       for (const kind of ['解釋', '判例', '裁判', '決議']) {
-        const xs = e.fk.filter((x) => x.k === kind);
+        const xs = dd.fk.filter((x) => x.k === kind);
         if (!xs.length) continue;
         h += `<div class="fk-kind">【${kind}】</div><ol class="bk-notes fk-list">` + xs.map((x) => {
           const head = `<span class="bk-src fk-no">${esc(x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
           const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
           const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
-          return `<li>${head}${warn}<div class="fk-t">${body}</div></li>`;
+          return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
         }).join('') + '</ol>';
       }
     }
     const ed = (index && index.edition) || '';
-    const rated = (e.notes || []).some((n) => n.st);
-    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${rated ? '★ 星等與 💡 問題意識為編者依考試及實務重要性評定，僅供閱讀排序參考，不代表裁判拘束力。' : ''}${e.fk && e.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '「分科六法」區塊取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
+    const rated = dd.notes.some((n) => n.st);
+    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${rated ? '★ 星等與 💡 問題意識為編者依考試及實務重要性評定，僅供閱讀排序參考，不代表裁判拘束力。' : ''}${dd.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '「分科六法」區塊取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
     return h;
   }
 

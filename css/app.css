@@ -47,7 +47,7 @@
   --font-serif: "Songti TC", "Noto Serif TC", "Hiragino Mincho ProN", "PMingLiU", Georgia, serif;
   --font-reading: var(--font-sans);
   --reading-size: 17px;
-  --reading-lh: 1.65;
+  --reading-lh: 1.5;
 
   /* Layout */
   --topbar-h: 54px;

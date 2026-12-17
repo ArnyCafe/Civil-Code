@@ -230,7 +230,7 @@
     $('btnToggleCompact').classList.toggle('active', !!s.compactCards);
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
-    const lh = s.lineHeight || 1.65;
+    const lh = s.lineHeight || 1.5;
     document.documentElement.style.setProperty('--reading-lh', lh);
     if ($('lineHeightSlider')) $('lineHeightSlider').value = lh;
     if ($('lineHeightVal')) $('lineHeightVal').textContent = Number(lh).toFixed(2);
