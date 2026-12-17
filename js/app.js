@@ -230,6 +230,10 @@
     $('btnToggleCompact').classList.toggle('active', !!s.compactCards);
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
+    const lh = s.lineHeight || 1.65;
+    document.documentElement.style.setProperty('--reading-lh', lh);
+    if ($('lineHeightSlider')) $('lineHeightSlider').value = lh;
+    if ($('lineHeightVal')) $('lineHeightVal').textContent = Number(lh).toFixed(2);
     $('chkParaNums').checked = !!s.showParaNums;
 
     document.querySelectorAll('#segTheme .seg-btn').forEach((b) =>
@@ -3063,6 +3067,10 @@
     $('fontSizeSlider').addEventListener('input', (e) => {
       const sz = Number(e.target.value);
       Storage.updateSettings({ fontSize: sz });
+      applySettingsToDOM();
+    });
+    $('lineHeightSlider')?.addEventListener('input', (e) => {
+      Storage.updateSettings({ lineHeight: Number(e.target.value) });
       applySettingsToDOM();
     });
     $('chkParaNums').addEventListener('change', (e) => {
