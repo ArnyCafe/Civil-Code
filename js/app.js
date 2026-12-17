@@ -150,8 +150,7 @@
   // =========================================================================
   const CIVIL_PARTS = [
     { id: 'civil_zongze', count: 154, name: '民法總則', short: '總則', from: 1, to: 152 },
-    { id: 'civil_zhaizong', count: 207, name: '民法債編總則', short: '債總', from: 153, to: 344 },
-    { id: 'civil_zhaige', count: 465, name: '民法債編各論', short: '債各', from: 345, to: 756 },
+    { id: 'civil_zhaibian', count: 672, name: '民法債編', short: '債編', from: 153, to: 756 },
     { id: 'civil_wuquan', count: 292, name: '民法物權', short: '物權', from: 757, to: 966 },
     { id: 'civil_qinshu', count: 226, name: '民法親屬', short: '親屬', from: 967, to: 1137 },
     { id: 'civil_jicheng', count: 95, name: '民法繼承', short: '繼承', from: 1138, to: 1225 },
@@ -185,7 +184,21 @@
     if (civilMeta) {
       const parts = CIVIL_PARTS.map((pt) => ({ ...civilMeta, id: pt.id, name: pt.name,
         shorts: [pt.name, pt.short], note: `民法第${pt.from}–${pt.to}條`, parent: 'civil', virtual: true, activeCount: pt.count, totalCount: pt.count }));
-      app.catalog.splice(app.catalog.indexOf(civilMeta) + 1, 0, ...parts);
+      // 各編施行法排在該編之後；釋字748施行法排在親屬編之後
+      const enfAfter = { civil_zongze: 'civil_gen_enf', civil_zhaibian: 'civil_obl_enf',
+        civil_wuquan: 'civil_prop_enf', civil_qinshu: 'civil_fam_enf', civil_jicheng: 'civil_succ_enf' };
+      const ordered = [];
+      for (const pt of parts) {
+        ordered.push(pt);
+        const enf = app.catalog.find((l) => l.id === enfAfter[pt.id]);
+        if (enf) { enf.parent = 'civil'; ordered.push(enf); }
+        if (pt.id === 'civil_qinshu') {
+          const ssm = app.catalog.find((l) => l.id === 'same_sex_marriage');
+          if (ssm) { ssm.parent = 'civil'; ordered.push(ssm); }
+        }
+      }
+      app.catalog = app.catalog.filter((l) => !ordered.includes(l));
+      app.catalog.splice(app.catalog.indexOf(civilMeta) + 1, 0, ...ordered);
     }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
     try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
@@ -1489,7 +1502,19 @@
     if (card) {
       app.currentArtId = artId;
       syncLocationHash(app.currentVirtualId || law.id, artId, location.hash ? 'push' : 'replace');
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // content-visibility 讓未渲染卡片先以估計高度佔位，版面沉降後
+      // 單次捲動會衝過目標條文（直達連結尤其明顯）。先瞬間定位，
+      // 再於版面沉降後校正數次；使用者自行捲動即取消校正。
+      card.scrollIntoView({ behavior: 'auto', block: 'center' });
+      let cancelled = false;
+      const cancel = () => { cancelled = true; };
+      elReadingScroll.addEventListener('wheel', cancel, { once: true, passive: true });
+      elReadingScroll.addEventListener('touchmove', cancel, { once: true, passive: true });
+      [80, 250, 600].forEach((ms) => setTimeout(() => {
+        if (!cancelled && card.isConnected && app.currentArtId === artId) {
+          card.scrollIntoView({ behavior: 'auto', block: 'center' });
+        }
+      }, ms));
       card.classList.remove('flash-focus');
       void card.offsetWidth;
       card.classList.add('flash-focus');
