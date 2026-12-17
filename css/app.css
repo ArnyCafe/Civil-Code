@@ -2431,3 +2431,11 @@ mark.search-hit {
   border-radius: 0;
 }
 .reading-vertical .study-row { flex-direction: column; align-items: flex-start; }
+
+/* 直排緊湊化：隱藏按鈕列，條號主旨置於條文右側同欄 */
+.reading-vertical .article-actions,
+.reading-vertical .study-row { display: none; }
+.reading-vertical .article-card { display: flex; flex-direction: row-reverse; gap: 4px; }
+.reading-vertical .article-card:not(.is-deleted) > .article-header { margin: 0; height: 100%; }
+.reading-vertical .article-body { height: 100%; }
+.reading-vertical { height: calc(100dvh - 250px); }
