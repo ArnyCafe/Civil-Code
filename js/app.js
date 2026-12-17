@@ -200,6 +200,13 @@
       app.catalog = app.catalog.filter((l) => !ordered.includes(l));
       app.catalog.splice(app.catalog.indexOf(civilMeta) + 1, 0, ...ordered);
     }
+    if (!app.catalog.some((l) => l.id === 'admin_exec_enf')) {
+      const ae = app.catalog.find((l) => l.id === 'admin_exec');
+      const enf = { id: 'admin_exec_enf', name: '行政執行法施行細則', category: '行政法及稅法',
+        shorts: ['行政執行法施行細則', '行執細則'], note: '', modifiedDate: '20100615',
+        activeCount: 44, totalCount: 44, hasHistory: false, rulingCount: 0, parent: 'admin_exec' };
+      if (ae) app.catalog.splice(app.catalog.indexOf(ae) + 1, 0, enf); else app.catalog.push(enf);
+    }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
     try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
     app.searchIndex = searchIdx || [];
@@ -453,7 +460,10 @@
       else for (const k of kids.get(lid) || []) n += lawCount(k);
       return n;
     };
-    const nodesCount = (nodes) => nodes.reduce((n, x) => n + (typeof x === 'string' ? (app.lawMap.has(x) ? lawCount(x) : 0) : groupCount(x)), 0);
+    // 民法各編/施行法已計入民法子法，分類清單計數不重複計（與顯示一致）
+    const nodesCount = (nodes) => nodes.reduce((n, x) => n + (typeof x === 'string'
+      ? (app.lawMap.has(x) && app.lawMap.get(x).parent !== 'civil' ? lawCount(x) : 0)
+      : groupCount(x)), 0);
     const groupCount = (g) => { const c = nodesCount(g.c); count.set(g, c); return c; };
     nodesCount(src.tree);
     TX = { tree: src.tree, subs: src.subs || {}, kids, path, count, lawCount };
@@ -525,8 +535,13 @@
     const emitLaw = (lid, depth, prefix, viaKids) => {
       const law = app.lawMap.get(lid);
       if (!law) return;
-      // 民法各編/施行法只在民法展開區出現，分類清單不重複列
-      if (!viaKids && law.parent === 'civil') return;
+      // 子法只在母法展開區出現，分類清單不重複列（民法各編/施行法、強制執行要點、行執細則）
+      if (!viaKids && ['civil', 'comp_exec', 'admin_exec'].includes(law.parent)) return;
+      // 完整民法刪除：只列五編與施行法
+      if (lid === 'civil') {
+        for (const k of tx.kids.get('civil') || []) emitLaw(k, depth, prefix, true);
+        return;
+      }
       const sub = tx.subs[lid];
       const kids = sub ? null : (tx.kids.get(lid) || []).filter((k) => app.lawMap.has(k));
       if (!sub && !kids.length) { parts.push(lawNavButton(law, depth)); return; }
@@ -892,6 +907,11 @@
   async function openLaw(lawId, targetArtId = null, targetIdx = null, opts = {}) {
     try {
       app._prevVirtualId = app.currentVirtualId || null;
+      if (lawId === 'civil') {
+        const n = parseInt(targetArtId, 10) || 1;
+        const pt = CIVIL_PARTS.find((x) => n >= x.from && n <= x.to) || CIVIL_PARTS[0];
+        return openLaw(pt.id, targetArtId, targetIdx, opts);
+      }
       const part = CIVIL_PARTS.find((pt) => pt.id === lawId);
       const baseId = part ? 'civil' : lawId;
       let law = await Engine.loadLaw(baseId);
