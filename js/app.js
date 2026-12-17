@@ -1505,15 +1505,17 @@
       // content-visibility 讓未渲染卡片先以估計高度佔位，版面沉降後
       // 單次捲動會衝過目標條文（直達連結尤其明顯）。先瞬間定位，
       // 再於版面沉降後校正數次；使用者自行捲動即取消校正。
-      card.scrollIntoView({ behavior: 'auto', block: 'center' });
+      const align = () => {
+        const cr = card.getBoundingClientRect(), sr = elReadingScroll.getBoundingClientRect();
+        elReadingScroll.scrollTop += cr.top - sr.top - 12;
+      };
+      align();
       let cancelled = false;
       const cancel = () => { cancelled = true; };
       elReadingScroll.addEventListener('wheel', cancel, { once: true, passive: true });
       elReadingScroll.addEventListener('touchmove', cancel, { once: true, passive: true });
-      [80, 250, 600].forEach((ms) => setTimeout(() => {
-        if (!cancelled && card.isConnected && app.currentArtId === artId) {
-          card.scrollIntoView({ behavior: 'auto', block: 'center' });
-        }
+      [100, 300, 700, 1200].forEach((ms) => setTimeout(() => {
+        if (!cancelled && card.isConnected && app.currentArtId === artId) align();
       }, ms));
       card.classList.remove('flash-focus');
       void card.offsetWidth;
