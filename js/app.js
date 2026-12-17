@@ -590,6 +590,7 @@
   }
 
   // ---- 墨水屏簡化版：只列國家考試命題涉及的法律＋六法核心法典 ----
+  const INTERP_LAWS = new Set(['labor_std','osha','gender_work','emp_serv','labor_ins','emp_ins','labor_pen','labor_union','coll_agree','labor_disp','labor_occ_ins','bully_complaint','mol_fl054051','mol_fl015045','gender_work_rules']);
   const EINK_CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   function isEink() { return (Storage.getSettings().theme || 'paper') === 'eink'; }
   async function ensureEinkLaws() {
@@ -966,7 +967,7 @@
       if (window.SixLawsBook) await SixLawsBook.loadLaw(baseId);
       if (window.SixLawsExams) SixLawsExams.loadBylaw().catch(() => {});
       if (window.SixLawsInterp) {
-        if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
+        if (INTERP_LAWS.has(lawId)) await SixLawsInterp.load(lawId);
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
       }
       const isSameLaw = app.currentLaw && (app._prevVirtualId || app.currentLaw.id) === lawId;
@@ -3292,7 +3293,7 @@
       });
       urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './docs/guide/index.html');
       urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
-      urls.push('./data/interp/labor_std.json', './data/interp/basis.json');
+      urls.push(...[...INTERP_LAWS].map((id) => `./data/interp/${id}.json`), './data/interp/basis.json');
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
         $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
