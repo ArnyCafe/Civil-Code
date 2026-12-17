@@ -148,6 +148,15 @@
   // =========================================================================
   // Initialization
   // =========================================================================
+  const CIVIL_PARTS = [
+    { id: 'civil_zongze', name: '民法總則', short: '總則', from: 1, to: 152 },
+    { id: 'civil_zhaizong', name: '民法債編總則', short: '債總', from: 153, to: 344 },
+    { id: 'civil_zhaige', name: '民法債編各論', short: '債各', from: 345, to: 756 },
+    { id: 'civil_wuquan', name: '民法物權', short: '物權', from: 757, to: 966 },
+    { id: 'civil_qinshu', name: '民法親屬', short: '親屬', from: 967, to: 1137 },
+    { id: 'civil_jicheng', name: '民法繼承', short: '繼承', from: 1138, to: 1225 },
+  ];
+
   async function init() {
     await Storage.init();
     Palette.setLabels(Storage.getSettings().colorLabels);
@@ -171,6 +180,13 @@
     } catch (_) {}
 
     app.catalog = indexData.laws || [];
+    // 民法拆六套（虛擬法規，共用 civil 資料與筆記/判解）
+    const civilMeta = app.catalog.find((l) => l.id === 'civil');
+    if (civilMeta) {
+      const parts = CIVIL_PARTS.map((pt) => ({ ...civilMeta, id: pt.id, name: pt.name,
+        shorts: [pt.name, pt.short], note: `民法第${pt.from}–${pt.to}條`, parent: 'civil', virtual: true }));
+      app.catalog.splice(app.catalog.indexOf(civilMeta) + 1, 0, ...parts);
+    }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
     try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
     app.searchIndex = searchIdx || [];
@@ -188,7 +204,7 @@
       const parsed = parseLocationHash();
       if (!parsed || !app.lawMap.has(parsed.lid)) return;
       const curHash = app.currentLaw
-        ? `#${app.currentLaw.id}${app.currentArtId ? ':' + app.currentArtId : ''}` : '';
+        ? `#${app.currentVirtualId || app.currentLaw.id}${app.currentArtId ? ':' + app.currentArtId : ''}` : '';
       if (location.hash === curHash) return;
       openLaw(parsed.lid, parsed.aid, null, { fromHash: true });
     });
@@ -860,16 +876,36 @@
 
   async function openLaw(lawId, targetArtId = null, targetIdx = null, opts = {}) {
     try {
-      const law = await Engine.loadLaw(lawId);
+      app._prevVirtualId = app.currentVirtualId || null;
+      const part = CIVIL_PARTS.find((pt) => pt.id === lawId);
+      const baseId = part ? 'civil' : lawId;
+      let law = await Engine.loadLaw(baseId);
+      if (part) {
+        const inRange = (it) => it.t !== 'A' || (parseInt(it.id, 10) >= part.from && parseInt(it.id, 10) <= part.to);
+        let started = false; const items = [];
+        for (const it of law.items) {
+          if (it.t === 'A' && parseInt(it.id, 10) >= part.from) started = true;
+          if (started && inRange(it)) items.push(it);
+          if (it.t === 'A' && parseInt(it.id, 10) > part.to) break;
+        }
+        // 去掉尾端章節標題
+        while (items.length && items[items.length - 1].t === 'C') items.pop();
+        const chapters = [];
+        items.forEach((it, i) => { if (it.t === 'C') chapters.push({ idx: i, indent: it.i || 0, text: it.x }); });
+        law = { ...law, name: part.name, note: `民法第${part.from}–${part.to}條（共用民法判解與筆記）`,
+          items, chapters, activeCount: items.filter((it) => it.t === 'A').length,
+          _artMap: new Map(items.filter((it) => it.t === 'A').map((it) => [it.id, it])) };
+      }
+      app.currentVirtualId = part ? lawId : null;
       navListPush('sixlaws_recentLaws', lawId, 6);
-      if ((lawId === 'civil' || lawId === 'labor_std') && window.SixLawsForeign) await SixLawsForeign.loadMap(lawId);
-      if (window.SixLawsBook) await SixLawsBook.loadLaw(lawId);
+      if ((baseId === 'civil' || baseId === 'labor_std') && window.SixLawsForeign) await SixLawsForeign.loadMap(baseId);
+      if (window.SixLawsBook) await SixLawsBook.loadLaw(baseId);
       if (window.SixLawsExams) SixLawsExams.loadBylaw().catch(() => {});
       if (window.SixLawsInterp) {
         if (lawId === 'labor_std') await SixLawsInterp.load(lawId);
         if ((app.lawMap.get(lawId) || {}).regs) await SixLawsInterp.loadRegs(lawId);
       }
-      const isSameLaw = app.currentLaw && app.currentLaw.id === lawId;
+      const isSameLaw = app.currentLaw && (app._prevVirtualId || app.currentLaw.id) === lawId;
       const hadCurrentLaw = !!app.currentLaw;
       app.currentLaw = law;
       const validTarget = targetArtId && law._artMap && law._artMap.has(targetArtId)
@@ -927,7 +963,7 @@
 
       // Preload history in background if available
       if (law.hasHistory) {
-        Engine.loadHistory(lawId).catch(() => {});
+        Engine.loadHistory(baseId).catch(() => {});
       }
 
       rebuildFilteredItemsAndRender(targetArtId, targetIdx);
