@@ -149,12 +149,12 @@
   // Initialization
   // =========================================================================
   const CIVIL_PARTS = [
-    { id: 'civil_zongze', name: '民法總則', short: '總則', from: 1, to: 152 },
-    { id: 'civil_zhaizong', name: '民法債編總則', short: '債總', from: 153, to: 344 },
-    { id: 'civil_zhaige', name: '民法債編各論', short: '債各', from: 345, to: 756 },
-    { id: 'civil_wuquan', name: '民法物權', short: '物權', from: 757, to: 966 },
-    { id: 'civil_qinshu', name: '民法親屬', short: '親屬', from: 967, to: 1137 },
-    { id: 'civil_jicheng', name: '民法繼承', short: '繼承', from: 1138, to: 1225 },
+    { id: 'civil_zongze', count: 154, name: '民法總則', short: '總則', from: 1, to: 152 },
+    { id: 'civil_zhaizong', count: 207, name: '民法債編總則', short: '債總', from: 153, to: 344 },
+    { id: 'civil_zhaige', count: 465, name: '民法債編各論', short: '債各', from: 345, to: 756 },
+    { id: 'civil_wuquan', count: 292, name: '民法物權', short: '物權', from: 757, to: 966 },
+    { id: 'civil_qinshu', count: 226, name: '民法親屬', short: '親屬', from: 967, to: 1137 },
+    { id: 'civil_jicheng', count: 95, name: '民法繼承', short: '繼承', from: 1138, to: 1225 },
   ];
 
   async function init() {
@@ -184,7 +184,7 @@
     const civilMeta = app.catalog.find((l) => l.id === 'civil');
     if (civilMeta) {
       const parts = CIVIL_PARTS.map((pt) => ({ ...civilMeta, id: pt.id, name: pt.name,
-        shorts: [pt.name, pt.short], note: `民法第${pt.from}–${pt.to}條`, parent: 'civil', virtual: true }));
+        shorts: [pt.name, pt.short], note: `民法第${pt.from}–${pt.to}條`, parent: 'civil', virtual: true, activeCount: pt.count, totalCount: pt.count }));
       app.catalog.splice(app.catalog.indexOf(civilMeta) + 1, 0, ...parts);
     }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
@@ -1488,7 +1488,7 @@
     const card = elReadingContainer.querySelector(`.article-card[data-art-id="${artId}"]`);
     if (card) {
       app.currentArtId = artId;
-      syncLocationHash(law.id, artId, location.hash ? 'push' : 'replace');
+      syncLocationHash(app.currentVirtualId || law.id, artId, location.hash ? 'push' : 'replace');
       card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       card.classList.remove('flash-focus');
       void card.offsetWidth;
