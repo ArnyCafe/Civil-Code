@@ -2371,6 +2371,9 @@ mark.search-hit {
   text-orientation: mixed;
 }
 .reading-vertical .article-body {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
   max-height: 68vh;
   overflow-x: auto;
   overflow-y: hidden;
