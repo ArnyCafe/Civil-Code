@@ -35,7 +35,7 @@
     const d = (await load(`./data/book/${lawId}.json`, '__BOOK__', lawId)) || {};
     if (lawId === 'civil') {
       // 物權編判解（新學林分科六法）因 civil.json 過大無法推送，獨立小檔載入合併
-      const w = { ...((await load('./data/book/civil_wuquan.json', '__BOOK__', 'civil_wuquan')) || {}), ...((await load('./data/book/civil_zongze.json', '__BOOK__', 'civil_zongze')) || {}), ...((await load('./data/book/civil_zhaibian.json', '__BOOK__', 'civil_zhaibian')) || {}) };
+      const w = { ...((await load('./data/book/civil_wuquan.json', '__BOOK__', 'civil_wuquan')) || {}), ...((await load('./data/book/civil_zongze.json', '__BOOK__', 'civil_zongze')) || {}), ...((await load('./data/book/civil_zhaibian.json', '__BOOK__', 'civil_zhaibian')) || {}), ...((await load('./data/book/civil_qinshu.json', '__BOOK__', 'civil_qinshu')) || {}), ...((await load('./data/book/civil_jicheng.json', '__BOOK__', 'civil_jicheng')) || {}) };
       for (const [aid, e] of Object.entries(w)) {
         const cur = d[aid] || (d[aid] = {});
         const fk = cur.fk || (cur.fk = []);
