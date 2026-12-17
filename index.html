@@ -57,6 +57,10 @@
         <span class="dot-row" id="hlPresetDots"></span>
       </div>
 
+      <button class="icon-btn" id="btnIrSearch" title="依年份與關鍵字查函釋及判決判解">
+        <span>🏛</span><span class="btn-lbl">函釋判決</span>
+      </button>
+
       <button class="icon-btn" id="btnSyncModal" title="同步、備份與 iPad 連線">
         <span>☁️</span><span class="btn-lbl">同步</span>
       </button>
@@ -409,6 +413,26 @@
     </div>
   </div>
 
+
+  <!-- Modal: 函釋／判決查詢 -->
+  <div class="modal-backdrop" id="irSearchModal">
+    <div class="modal-card exam-modal-card">
+      <div class="modal-head exam-modal-head">
+        <div class="exam-head-inner"><b>🏛 函釋／判決查詢</b> <span style="color:var(--text-muted);font-size:12px;">年份可用民國（115）或西元（2026），只填起年＝該年</span></div>
+        <button class="icon-btn" data-close-modal="irSearchModal">✕</button>
+      </div>
+      <div class="ir-form">
+        <input type="search" id="irKw" placeholder="關鍵字（主旨／字號／內文，多字空白分隔）" aria-label="關鍵字">
+        <input type="text" id="irYearFrom" placeholder="起年" inputmode="numeric" aria-label="起年">
+        <span>–</span>
+        <input type="text" id="irYearTo" placeholder="訖年" inputmode="numeric" aria-label="訖年">
+        <select id="irType" aria-label="類型"><option value="all">全部</option><option value="0">函釋</option><option value="1">判決判解</option></select>
+        <button class="toggle-pill active" id="btnIrSearchGo">查詢</button>
+      </div>
+      <div id="irResults" class="exam-modal-body"><div class="empty-hint" style="padding:12px;">輸入關鍵字或年份後按「查詢」。例：關鍵字「霸凌」、起年 115。</div></div>
+    </div>
+  </div>
+
   <!-- Modal: Highlight Memo Editor -->
   <div class="modal-backdrop" id="oldNewModal">
     <div class="modal-card exam-modal-card">
@@ -542,6 +566,7 @@
   <script src="./js/foreign.js"></script>
   <script src="./js/book.js"></script>
   <script src="./js/panel-hl.js"></script>
+  <script src="./js/ir-search.js"></script>
   <script src="./js/app.js"></script>
   <script src="./js/tts.js"></script>
 </body>

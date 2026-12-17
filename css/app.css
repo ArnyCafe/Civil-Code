@@ -2508,3 +2508,15 @@ mark.phl { cursor:pointer; }
 .phl-note-input { width:100%; box-sizing:border-box; border:1px solid var(--border); border-radius:8px; padding:8px; font-size:14px; background:var(--surface); color:var(--text); }
 .phl-note-actions { display:flex; gap:6px; justify-content:flex-end; }
 .ip-subj, .bk-ref li, .bk-stars li, .ruling-head { -webkit-user-select:text; user-select:text; }
+
+/* 函釋／判決查詢 */
+.ir-form{display:flex;gap:6px;align-items:center;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.ir-form input,.ir-form select{padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px}
+#irKw{flex:1;min-width:180px}#irYearFrom,#irYearTo{width:64px}
+.ir-hit{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:8px 12px;cursor:pointer;color:var(--text);font-size:13px}
+.ir-hit:hover{background:var(--bg-subtle)}
+.ir-tag{font-weight:700;color:var(--accent);margin-right:6px}
+.ir-date{color:var(--text-muted);margin-right:6px}
+.ir-no{font-weight:600;margin-right:6px}
+.ir-law{color:var(--text-muted);font-size:12px}
+.ir-title{margin-top:2px;line-height:1.5}

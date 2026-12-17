@@ -3198,6 +3198,11 @@
       openModal('settingsModal');
     });
     $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
+    if (window.SixLawsIrSearch) SixLawsIrSearch.init((lid, aid, panel) => {
+      if (aid && panel) app.openStudy.set(`${lid}:${aid}`, panel);
+      openLaw(lid, aid || null);
+    });
+    $('btnIrSearch')?.addEventListener('click', () => { openModal('irSearchModal'); $('irKw')?.focus(); });
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
