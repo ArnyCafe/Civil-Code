@@ -1,5 +1,5 @@
 /* 函釋／判決查詢：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
- * entry: [type 0函釋/1判解, yearCE, date, no, title, lawIdx, art, panel, text] */
+ * entry: [type 0函釋/1判決/2解釋/3大法庭, yearCE, date, no, title, lawIdx, art, panel, text] */
 (function () {
   const CHUNKS = 10;
   let cache = null;
@@ -61,7 +61,7 @@
         + show.map((e) => {
           const law = data.laws[e[5]] || ['', ''];
           return `<button class="ir-hit" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}">
-            <span class="ir-tag">${e[0] ? '⚖️ 判解' : '🏛 函釋'}</span>
+            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 解釋','🏛️ 大法庭'][e[0]] || '判解'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(e[3])}</span>
             <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}</span>
