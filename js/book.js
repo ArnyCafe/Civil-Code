@@ -90,7 +90,7 @@
     for (const x of e.fk || []) {
       const k = normText(x.t);
       if (!k && !String(x.no || '').trim()) continue; // 空白裁判（民法第130條，civil.json 過大無法刪資料，顯示層濾除）
-      if (k && seen.has(k)) { merged++; continue; }
+      if (k && seen.has(k)) { merged++; if (x.k === '判例') seen.get(k)._prec = 1; continue; }
       if (k) seen.set(k, x);
       fk.push(x);
     }
@@ -236,7 +236,38 @@
     }
     return g;
   }
-  const GROUP_ORDER = ['釋字', '憲判', '大法庭', '判例', '判決', '裁定', '決議'];
+  // 判例併入判決分類（原判例身分以標示保留）；判決排序：原判例優先，
+  // 其次法院層次（最高→高等→地院→其他），同層次按裁判日期（新→舊），再按地點（北→南）。
+  const GROUP_ORDER = ['釋字', '憲判', '大法庭', '判決', '裁定', '決議'];
+  const PLACE_ORDER = ['台北', '新北', '士林', '基隆', '桃園', '新竹', '苗栗', '台中', '彰化', '南投', '雲林', '嘉義', '台南', '高雄', '橋頭', '屏東', '宜蘭', '花蓮', '台東', '澎湖', '金門', '連江', '馬祖'];
+  function judgmentMeta(lawId, labels) {
+    const label = (labels || []).find((s) => parseCase(s)) || (labels || [])[0] || '';
+    const raw = String(label || '');
+    const p = parseCase(raw);
+    const court = p ? p.court : '';
+    const word = p ? p.word : '';
+    let level = 4;
+    if (/最高|大理院/.test(raw + court) || /^台(上|再|非|簡)/.test(word) || word === '判' || /^(上|渝上|滬上|鄂上|永上)$/.test(word)) level = 1;
+    else if (/高等|高分院|高院|智慧財產|商業法院|懲戒/.test(raw + court)) level = 2;
+    else if (/地方法院|地院|簡易|少年|家事/.test(raw + court) || /訴$/.test(word)) level = 3;
+    let date = 0;
+    if (p && !p.interp) {
+      const sys = /crim|penal/.test(lawId || '') ? 'M' : (word === '判' || word === '裁' || /行政/.test(court)) ? 'A' : 'V';
+      const courtKey = (word === '判' || word === '裁') ? '最高行政法院' : court;
+      const mapped = caseDates && caseDates[`${sys}|${courtKey}|${p.year}|${word}|${p.num}`];
+      if (mapped) date = parseInt(mapped.split(',')[1], 10) || 0;
+      if (!date) {
+        const dm = raw.match(/(20\d{2})[./-](\d{1,2})[./-](\d{1,2})/);
+        date = dm ? parseInt(dm[1] + dm[2].padStart(2, '0') + dm[3].padStart(2, '0'), 10)
+          : (p.year ? (p.year + 1911) * 10000 : 0);
+      }
+    }
+    if (!date) { const ym = raw.match(new RegExp(`(${NUM_CH}{2,3})`)); const y = ym ? cnNum(ym[1]) : NaN; if (!isNaN(y) && y >= 1 && y <= 200) date = (y + 1911) * 10000; }
+    const placeText = (court + raw).replace(/臺/g, '台');
+    let place = PLACE_ORDER.findIndex((x) => placeText.includes(x));
+    if (place < 0) place = PLACE_ORDER.length;
+    return { level, date, place, placeName: court || raw, num: p ? p.num : 0 };
+  }
 
   function panelHTML(lawId, artId) {
     const e = entry(lawId, artId);
@@ -271,23 +302,36 @@
       for (const [a, b] of bd) { o += esc(t.slice(last, a)) + '<b class="fk-b">' + esc(t.slice(a, b)) + '</b>'; last = b; }
       return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
     };
-    const noteItem = (n) => {
+    const precBadge = '<span class="bk-prec" title="原判例（併入判決分類）">判例</span>';
+    const noteItem = (n, isPrec) => {
       const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
       const src = srcLabel ? `<span class="bk-src">（${(n.srcs || [n.src]).map((s) => caseLink(lawId, s)).join('、')}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
       const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
       const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
       const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
-      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${src}${warn}${q}</li>`;
+      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${isPrec ? precBadge : ''}${src}${warn}${q}</li>`;
     };
-    const fkItem = (x) => {
-      const head = `<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
+    const fkItem = (x, isPrec) => {
+      const head = `${isPrec ? precBadge : ''}<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
       const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
       const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
       return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
     };
     const groups = new Map();
-    for (const n of dd.notes) { const g = noteGroup(n); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(noteItem(n)); }
-    for (const x of dd.fk) { const g = fkGroup(x); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(fkItem(x)); }
+    let seq = 0;
+    const addItem = (g, html, labels, precFlag) => {
+      const isPrec = g === '判例' || (!!precFlag && (g === '判決' || g === '裁定'));
+      const kind = isPrec ? '判決' : g;
+      if (!groups.has(kind)) groups.set(kind, []);
+      groups.get(kind).push({ html, isPrec, seq: seq++, meta: kind === '判決' ? judgmentMeta(lawId, labels) : null });
+    };
+    for (const n of dd.notes) { const g = noteGroup(n); addItem(g, noteItem(n, g === '判例' || n._prec), n.srcs || (n.src ? [n.src] : []), n._prec); }
+    for (const x of dd.fk) { const g = fkGroup(x); addItem(g, fkItem(x, g === '判例' || x._prec), [x.no], x._prec); }
+    const judgments = groups.get('判決');
+    if (judgments) judgments.sort((a, b) =>
+      (b.isPrec - a.isPrec) || (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
+      || (a.meta.place - b.meta.place) || a.meta.placeName.localeCompare(b.meta.placeName, 'zh-Hant')
+      || (b.meta.num - a.meta.num) || (a.seq - b.seq));
     const hasRef = !!(e.ref && e.ref.length);
     const showNames = groups.size + (hasRef ? 1 : 0) > 1;
     if (hasRef) {
@@ -298,7 +342,7 @@
       const xs = groups.get(kind);
       if (!xs || !xs.length) continue;
       if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
-      h += '<ol class="bk-notes fk-list">' + xs.join('') + '</ol>';
+      h += '<ol class="bk-notes fk-list">' + xs.map((x) => x.html).join('') + '</ol>';
     }
     const ed = (index && index.edition) || '';
     const rated = dd.notes.some((n) => n.st);

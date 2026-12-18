@@ -2083,7 +2083,7 @@
       { view: 'history', icon: '📜', name: '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
       { view: 'rulings', icon: '⚖️', name: '釋字・判例', desc: '憲判・釋字・大法庭・判例', n: art.rc || 0, extra: art.ri ? `★${art.ri}` : '' },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '最高法院大法庭裁定', n: art.rg || 0 },
-      { view: 'book', icon: '📕', name: '判決', desc: '釋字・判例・判決・裁定・決議・參照條文', n: window.SixLawsBook ? SixLawsBook.countFor(lawId, artId) : 0 },
+      { view: 'book', icon: '📕', name: '判決', desc: '釋字・判決（含判例）・裁定・決議・參照條文', n: window.SixLawsBook ? SixLawsBook.countFor(lawId, artId) : 0 },
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
       { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, artId) : 0 },
       { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
