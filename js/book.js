@@ -64,6 +64,7 @@
     let merged = 0;
     for (const n of e.notes || []) {
       const k = normText(n.t);
+      if (!k && !String(n.src || '').trim()) continue; // 空白判解（無字號無內文）不顯示、不計數
       if (k && seen.has(k)) {
         merged++;
         const first = seen.get(k);
@@ -80,6 +81,7 @@
     const fk = [];
     for (const x of e.fk || []) {
       const k = normText(x.t);
+      if (!k && !String(x.no || '').trim()) continue; // 空白裁判（民法第130條，civil.json 過大無法刪資料，顯示層濾除）
       if (k && seen.has(k)) { merged++; continue; }
       if (k) seen.set(k, x);
       fk.push(x);
