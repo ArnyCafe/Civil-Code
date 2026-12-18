@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v88（2026-12-18 11:46 更新）">
+  <meta name="app-build" content="v89（2026-12-18 19:41 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -69,8 +69,8 @@
         <span>Aa</span><span class="btn-lbl">設定</span>
       </button>
 
-      <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉右側對照與筆記欄">
-        <span>◫</span><span class="btn-lbl">對照</span>
+      <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
+        <span>◫</span><span class="btn-lbl">條文側欄</span>
       </button>
     </div>
   </header>
@@ -177,12 +177,10 @@
       </div>
       <div class="drawer-header">
         <div class="drawer-tabs">
-          <button class="drawer-tab active" data-dtab="peek">對照</button>
+          <button class="drawer-tab active" data-dtab="article">本條資料</button>
+          <button class="drawer-tab" data-dtab="peek">法條對照</button>
           <button class="drawer-tab" data-dtab="note">筆記</button>
-          <button class="drawer-tab" data-dtab="study">判解・爭點</button>
           <button class="drawer-tab" data-dtab="links">互連</button>
-          <button class="drawer-tab" data-dtab="foreign">比較法</button>
-          <button class="drawer-tab" data-dtab="history" id="tabDrawerHistory">修法</button>
         </div>
         <div style="display:flex;align-items:center;gap:2px;">
           <button class="icon-btn btn-expand-sheet" id="btnExpandSheet" title="展開/縮小底部預覽" aria-label="展開或縮小">⤢</button>
@@ -228,7 +226,7 @@
       </div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
       <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 開啟圖文使用說明（功能目錄）</a>　·　<a href="docs/fanli.html">📖 凡例（符號說明・分類總覽）</a></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>對照</b>＝右側對照與筆記欄；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>參照</b>＝紙本六法參照條文與判解；<b>判解</b>＝憲法法庭・釋字・大法庭・判例；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
+      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>條文側欄</b>＝右側本條資料、法條對照與筆記欄；<b>法條對照</b>＝在側欄對照另一條（同法或跨法規）；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>參照</b>＝紙本六法參照條文與判解；<b>判解</b>＝憲法法庭・釋字・大法庭・判例；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
 
       <div class="setting-row">
         <div>

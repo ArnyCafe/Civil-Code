@@ -2530,3 +2530,37 @@ mark.phl { cursor:pointer; }
 .ir-no{font-weight:600;margin-right:6px}
 .ir-law{color:var(--text-muted);font-size:12px}
 .ir-title{margin-top:2px;line-height:1.5}
+
+/* ---------- 條文側欄：本條資料入口與返回列 ---------- */
+.drawer-tabs { overflow-x: auto; scrollbar-width: none; }
+.drawer-tabs::-webkit-scrollbar { display: none; }
+.drawer-tab { white-space: nowrap; }
+.side-head { margin-bottom: 12px; }
+.side-title { font-size: 16px; font-weight: 700; color: var(--accent); line-height: 1.45; }
+.side-subtitle { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.side-back-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.side-back { font-weight: 700; }
+.side-compare-label { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.side-entries { display: flex; flex-direction: column; gap: 7px; }
+.side-entry {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 12px; text-align: left;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text);
+  cursor: pointer; font: inherit;
+}
+.side-entry:hover { background: var(--bg-hover); }
+.side-entry.is-empty { opacity: 0.55; }
+.side-entry-icon { font-size: 17px; flex-shrink: 0; width: 24px; text-align: center; }
+.side-entry-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.side-entry-name { font-size: 14.5px; font-weight: 700; }
+.side-entry-desc { font-size: 12px; color: var(--text-muted); }
+.side-entry-count { font-size: 15px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+.side-entry-extra { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-left: 3px; }
+.side-entry-compare { border-style: dashed; }
+@media (pointer: coarse) {
+  .side-entry { padding: 12px; }
+}
