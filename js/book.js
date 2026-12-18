@@ -163,20 +163,22 @@
     return { court, year, word, num, display: `${court}${year}年度${word}字第${num}號` };
   }
   // 司法院裁判書查詢：全文直連需裁判日期（data.aspx?id=法院代碼,年度,字別,號,日期）；
-  // 無日期時連到查詢頁並複製簡易案號（如 94台上182）供貼入檢索字詞。
-  const FJUD_SEARCH = 'https://judgment.judicial.gov.tw/FJUD/Default_AD.aspx';
+  // 無日期時以簡易案號（如 106台上993）直開查詢結果頁，點結果列進全文，不必再貼上檢索。
+  // 台上／台抗等最高法院字別加 jud_court=TPS 縮小結果；sys：民事 V、刑事 M。
   function caseLink(lawId, no, text) {
     const p = parseCase(no);
     if (!p || p.interp) return esc(text || no);
     const dm = String(no).match(/(20\d{2})[./-](\d{1,2})[./-](\d{1,2})/);
-    let href = FJUD_SEARCH, direct = false;
+    const simple = `${p.court}${p.year}${p.word}${p.num}`;
+    const kw = `${p.year}${p.word}${p.num}`;
+    let href = `https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/qryresult.aspx?judtype=JUDBOOK&kw=${encodeURIComponent(kw)}&sys=${/crim|penal/.test(lawId || '') ? 'M' : 'V'}${/^台(上|抗|再|聲|非|簡)/.test(p.word) ? '&jud_court=TPS' : ''}`;
+    let direct = false;
     if (dm && /^台/.test(p.word)) {
       const code = /crim|penal/.test(lawId || '') ? 'TPSM' : 'TPSV';
       href = `https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=${code},${p.year},${encodeURIComponent(p.word)},${p.num},${dm[1]}${dm[2].padStart(2, '0')}${dm[3].padStart(2, '0')},1`;
       direct = true;
     }
-    const simple = `${p.court}${p.year}${p.word}${p.num}`;
-    return `<a class="bk-case-link" href="${href}" target="_blank" rel="noopener" data-case-copy="${esc(simple)}" title="${direct ? '司法院裁判書系統・判決全文' : `司法院裁判書查詢（案號 ${esc(simple)} 已複製，貼入「檢索字詞」查全文）`}">${esc(p.display)}</a>`;
+    return `<a class="bk-case-link" href="${href}" target="_blank" rel="noopener" data-case-copy="${esc(simple)}" title="${direct ? '司法院裁判書系統・判決全文' : `司法院裁判書系統・${esc(simple)} 查詢結果，點該案號看全文`}">${esc(p.display)}</a>`;
   }
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest && ev.target.closest('a[data-case-copy]');
