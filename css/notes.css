@@ -364,3 +364,6 @@
 .fx-kr { font-size: 14px; line-height: 1.75; color: var(--text); }
 .fx-kr + .fx-kr { margin-top: 3px; }
 .fx-rel.rel-same { background: rgba(34,197,94,.14); color: #15803d; }
+
+.bk-case-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.bk-case-link:hover { text-decoration: underline; }

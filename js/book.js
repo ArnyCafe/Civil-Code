@@ -115,6 +115,88 @@
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  // ── 判決字號正規化：中文數字→阿拉伯數字；台上字等最高法院字別不加「最高／法院」前綴 ──
+  const CN_DIGIT = { 零: 0, 〇: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, Ｏ: 0, O: 0 };
+  function cnNum(s) {
+    s = String(s || '').trim();
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    if (/[十百千]/.test(s)) {
+      let total = 0, cur = 0;
+      for (const ch of s) {
+        if (ch in CN_DIGIT) cur = CN_DIGIT[ch];
+        else if (ch === '十') { total += (cur || 1) * 10; cur = 0; }
+        else if (ch === '百') { total += (cur || 1) * 100; cur = 0; }
+        else if (ch === '千') { total += (cur || 1) * 1000; cur = 0; }
+        else return NaN;
+      }
+      return total + cur;
+    }
+    let out = '';
+    for (const ch of s) { if (/^\d$/.test(ch)) out += ch; else if (ch in CN_DIGIT) out += CN_DIGIT[ch]; else return NaN; }
+    return out ? parseInt(out, 10) : NaN;
+  }
+  const NUM_CH = '[0-9零〇一二三四五六七八九十百千ＯO]';
+  const COMPACT_WORDS = ['台上大', '臺上大', '台抗大', '臺抗大', '台簡上', '臺簡上', '台簡抗', '臺簡抗', '勞上易', '勞簡上', '勞上更', '重勞上', '勞上', '勞訴', '勞簡', '台上', '臺上', '台抗', '臺抗', '台再', '臺再', '台聲', '臺聲', '台非', '臺非', '台簡', '上易', '簡上', '簡抗', '重上', '渝上', '滬上', '永上', '鄂上', '上', '抗', '再', '聲', '訴', '判', '裁'];
+  // 解析字號 → {court, year, word, num, display}；無法解析回 null
+  function parseCase(no) {
+    let s = String(no || '').replace(/\s+/g, '').replace(/[㈠㈡㈢]/g, (c) => ({ '㈠': '一', '㈡': '二', '㈢': '三' }[c]));
+    if (!s) return null;
+    let m = s.match(new RegExp(`^(.*?)(${NUM_CH}+)年(?:度)?([^\\d字，。、；：]{1,10}?)字第(${NUM_CH}+)號`));
+    if (!m) {
+      // 緊湊格式：最高九四台上一八二／台南高分院九一勞上易九／高院九七勞上更一六
+      const cm = s.match(new RegExp(`^(.*?)(${NUM_CH}{2,3})(${COMPACT_WORDS.join('|')})([一二三]?${NUM_CH}+)$`));
+      if (cm) m = [cm[0], cm[1], cm[2], cm[3] + (/^[一二三]/.test(cm[4]) && cm[3].endsWith('更') ? cm[4][0] : ''), cm[3].endsWith('更') && /^[一二三]/.test(cm[4]) ? cm[4].slice(1) : cm[4]];
+    }
+    if (!m) {
+      const em = s.match(new RegExp(`^(釋字|院解字|院字)第(${NUM_CH}+)號`));
+      if (em) { const n = cnNum(em[2]); return isNaN(n) ? null : { court: '', year: null, word: em[1], num: n, display: `${em[1]}第${n}號`, interp: true }; }
+      return null;
+    }
+    const year = cnNum(m[2]), num = cnNum(m[4]);
+    if (isNaN(year) || isNaN(num) || year > 200) return null;
+    let court = (m[1] || '').replace(/^[廢（(]/, '');
+    const word = m[3].replace(/臺/g, '台');
+    // 台上／台抗等為最高法院專用字別，不標法院名稱
+    if (/^台(上|抗|再|聲|非|簡)/.test(word)) court = '';
+    else if (court === '最高') court = '最高法院';
+    else if (court === '最高行政') court = '最高行政法院';
+    return { court, year, word, num, display: `${court}${year}年度${word}字第${num}號` };
+  }
+  // 司法院裁判書查詢：全文直連需裁判日期（data.aspx?id=法院代碼,年度,字別,號,日期）；
+  // 無日期時連到查詢頁並複製簡易案號（如 94台上182）供貼入檢索字詞。
+  const FJUD_SEARCH = 'https://judgment.judicial.gov.tw/FJUD/Default_AD.aspx';
+  function caseLink(lawId, no, text) {
+    const p = parseCase(no);
+    if (!p || p.interp) return esc(text || no);
+    const dm = String(no).match(/(20\d{2})[./-](\d{1,2})[./-](\d{1,2})/);
+    let href = FJUD_SEARCH, direct = false;
+    if (dm && /^台/.test(p.word)) {
+      const code = /crim|penal/.test(lawId || '') ? 'TPSM' : 'TPSV';
+      href = `https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=${code},${p.year},${encodeURIComponent(p.word)},${p.num},${dm[1]}${dm[2].padStart(2, '0')}${dm[3].padStart(2, '0')},1`;
+      direct = true;
+    }
+    const simple = `${p.court}${p.year}${p.word}${p.num}`;
+    return `<a class="bk-case-link" href="${href}" target="_blank" rel="noopener" data-case-copy="${esc(simple)}" title="${direct ? '司法院裁判書系統・判決全文' : `司法院裁判書查詢（案號 ${esc(simple)} 已複製，貼入「檢索字詞」查全文）`}">${esc(p.display)}</a>`;
+  }
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[data-case-copy]');
+    if (a && navigator.clipboard) navigator.clipboard.writeText(a.dataset.caseCopy).catch(() => {});
+  });
+  // 裁判再分：判決／裁定／裁判（其他）。先看內文自稱，再看字別。
+  function fkGroup(x) {
+    if (x.k === '解釋') return '解釋（大法官）';
+    if (x.k === '判例') return '判例';
+    if (x.k === '決議') return '決議';
+    const head = String(x.t || '').slice(0, 120);
+    if (/裁定如下|本院裁定|裁定如左/.test(head)) return '裁定';
+    if (/判決如下|本院判決|判決如主文/.test(head)) return '判決';
+    const p = parseCase(x.no);
+    const w = p ? p.word : String(x.no || '');
+    if (/(抗|聲|裁)$/.test(w) || /抗告|台抗|臺抗|抗字/.test(w)) return '裁定';
+    if (/(上|訴|判|再|非|易)$/.test(w) || /上|訴/.test(w)) return '判決';
+    return '裁判（其他）';
+  }
+
   function panelHTML(lawId, artId) {
     const e = entry(lawId, artId);
     const sr = starRows(lawId, artId);
@@ -127,12 +209,12 @@
       h += '<div class="bk-sec">★ 裁判重要性</div>';
       if (seg) h += `<div class="bk-seg">第 ${lo}–${lo + 19} 條・${esc(seg.th)}：${esc(seg.q)}</div>`;
       h += '<ul class="bk-stars">' + sr.map((r) =>
-        `<li><span class="bk-star">${'★'.repeat(r.st)}${'☆'.repeat(5 - r.st)}</span> <span class="bk-src">${r.c.map(esc).join('、')}</span><div class="bk-q">💡 ${esc(r.q)}</div></li>`).join('') + '</ul>';
+        `<li><span class="bk-star">${'★'.repeat(r.st)}${'☆'.repeat(5 - r.st)}</span> <span class="bk-src">${r.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">💡 ${esc(r.q)}</div></li>`).join('') + '</ul>';
       // 優先對讀：本條星等裁判出現在對讀組時列出
       const mine = new Set(sr.flatMap((r) => r.c.map(caseKey)));
       const rd = (stars.reads || []).filter((x) => x.k.some((k) => mine.has(k)));
       if (rd.length) h += '<ul class="bk-stars bk-reads">' + rd.map((x) =>
-        `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map(esc).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div></li>`).join('') + '</ul>';
+        `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div></li>`).join('') + '</ul>';
     }
     if (!e) return h + '<div class="bk-foot">星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。</div></div>';
     const dd = deduped(e);
@@ -147,7 +229,7 @@
     if (dd.notes.length) {
       h += '<div class="bk-sec">▲ 判解</div><ol class="bk-notes">' + dd.notes.map((n) => {
         const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
-        const src = srcLabel ? `<span class="bk-src">（${esc(srcLabel)}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
+        const src = srcLabel ? `<span class="bk-src">（${(n.srcs || [n.src]).map((s) => caseLink(lawId, s)).join('、')}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
         const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
         const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
         const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
@@ -163,11 +245,11 @@
         return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
       };
       h += '<div class="bk-sec">◆ 分科六法（新學林）</div>';
-      for (const kind of ['解釋', '判例', '裁判', '決議']) {
-        const xs = dd.fk.filter((x) => x.k === kind);
+      for (const kind of ['解釋（大法官）', '判例', '判決', '裁定', '決議', '裁判（其他）']) {
+        const xs = dd.fk.filter((x) => fkGroup(x) === kind);
         if (!xs.length) continue;
-        h += `<div class="fk-kind">【${kind === '解釋' ? '解釋（大法官）' : '判決・' + kind}】（${xs.length}）</div><ol class="bk-notes fk-list">` + xs.map((x) => {
-          const head = `<span class="bk-src fk-no">${esc(x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
+        h += `<div class="fk-kind">【${kind}】（${xs.length}）</div><ol class="bk-notes fk-list">` + xs.map((x) => {
+          const head = `<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
           const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
           const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
           return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
@@ -180,5 +262,5 @@
     return h;
   }
 
-  window.SixLawsBook = { loadIndex, loadLaw, countFor, panelHTML };
+  window.SixLawsBook = { loadIndex, loadLaw, countFor, panelHTML, parseCase, fkGroup };
 })();
