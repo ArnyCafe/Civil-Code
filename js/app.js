@@ -1776,20 +1776,50 @@
   // 切換側欄內容不移動中央正文；只有「在中央開啟」才跳到另一條。
   // =========================================================================
 
-  // 中央目前正在讀的條文：以閱讀區頂端附近的可見卡片為準（手動捲動後 currentArtId 可能已過時）
+  // 中央目前正在讀的條文：hash／跳條定位的條文優先——定位後上一條尾巴常還
+  // 露在閱讀區頂端，若先抓第一張可見卡片會差一條（如 #labor_std:39 顯示第38條）。
+  // 定位條文已捲出畫面（手動捲到別條）時，才改以頂端錨線判定。
   function centralArticleKey() {
     const law = app.currentLaw;
     if (!law) return null;
     const sr = elReadingScroll.getBoundingClientRect();
     const cards = elReadingContainer.querySelectorAll('.article-card');
-    let firstVisible = null;
-    for (const c of cards) {
-      const r = c.getBoundingClientRect();
-      if (r.bottom <= sr.top + 8 || r.top >= sr.bottom) continue;
-      if (!firstVisible) firstVisible = c;
-      if (r.top <= sr.top + 90) { firstVisible = c; break; }
+    const rectOf = new Map();
+    for (const c of cards) rectOf.set(c, c.getBoundingClientRect());
+    // 1) hash／定位條文：仍在頂端附近（或正跨越頂端）即為目前條文
+    const parsed = parseLocationHash();
+    const explicitIds = [];
+    if (parsed && parsed.aid
+      && (parsed.lid === law.id || parsed.lid === app.currentVirtualId)) {
+      explicitIds.push(parsed.aid);
     }
-    if (firstVisible) return firstVisible.dataset.artKey;
+    if (app.currentArtId && !explicitIds.includes(app.currentArtId)) {
+      explicitIds.push(app.currentArtId);
+    }
+    for (const aid of explicitIds) {
+      if (!law._artMap || !law._artMap.has(aid)) continue;
+      const card = elReadingContainer.querySelector(
+        `.article-card[data-art-key="${law.id}:${aid}"]`);
+      if (!card) continue;
+      const r = rectOf.get(card) || card.getBoundingClientRect();
+      if (r.bottom > sr.top + 8 && r.top <= sr.top + 140 && r.top < sr.bottom) {
+        return card.dataset.artKey;
+      }
+    }
+    // 2) 幾何判定：跨越頂端錨線（定位對齊位置 sr.top+12）的卡片；
+    //    錨線落在條間空隙／章節標題時，取錨線下方第一張。
+    const anchorY = sr.top + 12;
+    let belowAnchor = null;
+    let lastVisible = null;
+    for (const c of cards) {
+      const r = rectOf.get(c);
+      if (r.bottom <= sr.top + 8 || r.top >= sr.bottom) continue;
+      lastVisible = c;
+      if (r.top <= anchorY && r.bottom > anchorY) return c.dataset.artKey;
+      if (r.top > anchorY && !belowAnchor) belowAnchor = c;
+    }
+    if (belowAnchor) return belowAnchor.dataset.artKey;
+    if (lastVisible) return lastVisible.dataset.artKey;
     if (app.currentArtId && law._artMap && law._artMap.has(app.currentArtId)) {
       return `${law.id}:${app.currentArtId}`;
     }
