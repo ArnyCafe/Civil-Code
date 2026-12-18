@@ -61,7 +61,7 @@
         + show.map((e) => {
           const law = data.laws[e[5]] || ['', ''];
           return `<button class="ir-hit" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}">
-            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 解釋','🏛️ 大法庭'][e[0]] || '判解'}</span>
+            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 釋字','🏛️ 大法庭'][e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(String(e[3] || '').replace(/^最高法院?(?=\d+年(?:度)?台)/, '').replace(/^最高(?=[零〇一二三四五六七八九\d]+台)/, ''))}</span>
             <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}</span>

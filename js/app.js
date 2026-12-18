@@ -2006,8 +2006,8 @@
   }
 
   const SIDE_VIEW_LABEL = {
-    home: '本條資料', history: '舊法／理由', rulings: '判解', grand: '大法庭',
-    book: '參照', issues: '問題', exams: '考題', foreign: '比較法',
+    home: '本條資料', history: '舊法／理由', rulings: '釋字・判例', grand: '大法庭',
+    book: '判決', issues: '問題', exams: '考題', foreign: '比較法',
     interp: '函釋', regs: '命令', scope: '適用範圍'
   };
 
@@ -2081,9 +2081,9 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const entries = [
       { view: 'history', icon: '📜', name: '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '判解', desc: '憲法法庭・釋字・判例・裁判', n: art.rc || 0, extra: art.ri ? `★${art.ri}` : '' },
+      { view: 'rulings', icon: '⚖️', name: '釋字・判例', desc: '憲判・釋字・大法庭・判例', n: art.rc || 0, extra: art.ri ? `★${art.ri}` : '' },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '最高法院大法庭裁定', n: art.rg || 0 },
-      { view: 'book', icon: '📕', name: '參照', desc: '紙本六法參照條文與判解', n: window.SixLawsBook ? SixLawsBook.countFor(lawId, artId) : 0 },
+      { view: 'book', icon: '📕', name: '判決', desc: '釋字・判例・判決・裁定・決議・參照條文', n: window.SixLawsBook ? SixLawsBook.countFor(lawId, artId) : 0 },
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
       { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, artId) : 0 },
       { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
@@ -3789,8 +3789,8 @@
     if (!rc && !iq && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
-      ${bk ? chip('book', '📕 參照', bk) : ''}
-      ${rc ? chip('rulings', '⚖️ 判解', rc, ri ? `<span class="chip-imp" title="重要判解">★${ri}</span>` : '') : ''}
+      ${bk ? chip('book', '📕 判決', bk) : ''}
+      ${rc ? chip('rulings', '⚖️ 釋字・判例', rc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
@@ -3809,7 +3809,7 @@
       const all = await Study.loadRulings(lawId);
       let list = all[art.id] || [];
       const filter = panel === 'grand' ? 'G' : (app.rulingFilter.get(key) || 'all');
-      if (!list.length) return '<div class="empty-hint" style="padding:10px;">全國法規資料庫未登載本條之相關判解。</div>';
+      if (!list.length) return '<div class="empty-hint" style="padding:10px;">全國法規資料庫未登載本條之憲判、釋字、大法庭或判例。</div>';
       return Study.renderRulingsHTML(list, {
         filter,
         hideAbolished: app.hideAbolished,
@@ -3866,7 +3866,7 @@
       </div>
       <div class="section-heading"><span>💡 問題意識</span></div>
       <div class="study-panel-body" data-panel-kind="issues" data-art-key="${key}">${i}</div>
-      <div class="section-heading"><span>⚖️ 判解（憲法法庭・釋字・大法庭・判例）</span></div>
+      <div class="section-heading"><span>⚖️ 憲判・釋字・大法庭・判例</span></div>
       <div class="study-panel-body" data-panel-kind="rulings" data-art-key="${key}">${r}</div>`;
   }
 

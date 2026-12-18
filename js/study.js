@@ -10,8 +10,8 @@
   let rulingIndex = null;
 
   const TYPE_META = {
-    CJ: { name: '憲法法庭判決', short: '憲判', cls: 'rb-cj', order: 0 },
-    C: { name: '大法官解釋', short: '釋字', cls: 'rb-c', order: 1 },
+    CJ: { name: '憲判', short: '憲判', cls: 'rb-cj', order: 0 },
+    C: { name: '釋字', short: '釋字', cls: 'rb-c', order: 1 },
     G: { name: '大法庭裁定', short: '大法庭', cls: 'rb-g', order: 2 },
     J: { name: '判例', short: '判例', cls: 'rb-j', order: 3 }
   };
@@ -131,8 +131,8 @@
             ${imp ? `<span class="r-imp" title="${r.ty === 'CJ' || r.ty === 'G' ? '新制憲法法庭判決／大法庭裁定' : '編者標記之重要／常考解釋'}">重要</span>` : ''}
             ${ab ? '<span class="r-ab" title="此判例經最高法院決議不再援用">已廢止</span>' : ''}
             <span class="ruling-tools">
-              <button class="art-btn${mk.star ? ' bookmarked' : ''}" data-rstar="${esc(r.no)}" title="標記為我的重要判解">${mk.star ? '★' : '☆'}</button>
-              <button class="art-btn" data-rnote="${esc(r.no)}" title="為此判解寫筆記">💬</button>
+              <button class="art-btn${mk.star ? ' bookmarked' : ''}" data-rstar="${esc(r.no)}" title="標記為重要">${mk.star ? '★' : '☆'}</button>
+              <button class="art-btn" data-rnote="${esc(r.no)}" title="寫筆記">💬</button>
             </span>
           </div>
           <div class="ruling-body clamp" data-rexpand>${content}</div>
@@ -141,7 +141,7 @@
     }).join('');
     return `<div class="ruling-filters">${chips}<label class="r-hide-ab"><input type="checkbox" data-rhideab ${opts.hideAbolished ? 'checked' : ''}> 隱藏已廢止判例</label></div>
       ${body || '<div class="empty-hint" style="padding:12px;">此分類無資料</div>'}
-      <div class="study-foot">資料來源：全國法規資料庫「相關判解」、司法院裁判書系統（大法庭裁定）。判例依法院組織法第57條之1，於108年7月4日後與未經選編之裁判效力相同。</div>`;
+      <div class="study-foot">資料來源：全國法規資料庫、司法院裁判書系統（大法庭裁定）。判例依法院組織法第57條之1，於108年7月4日後與未經選編之裁判效力相同。</div>`;
   }
 
   function renderIssuesHTML(key, userList) {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v92（2026-12-18 20:42 更新）">
+  <meta name="app-build" content="v93（2026-12-18 21:10 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -86,7 +86,7 @@
         <button class="sidebar-tab active" data-stab="laws">法典</button>
         <button class="sidebar-tab" data-stab="toc">目錄</button>
         <button class="sidebar-tab" data-stab="study">筆記</button>
-        <button class="sidebar-tab" data-stab="rulings">判解</button>
+        <button class="sidebar-tab" data-stab="rulings">釋字・判例</button>
         <button class="sidebar-tab" data-stab="exams">考題</button>
       </div>
       <div class="sidebar-filter" id="sidebarFilterWrap">
@@ -111,7 +111,7 @@
             <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
             <button class="toggle-pill active" id="btnToggleDeleted" title="勾選＝顯示已刪除條文">顯示刪除條文</button>
             <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
-            <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 判解</button>
+            <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 釋字・判例</button>
             </div>
           </details>
           <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
@@ -133,7 +133,7 @@
             <button class="filter-chip" data-art-filter="links">🔗 有自訂連結</button>
             <button class="filter-chip" data-art-filter="stickies">📌 有便利貼</button>
             <button class="filter-chip" data-art-filter="attachments">🎨 有圖</button>
-            <button class="filter-chip" data-art-filter="rulings">⚖️ 有判解</button>
+            <button class="filter-chip" data-art-filter="rulings">⚖️ 有釋字・判例</button>
             <button class="filter-chip" data-art-filter="grand">🏛 有大法庭</button>
             <button class="filter-chip" data-art-filter="issues">💡 有問題</button>
           </div>
@@ -226,7 +226,7 @@
       </div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
       <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 開啟圖文使用說明（功能目錄）</a>　·　<a href="docs/fanli.html">📖 凡例（符號說明・分類總覽）</a></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>條文側欄</b>＝右側本條資料、法條對照與筆記欄；<b>法條對照</b>＝在側欄對照另一條（同法或跨法規）；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>參照</b>＝紙本六法參照條文與判解；<b>判解</b>＝憲法法庭・釋字・大法庭・判例；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
+      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>條文側欄</b>＝右側本條資料、法條對照與筆記欄；<b>法條對照</b>＝在側欄對照另一條（同法或跨法規）；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>判決</b>＝釋字・判例・判決・裁定・決議・參照條文；<b>釋字・判例</b>＝憲判・釋字・大法庭・判例；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
 
       <div class="setting-row">
         <div>
@@ -424,7 +424,7 @@
         <input type="text" id="irYearFrom" placeholder="起年" inputmode="numeric" aria-label="起年">
         <span>–</span>
         <input type="text" id="irYearTo" placeholder="訖年" inputmode="numeric" aria-label="訖年">
-        <select id="irType" aria-label="類型"><option value="all">全部</option><option value="1">判決（裁判/判例/決議）</option><option value="2">解釋（釋字/憲判）</option><option value="3">大法庭裁定</option><option value="0">函釋</option></select>
+        <select id="irType" aria-label="類型"><option value="all">全部</option><option value="1">判決・判例・決議</option><option value="2">釋字・憲判</option><option value="3">大法庭</option><option value="0">函釋</option></select>
         <button class="toggle-pill active" id="btnIrSearchGo">查詢</button>
       </div>
       <div id="irResults" class="exam-modal-body"><div class="empty-hint" style="padding:12px;">輸入關鍵字或年份後按「查詢」。例：關鍵字「霸凌」、起年 115。</div></div>

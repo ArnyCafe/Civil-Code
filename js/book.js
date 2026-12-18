@@ -6,6 +6,7 @@
 (function () {
   const cache = new Map();
   let index = null;
+  let caseDates = null; // 案號→裁判日期映射（司法院批次查詢）：{ "sys|court|year|word|num": "CODE,date[,suffix]" }
   let stars = null; // 使用者「民法裁判重要性總表」：{ cases: {key: {st}}, arts: {artId: [{st, q, c: [字號]}]} }
   const starRows = (lawId, artId) => (lawId === 'civil' && stars && stars.arts[artId]) || [];
   const caseKey = (s) => { s = String(s || '').replace(/臺/g, '台').replace(/^廢/, '').replace(/渝/, ''); let m = s.match(/(\d+)年度?([^\d字]+?)字第(\d+)號/); if (m) return m[1] + m[2] + m[3]; m = s.match(/^(\d+)([台渝滬]?[上抗再聲簡非大]+)(\d+)/); return m ? m[1] + m[2] + m[3] : ''; };
@@ -28,8 +29,15 @@
     return index;
   }
 
+  async function loadCaseDates() {
+    if (caseDates) return caseDates;
+    caseDates = (await load('./data/book/case-dates.json', '__CASE_DATES__')) || {};
+    return caseDates;
+  }
+
   async function loadLaw(lawId) {
     await loadIndex();
+    await loadCaseDates();
     if (!index.laws[lawId]) return null;
     if (cache.has(lawId)) return cache.get(lawId);
     const d = (await load(`./data/book/${lawId}.json`, '__BOOK__', lawId)) || {};
@@ -162,21 +170,32 @@
     else if (court === '最高行政') court = '最高行政法院';
     return { court, year, word, num, display: `${court}${year}年度${word}字第${num}號` };
   }
-  // 司法院裁判書查詢：全文直連需裁判日期（data.aspx?id=法院代碼,年度,字別,號,日期）；
-  // 無日期時以簡易案號（如 106台上993）直開查詢結果頁，點結果列進全文，不必再貼上檢索。
-  // 台上／台抗等最高法院字別加 jud_court=TPS 縮小結果；sys：民事 V、刑事 M。
+  // 司法院裁判書全文直連需裁判日期（data.aspx?id=法院代碼,年度,字別,號,日期[,序]）；
+  // 日期由批次查詢司法院系統補齊存於 data/book/case-dates.json，查不到者保留查詢結果連結。
+  // sys：民事 V、刑事 M、行政 A（判／裁字為最高行政法院）。
   function caseLink(lawId, no, text) {
     const p = parseCase(no);
     if (!p || p.interp) return esc(text || no);
-    const dm = String(no).match(/(20\d{2})[./-](\d{1,2})[./-](\d{1,2})/);
+    const sys = /crim|penal/.test(lawId || '') ? 'M'
+      : (p.word === '判' || p.word === '裁' || /行政/.test(p.court)) ? 'A' : 'V';
+    const courtKey = (p.word === '判' || p.word === '裁') ? '最高行政法院' : p.court;
     const simple = `${p.court}${p.year}${p.word}${p.num}`;
     const kw = `${p.year}${p.word}${p.num}`;
-    let href = `https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/qryresult.aspx?judtype=JUDBOOK&kw=${encodeURIComponent(kw)}&sys=${/crim|penal/.test(lawId || '') ? 'M' : 'V'}${/^台(上|抗|再|聲|非|簡)/.test(p.word) ? '&jud_court=TPS' : ''}`;
+    let href = `https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/qryresult.aspx?judtype=JUDBOOK&kw=${encodeURIComponent(kw)}&sys=${sys}${/^台(上|抗|再|聲|非|簡)/.test(p.word) ? '&jud_court=TPS' : ''}`;
     let direct = false;
-    if (dm && /^台/.test(p.word)) {
-      const code = /crim|penal/.test(lawId || '') ? 'TPSM' : 'TPSV';
-      href = `https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=${code},${p.year},${encodeURIComponent(p.word)},${p.num},${dm[1]}${dm[2].padStart(2, '0')}${dm[3].padStart(2, '0')},1`;
+    const mapped = caseDates && caseDates[`${sys}|${courtKey}|${p.year}|${p.word}|${p.num}`];
+    if (mapped) {
+      const [code, date, suffix] = mapped.split(',');
+      const idWord = p.word.replace(/更一$/, '更(一)').replace(/更二$/, '更(二)');
+      href = `https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/data.aspx?ty=JD&id=${code},${p.year},${encodeURIComponent(idWord)},${p.num},${date}${suffix ? ',' + suffix : ''}`;
       direct = true;
+    } else {
+      const dm = String(no).match(/(20\d{2})[./-](\d{1,2})[./-](\d{1,2})/);
+      if (dm && /^台/.test(p.word)) {
+        const code = sys === 'M' ? 'TPSM' : 'TPSV';
+        href = `https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/data.aspx?ty=JD&id=${code},${p.year},${encodeURIComponent(p.word)},${p.num},${dm[1]}${dm[2].padStart(2, '0')}${dm[3].padStart(2, '0')}`;
+        direct = true;
+      }
     }
     return `<a class="bk-case-link" href="${href}" target="_blank" rel="noopener" data-case-copy="${esc(simple)}" title="${direct ? '司法院裁判書系統・判決全文' : `司法院裁判書系統・${esc(simple)} 查詢結果，點該案號看全文`}">${esc(p.display)}</a>`;
   }
@@ -184,25 +203,45 @@
     const a = ev.target.closest && ev.target.closest('a[data-case-copy]');
     if (a && navigator.clipboard) navigator.clipboard.writeText(a.dataset.caseCopy).catch(() => {});
   });
-  // 裁判再分：判決／裁定／裁判（其他）。先看內文自稱，再看字別。
-  function fkGroup(x) {
-    if (x.k === '解釋') return '解釋（大法官）';
-    if (x.k === '判例') return '判例';
-    if (x.k === '決議') return '決議';
-    const head = String(x.t || '').slice(0, 120);
+  // 分類直接以性質為名：釋字／憲判／大法庭／判例／判決／裁定／決議，不用籠統名稱。
+  function natureOf(no, text, k) {
+    const s = String(no || '');
+    if (k === '解釋' || /釋字|院解字|院字第/.test(s)) return '釋字';
+    if (/憲判/.test(s)) return '憲判';
+    if (/台上大|臺上大|台抗大|臺抗大|大法庭/.test(s)) return '大法庭';
+    if (k === '判例') return '判例';
+    if (k === '決議' || /會議決議|會議決定|庭推總會|民刑庭總會|庭長會議/.test(s)) return '決議';
+    const head = String(text || '').slice(0, 120);
     if (/裁定如下|本院裁定|裁定如左/.test(head)) return '裁定';
     if (/判決如下|本院判決|判決如主文/.test(head)) return '判決';
-    const p = parseCase(x.no);
-    const w = p ? p.word : String(x.no || '');
-    if (/(抗|聲|裁)$/.test(w) || /抗告|台抗|臺抗|抗字/.test(w)) return '裁定';
-    if (/(上|訴|判|再|非|易)$/.test(w) || /上|訴/.test(w)) return '判決';
-    return '裁判（其他）';
+    const p = parseCase(s);
+    const w = p ? p.word : s;
+    if (/(抗|聲|裁|搞)$/.test(w) || /抗告|台抗|臺抗|抗字|簡聲/.test(w)) return '裁定';
+    return '判決'; // 上／訴／判／再／非／易等字別及行政法院裁判均為判決
   }
+  function fkGroup(x) { return natureOf(x.no, x.t, x.k); }
+  // 三民六法 ▲ 要旨：依出處字號判性質；舊上字要旨為判例，無出處者亦多判例要旨。
+  function noteGroup(n) {
+    const s = String(n.src || '');
+    if (!s) {
+      const t = String(n.t || '');
+      if (/釋字|（釋[零〇一二三四五六七八九\d]/.test(t)) return '釋字';
+      if (/[台臺]上/.test(t)) return '判決';
+      return '判例';
+    }
+    const g = natureOf(s, n.t);
+    if (g === '判決') {
+      const p = parseCase(s);
+      if (p && !/^台/.test(p.word) && p.word !== '判') return '判例';
+    }
+    return g;
+  }
+  const GROUP_ORDER = ['釋字', '憲判', '大法庭', '判例', '判決', '裁定', '決議'];
 
   function panelHTML(lawId, artId) {
     const e = entry(lawId, artId);
     const sr = starRows(lawId, artId);
-    if (!e && !sr.length) return '<div class="empty-hint" style="padding:10px;">本條無參照或判解。</div>';
+    if (!e && !sr.length) return '<div class="empty-hint" style="padding:10px;">本條無資料。</div>';
     let h = '<div class="bk-panel">';
     if (sr.length) {
       // 本條所屬分段（每 20 條）之主題與核心問題
@@ -222,47 +261,50 @@
     const dd = deduped(e);
     const totalItems = dd.notes.length + dd.fk.length;
     if (totalItems > 12) {
-      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則判解中篩選關鍵字或字號" aria-label="篩選本條判解"><span class="bk-filter-count"></span></div>`;
+      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則中篩選關鍵字或字號" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
     }
     if (dd.merged) h += `<div class="bk-merged">已合併兩書重複收錄的 ${dd.merged} 則（文字相同者只顯示一次，字號保留）</div>`;
-    if (e.ref && e.ref.length) {
-      h += '<div class="bk-sec">＊ 參照</div><ul class="bk-ref">' + e.ref.map((r) => `<li>${esc(r.replace('工作物所有人之責任）民19；','工作物所有人之責任）民191；'))}</li>`).join('') + '</ul>';
+    // 兩書資料統一依性質分組；只有一類時不顯示分類名。
+    const bold = (t, bd) => {
+      if (!bd || !bd.length) return esc(t).replace(/\n/g, '<br>');
+      let o = '', last = 0;
+      for (const [a, b] of bd) { o += esc(t.slice(last, a)) + '<b class="fk-b">' + esc(t.slice(a, b)) + '</b>'; last = b; }
+      return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
+    };
+    const noteItem = (n) => {
+      const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
+      const src = srcLabel ? `<span class="bk-src">（${(n.srcs || [n.src]).map((s) => caseLink(lawId, s)).join('、')}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
+      const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
+      const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
+      const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
+      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${src}${warn}${q}</li>`;
+    };
+    const fkItem = (x) => {
+      const head = `<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
+      const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
+      const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
+      return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
+    };
+    const groups = new Map();
+    for (const n of dd.notes) { const g = noteGroup(n); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(noteItem(n)); }
+    for (const x of dd.fk) { const g = fkGroup(x); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(fkItem(x)); }
+    const hasRef = !!(e.ref && e.ref.length);
+    const showNames = groups.size + (hasRef ? 1 : 0) > 1;
+    if (hasRef) {
+      if (showNames) h += '<div class="fk-kind">【參照條文】</div>';
+      h += '<ul class="bk-ref">' + e.ref.map((r) => `<li>${esc(r.replace('工作物所有人之責任）民19；','工作物所有人之責任）民191；'))}</li>`).join('') + '</ul>';
     }
-    if (dd.notes.length) {
-      h += '<div class="bk-sec">▲ 判解</div><ol class="bk-notes">' + dd.notes.map((n) => {
-        const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
-        const src = srcLabel ? `<span class="bk-src">（${(n.srcs || [n.src]).map((s) => caseLink(lawId, s)).join('、')}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
-        const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
-        const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
-        const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
-        return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${src}${warn}${q}</li>`;
-      }).join('') + '</ol>';
-    }
-    if (dd.fk.length) {
-      // 新學林分科六法：解釋／判例／裁判／決議（ab=1 不再援用，ab=2 廢止），粗體依原書標示（bd = [[起, 迄], …] 字元位置）
-      const bold = (t, bd) => {
-        if (!bd || !bd.length) return esc(t).replace(/\n/g, '<br>');
-        let o = '', last = 0;
-        for (const [a, b] of bd) { o += esc(t.slice(last, a)) + '<b class="fk-b">' + esc(t.slice(a, b)) + '</b>'; last = b; }
-        return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
-      };
-      h += '<div class="bk-sec">◆ 分科六法（新學林）</div>';
-      for (const kind of ['解釋（大法官）', '判例', '判決', '裁定', '決議', '裁判（其他）']) {
-        const xs = dd.fk.filter((x) => fkGroup(x) === kind);
-        if (!xs.length) continue;
-        h += `<div class="fk-kind">【${kind}】（${xs.length}）</div><ol class="bk-notes fk-list">` + xs.map((x) => {
-          const head = `<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
-          const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
-          const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
-          return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
-        }).join('') + '</ol>';
-      }
+    for (const kind of GROUP_ORDER) {
+      const xs = groups.get(kind);
+      if (!xs || !xs.length) continue;
+      if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
+      h += '<ol class="bk-notes fk-list">' + xs.join('') + '</ol>';
     }
     const ed = (index && index.edition) || '';
     const rated = dd.notes.some((n) => n.st);
-    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。判解文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${rated ? '★ 星等與 💡 問題意識為編者依考試及實務重要性評定，僅供閱讀排序參考，不代表裁判拘束力。' : ''}${dd.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '「分科六法」區塊取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
+    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${rated ? '★ 星等與 💡 問題意識為編者依考試及實務重要性評定，僅供閱讀排序參考，不代表裁判拘束力。' : ''}${dd.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '分科六法資料取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
     return h;
   }
 
-  window.SixLawsBook = { loadIndex, loadLaw, countFor, panelHTML, parseCase, fkGroup };
+  window.SixLawsBook = { loadIndex, loadLaw, loadCaseDates, countFor, panelHTML, parseCase, fkGroup, caseLink };
 })();
