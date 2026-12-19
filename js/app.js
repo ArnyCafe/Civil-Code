@@ -191,7 +191,7 @@
     ]);
 
     try {
-      await Promise.all([Study.loadStudyBase(), Study.loadGrand(), Exams.loadRefs(), Exams.loadIndex()]);
+      await Promise.all([Study.loadStudyBase(), Study.loadGrand(), Study.loadShizi(), Exams.loadRefs(), Exams.loadIndex()]);
     } catch (_) {}
 
     app.catalog = indexData.laws || [];
@@ -2087,7 +2087,7 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const entries = [
       { view: 'history', icon: '📜', name: '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '釋字・判例', desc: '憲判・釋字・大法庭・判例', n: art.rc || 0, extra: art.ri ? `★${art.ri}` : '' },
+      { view: 'rulings', icon: '⚖️', name: '釋字・判例', desc: '憲判・釋字・大法庭・判例', n: (art.rc || 0) + Study.shiziCountFor(key), extra: art.ri ? `★${art.ri}` : '' },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '釋字・判決（含判例）・裁定・決議・參照條文', n: window.SixLawsBook ? SixLawsBook.countFor(lawId, artId) : 0 },
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
@@ -3779,7 +3779,7 @@
   // 判解 / 大法庭 / 問題意識 / 名詞解釋
   // =========================================================================
   function buildStudyRowHTML(lawId, art, key) {
-    const rc = art.rc || 0;
+    const rc = (art.rc || 0) + Study.shiziCountFor(key);
     const rg = Study.grandCountFor(key);
     const ri = art.ri || 0;
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
@@ -3816,6 +3816,7 @@
       let list = (all[art.id] || []).slice();
       const seenNo = new Set(list.map((r) => r.no));
       for (const g of Study.grandFor(key)) if (!seenNo.has(g.no)) list.push(g);
+      for (const g of Study.shiziFor(key)) if (!seenNo.has(g.no)) list.push(g);
       const filter = panel === 'grand' ? 'G' : (app.rulingFilter.get(key) || 'all');
       if (!list.length) return '<div class="empty-hint" style="padding:10px;">全國法規資料庫未登載本條之憲判、釋字、大法庭或判例。</div>';
       return Study.renderRulingsHTML(list, {

@@ -7,6 +7,7 @@
   const rulingPromises = new Map();
   let issues = null;      // { "lawId:artId": [ { q, a, tag } ] }
   let grandList = null;
+  let shiziList = null;
   let rulingIndex = null;
 
   const TYPE_META = {
@@ -64,6 +65,12 @@
     return grandList;
   }
 
+  async function loadShizi() {
+    if (shiziList) return shiziList;
+    shiziList = (await loadData('./data/shizi.json', './data/shizi.js', '__SHIZI__')) || [];
+    return shiziList;
+  }
+
   async function loadRulingIndex() {
     if (rulingIndex) return rulingIndex;
     rulingIndex = (await loadData('./data/ruling-index.json', './data/ruling-index.js', '__RULING_INDEX__')) || [];
@@ -73,6 +80,8 @@
   function getIssues(key) { return (issues && issues[key]) || []; }
   function grandFor(key) { return (grandList || []).filter((g) => (g.arts || []).includes(key)); }
   function grandCountFor(key) { return grandFor(key).length; }
+  function shiziFor(key) { return (shiziList || []).filter((g) => (g.arts || []).includes(key)); }
+  function shiziCountFor(key) { return shiziFor(key).length; }
 
   function isImportant(r) {
     return Boolean(r.imp) || r.ty === 'CJ' || r.ty === 'G';
@@ -170,6 +179,9 @@
     loadGrand,
     grandFor,
     grandCountFor,
+    loadShizi,
+    shiziFor,
+    shiziCountFor,
     loadRulingIndex,
     getIssues,
     isImportant,
