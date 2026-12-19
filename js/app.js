@@ -1895,6 +1895,19 @@
   }
 
   // 上方「條文側欄」：開啟目前條文的本條資料；同條重開回上次資料，中央已換條則顯示新條。
+  // 明確選定的條文（hash 條號／跳條／點晶片），未選條文只選法律時回 null
+  function explicitArticleKey() {
+    const law = app.currentLaw;
+    if (!law) return null;
+    const parsed = parseLocationHash();
+    if (parsed && parsed.aid && (parsed.lid === law.id || parsed.lid === app.currentVirtualId)) {
+      return `${law.id}:${parsed.aid}`;
+    }
+    if (app.currentArtId) return `${law.id}:${app.currentArtId}`;
+    if (app.drawerOpen && app.sideKey && app.sideKey.startsWith(law.id + ':')) return app.sideKey;
+    return null;
+  }
+
   function openSidePanel() {
     const central = centralArticleKey();
     if (central && app.sideCentralKey === central && app.sideKey) {
@@ -2861,7 +2874,9 @@
         renderSidebar();
         const viewOfTab = { book: 'book', shizi: 'rulings', grand: 'grand', exams: 'exams' };
         if (viewOfTab[app.sidebarTab]) {
-          const cur = centralArticleKey();
+          // 未選具體條文只選法律時，左欄顯示本法全體該類內容（考題依年份、不分科），右欄不硬開某一條；
+          // 已選條文時，右欄顯示該條該類內容（考題只該條、依年份）。
+          const cur = explicitArticleKey();
           if (cur) openArticleData(cur, viewOfTab[app.sidebarTab]);
         }
       });
@@ -4069,15 +4084,16 @@
     try {
       const jobs = [Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts()];
       if (window.SixLawsBook) jobs.push(SixLawsBook.loadLaw(lawId));
-      if (window.SixLawsExams) jobs.push(SixLawsExams.loadRefs());
+      if (window.SixLawsExams) jobs.push(SixLawsExams.loadRefs(), SixLawsExams.loadBylaw(), SixLawsExams.loadIndex());
       if (view === 'shizi') jobs.push(Study.loadRulingIndex());
       await Promise.all(jobs);
     } catch (_) {}
     if (seq !== _indexSeq || app.sidebarTab !== view) return;
     const esc = Engine.escapeHTML;
     const label = (INDEX_VIEW_META.find(([v]) => v === view) || [])[1] || view;
-    const curKey = app.sideKey && app.sideKey.startsWith(lawId + ':') ? app.sideKey
-      : (app.currentLaw && app.currentLaw.id === lawId && app.currentArtId ? `${lawId}:${app.currentArtId}` : null);
+    const explicitKey = explicitArticleKey();
+    const curKey = explicitKey && explicitKey.startsWith(lawId + ':') ? explicitKey
+      : (view !== 'exams' && app.sideKey && app.sideKey.startsWith(lawId + ':') ? app.sideKey : null);
     let total = 0, listHTML = '';
     if (view === 'grand') {
       // 只顯示涉及目前這部法的大法庭（如公司法 3 則），非 85 則全體
@@ -4111,11 +4127,31 @@
           <div class="study-card-head"><span>${esc(r[0])}</span><span class="rbadge ${(Study.TYPE_META[r[1]] || {}).cls || ''}">${(Study.TYPE_META[r[1]] || {}).short || r[1]}</span></div>
           <div class="study-card-text">第 ${esc(r[3])} 條${r[4] ? '｜' + esc(r[4]) : ''}</div></button>`;
       }).join('') + (idx.length > shown.length ? `<div class="empty-hint">共 ${idx.length} 筆，先顯示前 ${shown.length} 筆；點條文晶片可在右欄看該條全部。</div>` : '');
+    } else if (view === 'exams') {
+      // 考題左欄依年份、不分科：未選條文＝本法所有考題；選條文＝只該條考題
+      const refs = await Exams.loadRefs();
+      const raw = curKey
+        ? (refs[curKey] || []).map(([pid, n]) => [pid, n, [[curKey.split(':')[1], '']]])
+        : Exams.lawList(lawId);
+      const items = raw.map(([pid, n, arts]) => ({ pid, n, arts, meta: Exams.meta(pid) }))
+        .filter((x) => x.meta)
+        .sort((a, b) => (b.meta.roc || 0) - (a.meta.roc || 0) || String(a.pid).localeCompare(String(b.pid)) || a.n - b.n);
+      total = items.length;
+      let lastYear = null;
+      listHTML = items.map((x) => {
+        let head = '';
+        if (x.meta.roc !== lastYear) {
+          lastYear = x.meta.roc;
+          head = `<div class="search-group-title exam-year-head">${esc(String(lastYear))} 年（${items.filter((y) => y.meta.roc === lastYear).length} 題）</div>`;
+        }
+        const artRefs = (x.arts || []).map(([a]) => `§${a}`).join('、');
+        return head + `<button class="study-card" data-exam-open="${esc(x.pid)}" data-exam-q="${x.n}">
+          <div class="study-card-head"><span>${esc(Exams.paperLabel(x.meta, true))}</span><span class="index-count">第${x.n}題</span></div>
+          <div class="study-card-text">${esc(law.name)} ${esc(artRefs)}</div></button>`;
+      }).join('');
     } else {
-      // 判決（含判例）／考題：依目前這部法的條文列索引
-      const countOf = (art) => view === 'book'
-        ? judgmentCountOf(lawId, art)
-        : Exams.countFor(`${lawId}:${art.id}`);
+      // 判決（含判例）：依目前這部法的條文列索引（中央條文依條號排序，左欄同序）
+      const countOf = (art) => judgmentCountOf(lawId, art);
       const arts = law._artList || (law.items || []).filter((it) => it.t === 'A');
       const rows = arts.map((art) => [art, countOf(art)]).filter(([, n]) => n > 0);
       total = rows.reduce((a, [, n]) => a + n, 0);
@@ -4131,7 +4167,7 @@
     elSidebarBody.innerHTML = `
       <div class="index-head">
         <div class="index-title">${esc(law.name)}｜${esc(label)}索引</div>
-        <div class="index-sub">左欄：本法全體 ${total} 則・右欄：目前條文${curKey ? `（第 ${esc(curKey.split(':')[1])} 條）` : ''}</div>
+        <div class="index-sub">左欄：${view === 'exams' ? (curKey ? `第 ${esc(curKey.split(':')[1])} 條考題 ${total} 題（依年份）` : `本法所有考題 ${total} 題（依年份、不分科）`) : `本法全體 ${total} 則`}・右欄：目前條文${curKey ? `（第 ${esc(curKey.split(':')[1])} 條）` : ''}</div>
       </div>
       ${listHTML || '<div class="empty-hint">本法目前沒有這項索引資料。</div>'}`;
     const cur = elSidebarBody.querySelector('.index-active');

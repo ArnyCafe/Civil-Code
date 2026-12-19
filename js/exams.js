@@ -188,14 +188,25 @@
     const list = (r[key] || []).slice();
     if (!list.length) return '<div class="empty-hint" style="padding:10px;">歷屆考題尚無明文引用本條。</div>';
     await loadIndex();
-    const out = [];
+    const items = [];
     for (const [pid, n] of list) {
       const paper = await loadPaper(pid);
       const q = paper && paper.qs.find((x) => x.n === n);
       if (!q) continue;
-      out.push(questionHTML(paper, q, { mark: getMark(qid(pid, n)), showSource: true, lawName }));
+      items.push({ paper, q, n });
     }
-    return `<div class="exam-panel-hint">歷屆考題中，題目或選項明文引用本條者（${out.length} 題）。選擇題可直接作答。</div>${out.join('')}`;
+    // 右邊考題以年份標示（新→舊），不分科
+    items.sort((a, b) => (b.paper.roc || 0) - (a.paper.roc || 0) || String(a.paper.id).localeCompare(String(b.paper.id)) || a.n - b.n);
+    let out = '', lastYear = null;
+    for (const { paper, q, n } of items) {
+      if (paper.roc !== lastYear) {
+        lastYear = paper.roc;
+        const cnt = items.filter((x) => x.paper.roc === lastYear).length;
+        out += `<div class="search-group-title exam-year-head">${esc(String(lastYear))} 年（${cnt} 題）</div>`;
+      }
+      out += questionHTML(paper, q, { mark: getMark(qid(paper.id, n)), showSource: true, lawName });
+    }
+    return `<div class="exam-panel-hint">歷屆考題中，題目或選項明文引用本條者（${items.length} 題），依年份排列。選擇題可直接作答。</div>${out}`;
   }
 
   /** 錯題、★ 標記題的清單 */
