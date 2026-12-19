@@ -53,7 +53,11 @@
     if (rulingPromises.has(lawId)) return rulingPromises.get(lawId);
     global.__RULINGS__ = global.__RULINGS__ || {};
     const p = loadData(`./data/rulings/${lawId}.json`, `./data/rulings/${lawId}.js`, '__RULINGS__', lawId)
-      .then((d) => { const out = d || {}; rulingCache.set(lawId, out); rulingPromises.delete(lawId); return out; });
+      .then((d) => { const out = d || {};
+        // 釋字714（土污法案）誤掛清理：僅保留土污法48、憲法15/23、增修10
+        const keep714 = {law_o0110001:['48'],const:['15','23'],const_add:['10']};
+        for (const art of Object.keys(out)) out[art] = out[art].filter(e => !(String(e.no||'').replace(/\s/g,'')==='釋字第714號' && !(keep714[lawId]||[]).includes(art)));
+        rulingCache.set(lawId, out); rulingPromises.delete(lawId); return out; });
     rulingPromises.set(lawId, p);
     return p;
   }
