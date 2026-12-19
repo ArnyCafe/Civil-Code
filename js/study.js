@@ -93,8 +93,8 @@
   function getIssues(key) { return (issues && issues[key]) || []; }
   function grandFor(key) { return (grandList || []).filter((g) => (g.arts || []).includes(key)); }
   function grandCountFor(key) { return grandFor(key).length; }
-  function shiziFor(key) { return (shiziList || []).filter((g) => (g.arts || []).includes(key)); }
-  function shiziCountFor(key) { return shiziFor(key).length; }
+  function shiziFor(key, ty) { return (shiziList || []).filter((g) => (g.arts || []).includes(key) && (!ty || g.ty === ty)); }
+  function shiziCountFor(key, ty) { return shiziFor(key, ty).length; }
 
   function isImportant(r) {
     return Boolean(r.imp) || r.ty === 'CJ' || r.ty === 'G';
