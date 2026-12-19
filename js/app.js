@@ -38,7 +38,7 @@
     searchIndex: [],        // [ [lawId, artId, title], ... ]
     currentLaw: null,       // hydrated law object
     renderedCount: 0,
-    sidebarTab: 'laws',     // 'laws' | 'toc' | 'index' | 'study'
+    sidebarTab: 'laws',     // 'laws'法典 | 'toc'目錄 | 'book'判決 | 'shizi'釋字 | 'grand'大法庭 | 'study'筆記 | 'exams'考題
     indexView: 'grand',     // 左欄索引種類（與右欄 sideView 同步）
     indexLawId: null,       // 左欄索引所屬法規
     studyFilter: 'all',     // 'all' | 'yellow' | 'pink' | 'green' | 'blue' | 'orange' | 'notes' | 'bookmarks' | 'links'
@@ -193,7 +193,7 @@
     ]);
 
     try {
-      await Promise.all([Study.loadStudyBase(), Study.loadGrand(), Study.loadShizi(), Exams.loadRefs(), Exams.loadIndex()]);
+      await Promise.all([Study.loadStudyBase(), Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts(), Exams.loadRefs(), Exams.loadIndex()]);
     } catch (_) {}
 
     app.catalog = indexData.laws || [];
@@ -464,9 +464,11 @@
 
     if (app.sidebarTab === 'laws') renderLawsList();
     else if (app.sidebarTab === 'toc') renderLawTOC();
-    else if (app.sidebarTab === 'index') renderLawIndexSidebar();
-    else if (app.sidebarTab === 'rulings') renderRulingsSidebar();
-    else if (app.sidebarTab === 'exams') renderExamsSidebar();
+    else if (['book', 'shizi', 'grand', 'exams'].includes(app.sidebarTab)) {
+      app.indexView = app.sidebarTab;
+      if (app.currentLaw) app.indexLawId = app.currentLaw.id;
+      renderLawIndexSidebar();
+    }
     else renderStudyDashboard();
   }
 
@@ -870,14 +872,20 @@
       }
     }
 
-    let html = '<div class="study-filters">';
+    // 筆記只顯示目前這部法的紀錄
+    const curLawId = app.currentLaw && app.currentLaw.id;
+    if (curLawId) {
+      for (const k of [...keys]) if (!k.startsWith(curLawId + ':')) keys.delete(k);
+    }
+    let html = curLawId ? `<div class="index-head"><div class="index-title">${Engine.escapeHTML(app.currentLaw.name)}｜筆記</div><div class="index-sub">左欄：本法全體 ${keys.size} 則・右欄：目前條文</div></div>` : '';
+    html += '<div class="study-filters">';
     for (const [id, lbl] of filterBtns) {
       html += `<button class="filter-chip${app.studyFilter === id ? ' active' : ''}" data-study-filter="${id}">${lbl}</button>`;
     }
     html += '</div>';
 
     if (keys.size === 0) {
-      html += `<div class="empty-hint">尚無符合條件的學習紀錄。<br>選取條文文字即可畫重點，或點條文右上角 📝 加註解、★ 加書籤！</div>`;
+      html += `<div class="empty-hint">本法尚無符合條件的學習紀錄。<br>選取條文文字即可畫重點，或點條文右上角 📝 加註解、★ 加書籤！</div>`;
       elSidebarBody.innerHTML = html;
       return;
     }
@@ -1078,8 +1086,8 @@
         syncLocationHash(lawId, app.currentArtId, hadCurrentLaw ? 'push' : 'replace');
       }
 
-      if (app.sidebarTab === 'index') app.indexLawId = baseId;
-      if (app.sidebarTab === 'laws' || app.sidebarTab === 'toc' || app.sidebarTab === 'index') {
+      if (['book', 'shizi', 'grand', 'exams'].includes(app.sidebarTab)) app.indexLawId = baseId;
+      if (['laws', 'toc', 'book', 'shizi', 'grand', 'study', 'exams'].includes(app.sidebarTab)) {
         renderSidebar();
       }
 
@@ -1127,7 +1135,7 @@
       if (f === 'links' && Storage.getCustomLinksFor(key).length === 0) continue;
       if (f === 'stickies' && !Storage.listFor('stickies', key).length) continue;
       if (f === 'attachments' && !Storage.listFor('attachments', key).length) continue;
-      if (f === 'rulings' && !it.rc) continue;
+      if (f === 'rulings' && !shiziCountOf(law.id, it, key)) continue;
       if (f === 'grand' && !Study.grandCountFor(key)) continue;
       if (f === 'issues' && !Study.getIssues(key).length && !Storage.listFor('userIssues', key).length) continue;
 
@@ -1865,7 +1873,7 @@
     withReadingAnchor(() => {
       elRightDrawer.classList.remove('closed');
       // 寬度不足 1500px 的桌面視窗：開側欄時自動收起左側欄，關閉時復原
-      if (app.sidebarTab !== 'index' && window.innerWidth >= 1024 && window.innerWidth < 1500 && !elSidebar.classList.contains('collapsed')) {
+      if (!['book', 'shizi', 'grand', 'exams'].includes(app.sidebarTab) && window.innerWidth >= 1024 && window.innerWidth < 1500 && !elSidebar.classList.contains('collapsed')) {
         elSidebar.classList.add('collapsed');
         app.sidebarAutoCollapsed = true;
       }
@@ -1902,14 +1910,15 @@
   }
 
   // 直接開啟某條的指定資料（舊法／理由／判解／考題／比較法／函釋…）
-  const INDEX_VIEWS = ['grand', 'rulings', 'book', 'interp', 'exams', 'issues', 'foreign', 'regs', 'history', 'scope'];
+  // 左欄索引分類：判決（含判例）／釋字（不含判例）／大法庭／考題；
+  // 左欄只顯示目前這部法全體的該類內容，右欄顯示目前條文的該類內容。
+  const INDEX_TAB_OF_VIEW = { book: 'book', rulings: 'shizi', grand: 'grand', exams: 'exams' };
   function openArticleData(key, view = 'home', opts = {}) {
     if (!key) return;
-    // 左欄＝該法全體索引清單，右欄＝目前條文的索引內容（中央＝法條）。
-    if (INDEX_VIEWS.includes(view) && !opts.noIndex) {
-      app.indexView = view;
+    if (INDEX_TAB_OF_VIEW[view] && !opts.noIndex) {
+      app.indexView = INDEX_TAB_OF_VIEW[view];
       app.indexLawId = key.split(':')[0];
-      app.sidebarTab = 'index';
+      app.sidebarTab = INDEX_TAB_OF_VIEW[view];
       if (window.innerWidth > 860) elSidebar.classList.remove('collapsed');
       renderSidebar();
     }
@@ -2025,7 +2034,7 @@
   }
 
   const SIDE_VIEW_LABEL = {
-    home: '本條資料', history: '舊法／理由', rulings: '釋字・判例', grand: '大法庭',
+    home: '本條資料', history: '舊法／理由', rulings: '釋字', grand: '大法庭',
     book: '判決', issues: '問題', exams: '考題', foreign: '比較法',
     interp: '函釋', regs: '命令', scope: '適用範圍'
   };
@@ -2100,9 +2109,9 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const entries = [
       { view: 'history', icon: '📜', name: '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '釋字・判例', desc: '憲判・釋字・大法庭・判例', n: (art.rc || 0) + Study.shiziCountFor(key), extra: art.ri ? `★${art.ri}` : '' },
+      { view: 'rulings', icon: '⚖️', name: '釋字', desc: '憲判・釋字（不含判例）', n: shiziCountOf(lawId, art, key), extra: art.ri ? `★${art.ri}` : '' },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
-      { view: 'book', icon: '📕', name: '判決', desc: '釋字・判決（含判例）・裁定・決議・參照條文', n: window.SixLawsBook ? SixLawsBook.countFor(lawId, artId) : 0 },
+      { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
       { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, artId) : 0 },
       { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
@@ -2659,7 +2668,7 @@
         slot.innerHTML = hits.length ? '<div class="search-group-title">⚖️ 判解字號（相關條文）</div>' + hits.map((r) => {
           const law = app.lawMap.get(r[2]);
           const tm = Study.TYPE_META[r[1]] || {};
-          return `<button class="search-item" data-search-go="${r[2]}:${r[3]}" data-search-study="${r[1] === 'G' ? 'grand' : 'rulings'}" data-search-ruling="${Engine.escapeHTML(r[0])}">
+          return `<button class="search-item" data-search-go="${r[2]}:${r[3]}" data-search-study="${r[1] === 'G' ? 'grand' : r[1] === 'J' ? 'book' : 'rulings'}" data-search-ruling="${Engine.escapeHTML(r[0])}">
             <div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(r[0])}</span><span class="rbadge ${tm.cls || ''}">${tm.short || ''}</span></div>
             <div class="search-item-snippet">${Engine.escapeHTML(law ? law.name : r[2])} 第 ${Engine.escapeHTML(r[3])} 條${r[4] ? '｜' + Engine.escapeHTML(r[4]) : ''}</div></button>`;
         }).join('') : '';
@@ -2850,6 +2859,11 @@
       btn.addEventListener('click', () => {
         app.sidebarTab = btn.dataset.stab;
         renderSidebar();
+        const viewOfTab = { book: 'book', shizi: 'rulings', grand: 'grand', exams: 'exams' };
+        if (viewOfTab[app.sidebarTab]) {
+          const cur = centralArticleKey();
+          if (cur) openArticleData(cur, viewOfTab[app.sidebarTab]);
+        }
       });
     });
 
@@ -3819,8 +3833,18 @@
   // =========================================================================
   // 判解 / 大法庭 / 問題意識 / 名詞解釋
   // =========================================================================
+  // 釋字數＝憲判＋釋字（不含判例、大法庭）；判決數＝書冊判決＋判例（判例歸判決）
+  function shiziCountOf(lawId, art, key) {
+    const c = Study.rulingCountsFor(lawId, art.id);
+    return (c ? c.C + c.CJ : (art.rc || 0)) + Study.shiziCountFor(key);
+  }
+  function judgmentCountOf(lawId, art) {
+    const c = Study.rulingCountsFor(lawId, art.id);
+    return (window.SixLawsBook ? SixLawsBook.countFor(lawId, art.id) : 0) + (c ? c.J : 0);
+  }
+
   function buildStudyRowHTML(lawId, art, key) {
-    const rc = (art.rc || 0) + Study.shiziCountFor(key);
+    const rc = shiziCountOf(lawId, art, key);
     const rg = Study.grandCountFor(key);
     const ri = art.ri || 0;
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
@@ -3832,12 +3856,12 @@
     const open = (app.drawerOpen && app.drawerTab === 'article' && app.sideKey === key) ? app.sideView : app.openStudy.get(key);
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
     const fx = window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
-    const bk = window.SixLawsBook ? SixLawsBook.countFor(lawId, art.id) : 0;
+    const bk = judgmentCountOf(lawId, art);
     if (!rc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 判決', bk) : ''}
-      ${rc ? chip('rulings', '⚖️ 釋字・判例', rc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
+      ${rc ? chip('rulings', '⚖️ 釋字', rc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
@@ -3852,17 +3876,41 @@
   }
 
   async function studyPanelInner(lawId, art, key, panel) {
-    if (panel === 'rulings' || panel === 'grand') {
+    if (panel === 'rulings' || panel === 'grand' || panel === 'book') {
       const all = await Study.loadRulings(lawId);
-      let list = (all[art.id] || []).slice();
+      const mine = (all[art.id] || []).slice();
+      if (panel === 'book') {
+        // 判例歸判決：書冊判決之後附本條判例（原判例標示保留）
+        const bookHTML = window.SixLawsBook ? SixLawsBook.panelHTML(lawId, art.id) : '';
+        const prec = mine.filter((r) => r.ty === 'J');
+        if (!prec.length) return bookHTML;
+        const precHTML = Study.renderRulingsHTML(prec, {
+          filter: 'all', hideAbolished: app.hideAbolished,
+          marks: (no) => Storage.getRulingMark(no)
+        });
+        return (bookHTML && !bookHTML.includes('本條無資料') ? bookHTML : '') +
+          `<div class="fk-kind">【判例】（${prec.length}）</div>` + precHTML;
+      }
+      let list;
+      if (panel === 'grand') {
+        list = mine.filter((r) => r.ty === 'G');
+        const seenNo = new Set(list.map((r) => r.no));
+        for (const g of Study.grandFor(key)) if (!seenNo.has(g.no)) list.push(g);
+        if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條無大法庭裁定。</div>';
+        return Study.renderRulingsHTML(list, {
+          filter: 'G', hideAbolished: app.hideAbolished,
+          marks: (no) => Storage.getRulingMark(no)
+        });
+      }
+      // 釋字：只憲判＋釋字，不含判例（判例在判決）、不含大法庭
+      list = mine.filter((r) => r.ty === 'C' || r.ty === 'CJ');
       const seenNo = new Set(list.map((r) => r.no));
-      for (const g of Study.grandFor(key)) if (!seenNo.has(g.no)) list.push(g);
       for (const g of Study.shiziFor(key)) if (!seenNo.has(g.no)) list.push(g);
-      const filter = panel === 'grand' ? 'G' : (app.rulingFilter.get(key) || 'all');
-      if (!list.length) return '<div class="empty-hint" style="padding:10px;">全國法規資料庫未登載本條之憲判、釋字、大法庭或判例。</div>';
+      if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條無釋字。</div>';
+      let filter = app.rulingFilter.get(key) || 'all';
+      if (!['all', 'star', 'C', 'CJ'].includes(filter)) filter = 'all';
       return Study.renderRulingsHTML(list, {
-        filter,
-        hideAbolished: app.hideAbolished,
+        filter, hideAbolished: app.hideAbolished,
         marks: (no) => Storage.getRulingMark(no)
       });
     }
@@ -3871,7 +3919,6 @@
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';
     if (panel === 'regs') return window.SixLawsInterp ? SixLawsInterp.regsPanelHTML(lawId, art.id) : '';
     if (panel === 'scope') return window.SixLawsInterp ? SixLawsInterp.scopeHTML(lawId, art.id) : '';
-    if (panel === 'book') return window.SixLawsBook ? SixLawsBook.panelHTML(lawId, art.id) : '';
     if (panel === 'foreign') return window.SixLawsForeign ? SixLawsForeign.panelHTML(lawId, art.id, art.ti || '') : '';
     return '';
   }
@@ -3916,7 +3963,7 @@
       </div>
       <div class="section-heading"><span>💡 問題意識</span></div>
       <div class="study-panel-body" data-panel-kind="issues" data-art-key="${key}">${i}</div>
-      <div class="section-heading"><span>⚖️ 憲判・釋字・大法庭・判例</span></div>
+      <div class="section-heading"><span>⚖️ 釋字</span></div>
       <div class="study-panel-body" data-panel-kind="rulings" data-art-key="${key}">${r}</div>`;
   }
 
@@ -3933,7 +3980,7 @@
       if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey === key) renderDrawer();
     };
     const fBtn = e.target.closest('[data-rfilter]');
-    if (fBtn) { app.rulingFilter.set(key, fBtn.dataset.rfilter); if (app.sideKey === key && app.sideView === 'grand') app.sideView = 'rulings'; refresh(); return true; }
+    if (fBtn) { app.rulingFilter.set(key, fBtn.dataset.rfilter); refresh(); return true; }
     const hideAb = e.target.closest('[data-rhideab]');
     if (hideAb) { app.hideAbolished = hideAb.checked; refresh(); return true; }
     const star = e.target.closest('[data-rstar]');
@@ -4004,41 +4051,36 @@
   }
 
 
-  // ---- Sidebar: 本法索引（左欄＝該法全體，右欄＝目前條文） ----
+  // ---- Sidebar: 本法索引（左欄＝目前這部法全體的該類內容，右欄＝目前條文） ----
+  // 分類：判決（含判例）／釋字（不含判例）／大法庭／考題
   const INDEX_VIEW_META = [
-    ['grand', '🏛 大法庭'], ['rulings', '⚖️ 釋字・判例'], ['book', '📕 判決'],
-    ['interp', '🏛 函釋'], ['exams', '📝 考題'], ['issues', '💡 問題'],
-    ['foreign', '🌐 比較法'], ['regs', '📜 命令'], ['history', '📜 舊法／理由'], ['scope', '🧭 適用範圍']
+    ['book', '📕 判決'], ['shizi', '⚖️ 釋字'], ['grand', '🏛 大法庭'], ['exams', '📝 考題']
   ];
   let _indexSeq = 0;
   async function renderLawIndexSidebar() {
     const seq = ++_indexSeq;
     const lawId = app.indexLawId || (app.currentLaw && app.currentLaw.id);
-    const view = app.indexView || 'grand';
+    const view = INDEX_VIEW_META.some(([v]) => v === app.indexView) ? app.indexView : 'grand';
     if (!lawId) { elSidebarBody.innerHTML = '<div class="empty-hint">先在中央選擇一部法規，左欄會顯示該法全體的索引清單。</div>'; return; }
     elSidebarBody.innerHTML = '<div class="empty-hint">載入本法索引中...</div>';
     let law;
     try { law = (app.currentLaw && app.currentLaw.id === lawId) ? app.currentLaw : await Engine.loadLaw(lawId); }
     catch (e) { elSidebarBody.innerHTML = `<div class="empty-hint">載入失敗：${Engine.escapeHTML(e.message)}</div>`; return; }
     try {
-      const jobs = [Study.loadGrand(), Study.loadShizi()];
+      const jobs = [Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts()];
       if (window.SixLawsBook) jobs.push(SixLawsBook.loadLaw(lawId));
-      if (window.SixLawsInterp && INTERP_LAWS.has(lawId)) jobs.push(SixLawsInterp.load(lawId));
-      if (window.SixLawsInterp && (app.lawMap.get(lawId) || {}).regs) jobs.push(SixLawsInterp.loadRegs(lawId));
       if (window.SixLawsExams) jobs.push(SixLawsExams.loadRefs());
-      if (window.SixLawsForeign && ['civil','labor_std','labor_union','coll_agree'].includes(lawId)) jobs.push(SixLawsForeign.loadMap(lawId));
-      if (view === 'rulings') jobs.push(Study.loadRulingIndex());
+      if (view === 'shizi') jobs.push(Study.loadRulingIndex());
       await Promise.all(jobs);
     } catch (_) {}
-    if (seq !== _indexSeq || app.sidebarTab !== 'index') return;
+    if (seq !== _indexSeq || app.sidebarTab !== view) return;
     const esc = Engine.escapeHTML;
     const label = (INDEX_VIEW_META.find(([v]) => v === view) || [])[1] || view;
     const curKey = app.sideKey && app.sideKey.startsWith(lawId + ':') ? app.sideKey
       : (app.currentLaw && app.currentLaw.id === lawId && app.currentArtId ? `${lawId}:${app.currentArtId}` : null);
-    const chips = INDEX_VIEW_META.map(([v, l]) =>
-      `<button class="filter-chip${v === view ? ' active' : ''}" data-index-view="${v}">${l}</button>`).join('');
     let total = 0, listHTML = '';
     if (view === 'grand') {
+      // 只顯示涉及目前這部法的大法庭（如公司法 3 則），非 85 則全體
       const grand = (await Study.loadGrand()).filter((g) => (g.arts || []).some((k) => k.startsWith(lawId + ':')));
       total = grand.length;
       listHTML = grand.map((g) => {
@@ -4050,10 +4092,19 @@
           <div class="grand-refs">${arts.map((k) => `<span class="mini-ref${k === curKey ? ' index-cur' : ''}" data-jump-key="${k}" data-open-study="grand">${esc(keyLabel(k))}</span>`).join('')}<a href="${esc(g.url || '#')}" target="_blank" rel="noopener" class="mini-ref ext">全文 ↗</a></div>
         </div>`;
       }).join('');
-    } else if (view === 'rulings') {
-      const idx = (await Study.loadRulingIndex()).filter((r) => r[2] === lawId);
+    } else if (view === 'shizi') {
+      // 只顯示目前這部法的釋字／憲判，不含判例（判例在判決）、不含大法庭
+      const idx = (await Study.loadRulingIndex())
+        .filter((r) => r[2] === lawId && (r[1] === 'C' || r[1] === 'CJ'));
+      const numOf = (r) => {
+        const m = String(r[0]).match(/(\d+)\s*年憲判字第\s*(\d+)\s*號/);
+        if (m) return 100000 + Number(m[1]) * 1000 + Number(m[2]);
+        const n = String(r[0]).match(/第\s*(\d+)\s*號/);
+        return n ? Number(n[1]) : 0;
+      };
+      idx.sort((a, b) => numOf(a) - numOf(b) || String(a[3]).localeCompare(String(b[3]), 'zh-Hant', { numeric: true }));
       total = idx.length;
-      const shown = idx.slice(0, 400);
+      const shown = idx.slice(0, 600);
       listHTML = shown.map((r) => {
         const k = `${r[2]}:${r[3]}`;
         return `<button class="study-card${k === curKey ? ' index-active' : ''}" data-jump-key="${k}" data-open-study="rulings">
@@ -4061,21 +4112,12 @@
           <div class="study-card-text">第 ${esc(r[3])} 條${r[4] ? '｜' + esc(r[4]) : ''}</div></button>`;
       }).join('') + (idx.length > shown.length ? `<div class="empty-hint">共 ${idx.length} 筆，先顯示前 ${shown.length} 筆；點條文晶片可在右欄看該條全部。</div>` : '');
     } else {
-      const countOf = (art) => {
-        const key = `${lawId}:${art.id}`;
-        switch (view) {
-          case 'book': return window.SixLawsBook ? SixLawsBook.countFor(lawId, art.id) : 0;
-          case 'interp': { const c = window.SixLawsInterp ? SixLawsInterp.countsFor(lawId, art.id) : { valid: 0, obsolete: 0 }; return c.valid + c.obsolete; }
-          case 'regs': return window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0;
-          case 'scope': return window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0;
-          case 'exams': return Exams.countFor(key);
-          case 'issues': return Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
-          case 'foreign': return window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
-          case 'history': return art.hc || 0;
-          default: return 0;
-        }
-      };
-      const rows = (law._artList || []).map((art) => [art, countOf(art)]).filter(([, n]) => n > 0);
+      // 判決（含判例）／考題：依目前這部法的條文列索引
+      const countOf = (art) => view === 'book'
+        ? judgmentCountOf(lawId, art)
+        : Exams.countFor(`${lawId}:${art.id}`);
+      const arts = law._artList || (law.items || []).filter((it) => it.t === 'A');
+      const rows = arts.map((art) => [art, countOf(art)]).filter(([, n]) => n > 0);
       total = rows.reduce((a, [, n]) => a + n, 0);
       listHTML = rows.map(([art, n]) => {
         const k = `${lawId}:${art.id}`;
@@ -4085,56 +4127,15 @@
         </button>`;
       }).join('');
     }
-    if (seq !== _indexSeq || app.sidebarTab !== 'index') return;
+    if (seq !== _indexSeq || app.sidebarTab !== view) return;
     elSidebarBody.innerHTML = `
       <div class="index-head">
         <div class="index-title">${esc(law.name)}｜${esc(label)}索引</div>
         <div class="index-sub">左欄：本法全體 ${total} 則・右欄：目前條文${curKey ? `（第 ${esc(curKey.split(':')[1])} 條）` : ''}</div>
-        <div class="index-chips">${chips}</div>
       </div>
       ${listHTML || '<div class="empty-hint">本法目前沒有這項索引資料。</div>'}`;
     const cur = elSidebarBody.querySelector('.index-active');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
-  }
-
-  // ---- Sidebar: 判解索引（大法庭裁定＋判解字號搜尋） ----
-  async function renderRulingsSidebar() {
-    elSidebarBody.innerHTML = '<div class="empty-hint">載入判解索引中...</div>';
-    const grand = await Study.loadGrand();
-    const marks = Storage.state.rulingMarks;
-    const starred = Object.entries(marks).filter(([, v]) => v.star || v.note);
-    const q = (app.rulingSideQuery || '').trim();
-    let searchHTML = '';
-    if (q) {
-      const idx = await Study.loadRulingIndex();
-      const nq = q.replace(/\s/g, '');
-      const hits = idx.filter((r) => r[0].replace(/\s/g, '').includes(nq) || (r[4] && r[4].includes(nq))).slice(0, 80);
-      searchHTML = `<div class="search-group-title">🔎 「${Engine.escapeHTML(q)}」符合 ${hits.length} 筆</div>` + hits.map((r) => {
-        const law = app.lawMap.get(r[2]);
-        return `<button class="study-card" data-jump-key="${r[2]}:${r[3]}" data-open-study="rulings">
-          <div class="study-card-head"><span>${Engine.escapeHTML(r[0])}</span><span class="rbadge ${(Study.TYPE_META[r[1]] || {}).cls}">${(Study.TYPE_META[r[1]] || {}).short || r[1]}</span></div>
-          <div class="study-card-text">${Engine.escapeHTML(law ? law.name : r[2])} 第 ${Engine.escapeHTML(r[3])} 條</div></button>`;
-      }).join('');
-    }
-    const gHTML = grand.map((g) => {
-      const arts = (g.arts || []).slice(0, 4).map((k) => `<span class="mini-ref" data-jump-key="${k}" data-open-study="grand">${Engine.escapeHTML(keyLabel(k))}</span>`).join('');
-      return `<div class="grand-card">
-        <div class="study-card-head"><span>${Engine.escapeHTML(g.sys)}｜${Engine.escapeHTML(g.short)}</span><span style="font-size:11px;color:var(--text-muted);">${Engine.escapeHTML(g.date)}</span></div>
-        <div class="study-card-text clamp3">${Engine.escapeHTML(g.main)}</div>
-        <div class="grand-refs">${arts}<a href="${Engine.escapeHTML(g.url)}" target="_blank" rel="noopener" class="mini-ref ext">全文 ↗</a></div>
-      </div>`;
-    }).join('');
-    elSidebarBody.innerHTML = `
-      <div class="sidebar-filter" style="padding:8px 4px;"><input type="search" id="rulingSideSearch" placeholder="判解字號：釋字748、台上大、憲判字…" value="${Engine.escapeHTML(q)}"></div>
-      ${searchHTML}
-      ${starred.length ? `<div class="search-group-title">★ 我標記的判解 (${starred.length})</div>` + starred.map(([no, v]) => `<div class="grand-card"><div class="study-card-head"><span>${v.star ? '★ ' : ''}${Engine.escapeHTML(no)}</span></div>${v.note ? `<div class="study-card-text">💬 ${Engine.escapeHTML(v.note)}</div>` : ''}</div>`).join('') : ''}
-      <div class="search-group-title">🏛 大法庭裁定（民事・刑事・行政，${grand.length} 則）</div>
-      ${gHTML || '<div class="empty-hint">尚無資料</div>'}`;
-    const inp = $('rulingSideSearch');
-    if (inp) {
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { app.rulingSideQuery = inp.value; renderRulingsSidebar(); } });
-      inp.addEventListener('search', () => { app.rulingSideQuery = inp.value; renderRulingsSidebar(); });
-    }
   }
 
   // =========================================================================

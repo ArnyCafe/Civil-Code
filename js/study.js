@@ -9,6 +9,7 @@
   let grandList = null;
   let shiziList = null;
   let rulingIndex = null;
+  let rulingCounts = null;
 
   const TYPE_META = {
     CJ: { name: '憲判', short: '憲判', cls: 'rb-cj', order: 0 },
@@ -75,6 +76,18 @@
     if (rulingIndex) return rulingIndex;
     rulingIndex = (await loadData('./data/ruling-index.json', './data/ruling-index.js', '__RULING_INDEX__')) || [];
     return rulingIndex;
+  }
+
+  async function loadRulingCounts() {
+    if (rulingCounts) return rulingCounts;
+    rulingCounts = (await loadData('./data/ruling-counts.json', './data/ruling-counts.js', '__RULING_COUNTS__')) || {};
+    return rulingCounts;
+  }
+  // [釋字C, 憲判CJ, 判例J, 大法庭G]；計數檔未載入時回 null（呼叫端以舊 rc 退回）
+  function rulingCountsFor(lawId, artId) {
+    if (!rulingCounts) return null;
+    const v = (rulingCounts[lawId] || {})[artId] || [0, 0, 0, 0];
+    return { C: v[0] || 0, CJ: v[1] || 0, J: v[2] || 0, G: v[3] || 0 };
   }
 
   function getIssues(key) { return (issues && issues[key]) || []; }
@@ -183,6 +196,8 @@
     shiziFor,
     shiziCountFor,
     loadRulingIndex,
+    loadRulingCounts,
+    rulingCountsFor,
     getIssues,
     isImportant,
     isAbolished,
