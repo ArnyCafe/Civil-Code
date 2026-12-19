@@ -9,6 +9,7 @@
   let grandList = null;
   let shiziList = null;
   let shiziIssues = null;
+  let xianfaIssues = null;
   let rulingIndex = null;
   let rulingCounts = null;
 
@@ -58,12 +59,14 @@
   }
 
   async function loadStudyBase() {
-    const [base, sz] = await Promise.all([
+    const [base, sz, xf] = await Promise.all([
       loadData('./data/issues.json', './data/issues.js', '__ISSUES__'),
-      loadData('./data/shizi-issues.json', './data/shizi-issues.js', '__SHIZI_ISSUES__')
+      loadData('./data/shizi-issues.json', './data/shizi-issues.js', '__SHIZI_ISSUES__'),
+      loadData('./data/xianfa-issues.json', './data/xianfa-issues.js', '__XIANFA_ISSUES__')
     ]);
     issues = base || {};
     shiziIssues = sz || [];
+    xianfaIssues = xf || [];
   }
 
   async function loadGrand() {
@@ -100,7 +103,9 @@
     const base = (issues && issues[key]) || [];
     const sz = (shiziIssues || []).filter((x) => (x.arts || []).includes(key))
       .map((x) => ({ q: x.q, a: x.a, tag: '釋字' }));
-    return base.concat(sz);
+    const xf = (xianfaIssues || []).filter((x) => (x.arts || []).includes(key))
+      .map((x) => ({ q: x.q, a: x.a, tag: '憲判' }));
+    return base.concat(sz, xf);
   }
   function grandFor(key) { return (grandList || []).filter((g) => (g.arts || []).includes(key)); }
   function grandCountFor(key) { return grandFor(key).length; }
