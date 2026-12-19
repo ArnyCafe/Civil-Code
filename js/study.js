@@ -8,6 +8,7 @@
   let issues = null;      // { "lawId:artId": [ { q, a, tag } ] }
   let grandList = null;
   let shiziList = null;
+  let shiziIssues = null;
   let rulingIndex = null;
   let rulingCounts = null;
 
@@ -57,7 +58,12 @@
   }
 
   async function loadStudyBase() {
-    issues = (await loadData('./data/issues.json', './data/issues.js', '__ISSUES__')) || {};
+    const [base, sz] = await Promise.all([
+      loadData('./data/issues.json', './data/issues.js', '__ISSUES__'),
+      loadData('./data/shizi-issues.json', './data/shizi-issues.js', '__SHIZI_ISSUES__')
+    ]);
+    issues = base || {};
+    shiziIssues = sz || [];
   }
 
   async function loadGrand() {
@@ -90,7 +96,12 @@
     return { C: v[0] || 0, CJ: v[1] || 0, J: v[2] || 0, G: v[3] || 0 };
   }
 
-  function getIssues(key) { return (issues && issues[key]) || []; }
+  function getIssues(key) {
+    const base = (issues && issues[key]) || [];
+    const sz = (shiziIssues || []).filter((x) => (x.arts || []).includes(key))
+      .map((x) => ({ q: x.q, a: x.a, tag: '釋字' }));
+    return base.concat(sz);
+  }
   function grandFor(key) { return (grandList || []).filter((g) => (g.arts || []).includes(key)); }
   function grandCountFor(key) { return grandFor(key).length; }
   function shiziFor(key, ty) { return (shiziList || []).filter((g) => (g.arts || []).includes(key) && (!ty || g.ty === ty)); }
