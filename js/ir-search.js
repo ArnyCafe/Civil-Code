@@ -1,7 +1,7 @@
 /* 函釋／判決查詢：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
  * entry: [type 0函釋/1判決/2解釋/3大法庭, yearCE, date, no, title, lawIdx, art, panel, text] */
 (function () {
-  const CHUNKS = 10;
+  const CHUNKS = 11;
   let cache = null;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -24,7 +24,7 @@
   }
   function load() {
     if (!cache) cache = Promise.all(Array.from({ length: CHUNKS }, (_, i) => loadChunk(i)))
-      .then((parts) => ({ laws: parts[0].laws || [], e: parts.flatMap((p) => p.e || []) }));
+      .then((parts) => ({ laws: parts.reduce((a,p)=>((p.laws||[]).length>a.length?p.laws:a),[]), e: parts.flatMap((p) => p.e || []) }));
     return cache;
   }
   // 年份輸入：115 → 2026；2026 → 2026；空 → null

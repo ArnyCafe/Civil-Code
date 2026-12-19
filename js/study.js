@@ -71,6 +71,8 @@
   }
 
   function getIssues(key) { return (issues && issues[key]) || []; }
+  function grandFor(key) { return (grandList || []).filter((g) => (g.arts || []).includes(key)); }
+  function grandCountFor(key) { return grandFor(key).length; }
 
   function isImportant(r) {
     return Boolean(r.imp) || r.ty === 'CJ' || r.ty === 'G';
@@ -166,6 +168,8 @@
     loadRulings,
     loadStudyBase,
     loadGrand,
+    grandFor,
+    grandCountFor,
     loadRulingIndex,
     getIssues,
     isImportant,
