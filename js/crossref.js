@@ -437,6 +437,8 @@
     if (!m) return null;
     const lawPart = m[1].trim();
     const artId = m[2].trim();
+    // 判解字號不是法規簡稱：「釋字557」不可誤跳《釋字748施行法》第557條。
+    if (/^(釋字|釋|憲判|判例|大法庭|院解字|院字)$/.test(lawPart)) return null;
 
     // Find best matching law (exact short -> exact name -> prefix -> includes)
     let best = null;
