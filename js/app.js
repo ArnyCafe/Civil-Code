@@ -2140,7 +2140,7 @@
       let body = '';
       if (view === 'history') {
         if (!law.hasHistory) {
-          body = '<div class="empty-hint">本法目前未收錄修法沿革、舊條文與立法／修正理由（收錄於《民法》與《勞動基準法》）。</div>';
+          body = '<div class="empty-hint">本法目前未收錄修法沿革、舊條文與立法／修正理由。</div>';
         } else {
           const histMap = await Engine.loadHistory(lawId);
           body = formatHistoryHTML(histMap[artId] || [], art.c);
