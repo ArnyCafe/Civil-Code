@@ -394,23 +394,64 @@
     } catch (_) { el.textContent = '離線快取狀態無法讀取（不影響閱讀與筆記）'; }
   }
 
+  // Page build (e.g. "v110") vs service-worker shell version
+  // ("six-laws-shell-v110"): HTML/JS are network-first, so after a reload
+  // the page may already BE the new version while its SW is still
+  // installing — showing "有新版本可用" then is a false alarm, and it
+  // reappeared on every verification reload. Only offer the banner when
+  // the incoming SW version actually differs from this page's build, and
+  // remember a dismissal for that version for the rest of the session.
+  function pageBuildVersion() {
+    const c = (document.querySelector('meta[name="app-build"]') || {}).content || '';
+    const m = c.match(/v\d+/);
+    return m ? m[0] : '';
+  }
+  let pendingUpdateVersion = '';
+  function maybeShowUpdateBanner(swVersion) {
+    const banner = $('updateBanner');
+    if (!banner) return;
+    const swV = (String(swVersion || '').match(/v\d+/) || [])[0] || '';
+    if (swV && swV === pageBuildVersion()) { banner.classList.remove('show'); return; }
+    pendingUpdateVersion = swV || pendingUpdateVersion;
+    try {
+      if (pendingUpdateVersion && sessionStorage.getItem('sixlaws_updateDismissed') === pendingUpdateVersion) return;
+    } catch (_) {}
+    banner.classList.add('show');
+  }
+  function querySwVersion(worker) {
+    return new Promise((resolve) => {
+      if (!worker) return resolve('');
+      try {
+        const ch = new MessageChannel();
+        const timer = setTimeout(() => resolve(''), 1500);
+        ch.port1.onmessage = (e) => { clearTimeout(timer); resolve((e.data && e.data.version) || ''); };
+        worker.postMessage({ type: 'GET_SW_VERSION' }, [ch.port2]);
+      } catch (_) { resolve(''); }
+    });
+  }
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.AndroidBridge) {
       navigator.serviceWorker.register('./sw.js').then((reg) => {
         // New version downloaded in the background: offer a reload instead
-        // of silently running the old shell until some later visit.
+        // of silently running the old shell until some later visit — but
+        // only if it is newer than the page already on screen.
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
-          nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              $('updateBanner')?.classList.add('show');
+          nw.addEventListener('statechange', async () => {
+            if ((nw.state === 'installed' || nw.state === 'activated') && navigator.serviceWorker.controller) {
+              maybeShowUpdateBanner(await querySwVersion(nw));
             }
           });
         });
         setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
       }).catch(() => {});
       navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && (e.data.type === 'SW_ACTIVATED' || e.data.type === 'SW_VERSION')) {
+          maybeShowUpdateBanner(e.data.version);
+          return;
+        }
         if (e.data && e.data.type === 'CACHE_PROGRESS') {
           const { done, total } = e.data;
           const desc = $('offlineCacheDesc');
@@ -3701,7 +3742,10 @@
     });
 
     $('btnUpdateReload')?.addEventListener('click', () => location.reload());
-    $('btnUpdateDismiss')?.addEventListener('click', () => $('updateBanner')?.classList.remove('show'));
+    $('btnUpdateDismiss')?.addEventListener('click', () => {
+      $('updateBanner')?.classList.remove('show');
+      try { if (pendingUpdateVersion) sessionStorage.setItem('sixlaws_updateDismissed', pendingUpdateVersion); } catch (_) {}
+    });
     $('btnInstallApp')?.addEventListener('click', async () => {
       if (!deferredInstallPrompt) { showToast('請用瀏覽器選單「加入主畫面／安裝應用程式」'); return; }
       deferredInstallPrompt.prompt();

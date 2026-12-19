@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-shell-v109';
+const CACHE_NAME = 'six-laws-shell-v110';
 // Law data lives in a version-independent cache so app updates do not
 // wipe a completed "cache all laws" download (~50 MB).
 const DATA_CACHE = 'six-laws-data';
@@ -70,6 +70,8 @@ self.addEventListener('activate', (event) => {
       await Promise.all(old.map((k) => caches.delete(k)));
     }
     await self.clients.claim();
+    const clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach((c) => c.postMessage({ type: 'SW_ACTIVATED', version: CACHE_NAME }));
     // No forced reload: the page shows an update banner and lets the
     // user reload when ready (HTML/CSS/JS are network-first anyway).
   })());
@@ -115,6 +117,12 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'GET_SW_VERSION') {
+    const port = event.ports && event.ports[0];
+    if (port) port.postMessage({ type: 'SW_VERSION', version: CACHE_NAME });
+    else if (event.source) event.source.postMessage({ type: 'SW_VERSION', version: CACHE_NAME });
+    return;
+  }
   if (event.data && event.data.type === 'CACHE_ALL_LAWS' && Array.isArray(event.data.urls)) {
     const urls = event.data.urls;
     event.waitUntil(
