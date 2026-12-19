@@ -142,7 +142,7 @@
     if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有勞動部行政函釋。</div>';
     const pinned = pins();
     const obsCount = ids.filter((id) => isObsolete(d.docs[id])).length;
-    const items = ids.slice().sort((a, b) => pinned.has(b) - pinned.has(a)).map((id) => {
+    const items = ids.slice().sort((a, b) => (pinned.has(b) - pinned.has(a)) || String((d.docs[a]||{}).date||'').localeCompare(String((d.docs[b]||{}).date||''))).map((id) => {
       const x = d.docs[id] || {};
       const obs = isObsolete(x);
       const body = esc(x.body || '（無內容，請按原文連結）').replace(/\n/g, '<br>');
@@ -157,7 +157,7 @@
     }).join('');
     const tools = (ids.length > 3 || obsCount) ? `<div class="ip-tools">
         <input type="search" class="ip-q" placeholder="在 ${ids.length} 份函釋中篩選（多關鍵字用空白）">
-        <select class="ip-sort"><option value="desc">新 → 舊</option><option value="asc">舊 → 新</option></select>
+        <select class="ip-sort"><option value="asc">舊 → 新</option><option value="desc">新 → 舊</option></select>
         ${obsCount ? `<label class="ip-show-obs"><input type="checkbox" class="ip-obs-toggle" ${showObsolete() ? 'checked' : ''}> 顯示已不適用（${obsCount}）</label>` : ''}
         <span class="ip-cnt"></span></div>` : '';
     return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">勞動部行政函釋（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自勞動部法令查詢系統；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;

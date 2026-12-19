@@ -256,8 +256,8 @@
     }
     return g;
   }
-  // 判例併入判決分類（原判例身分以標示保留）；判決排序：原判例優先，
-  // 其次法院層次（最高→高等→地院→其他），同層次按裁判日期（新→舊），再按地點（北→南）。
+  // 判例併入判決分類（原判例身分以標示保留）；排序：層次為先、日期為次
+  // （法院層次最高→高等→地院→其他，同層次日期新→舊，再按地點北→南）；釋字以號碼排序。
   const GROUP_ORDER = ['釋字', '憲判', '大法庭', '判決', '裁定', '決議'];
   const PLACE_ORDER = ['台北', '新北', '士林', '基隆', '桃園', '新竹', '苗栗', '台中', '彰化', '南投', '雲林', '嘉義', '台南', '高雄', '橋頭', '屏東', '宜蘭', '花蓮', '台東', '澎湖', '金門', '連江', '馬祖'];
   function judgmentMeta(lawId, labels) {
@@ -343,15 +343,18 @@
       const isPrec = g === '判例' || (!!precFlag && (g === '判決' || g === '裁定'));
       const kind = isPrec ? '判決' : g;
       if (!groups.has(kind)) groups.set(kind, []);
-      groups.get(kind).push({ html, isPrec, seq: seq++, meta: kind === '判決' ? judgmentMeta(lawId, labels) : null });
+      groups.get(kind).push({ html, isPrec, seq: seq++, meta: judgmentMeta(lawId, labels), labels });
     };
     for (const n of dd.notes) { const g = noteGroup(n); addItem(g, noteItem(n, g === '判例' || n._prec), n.srcs || (n.src ? [n.src] : []), n._prec); }
     for (const x of dd.fk) { const g = fkGroup(x); addItem(g, fkItem(x, g === '判例' || x._prec), [x.no], x._prec); }
-    const judgments = groups.get('判決');
-    if (judgments) judgments.sort((a, b) =>
-      (b.isPrec - a.isPrec) || (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
+    const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
       || (a.meta.place - b.meta.place) || a.meta.placeName.localeCompare(b.meta.placeName, 'zh-Hant')
-      || (b.meta.num - a.meta.num) || (a.seq - b.seq));
+      || (b.meta.num - a.meta.num) || (a.seq - b.seq);
+    for (const kind of ['判決', '裁定', '大法庭', '決議']) { const xs = groups.get(kind); if (xs) xs.sort(byLevelDate); }
+    const interpNo = (x) => { const m = String((x.labels || []).join(' ')).match(/(?:釋字|院解字|院字)第([零〇一二三四五六七八九十百千\d]+)號/); return m ? cnNum(m[1]) : 0; };
+    const shizi = groups.get('釋字'); if (shizi) shizi.sort((a, b) => (interpNo(a) - interpNo(b)) || (a.seq - b.seq));
+    const xianpan = groups.get('憲判');
+    if (xianpan) xianpan.sort((a, b) => { const k = (x) => { const m = String((x.labels || []).join(' ')).match(/([零〇一二三四五六七八九\d]+)年憲判字第([零〇一二三四五六七八九\d]+)號/); return m ? cnNum(m[1]) * 1000 + cnNum(m[2]) : 0; }; return k(a) - k(b) || a.seq - b.seq; });
     const hasRef = !!(e.ref && e.ref.length);
     const showNames = groups.size + (hasRef ? 1 : 0) > 1;
     if (hasRef) {
