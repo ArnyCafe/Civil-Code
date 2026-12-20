@@ -3689,7 +3689,7 @@
         if (aid && panel) openArticleData(`${lid}:${aid}`, panel);
       });
     });
-    $('btnIrSearch')?.addEventListener('click', () => { openModal('irSearchModal'); $('irKw')?.focus(); });
+    $('btnIrSearch')?.addEventListener('click', () => { openModal('irSearchModal'); $('irKw')?.focus(); if (window.__irFillCats) window.__irFillCats(); });
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));

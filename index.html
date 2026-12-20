@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v131（2026-12-21 01:06 更新）">
+  <meta name="app-build" content="v132（2026-12-21 01:27 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -418,14 +418,15 @@
   <div class="modal-backdrop" id="irSearchModal">
     <div class="modal-card exam-modal-card">
       <div class="modal-head exam-modal-head">
-        <div class="exam-head-inner"><b>🏛 函釋／判決查詢</b> <span style="color:var(--text-muted);font-size:12px;">年份可用民國（115）或西元（2026），只填起年＝該年</span></div>
+        <div class="exam-head-inner"><b>🏛 函釋／判決查詢</b> <span style="color:var(--text-muted);font-size:12px;">依年份・科別・關鍵字列出完整內容；年份可用民國（115）或西元（2026），只填起年＝該年</span></div>
         <button class="icon-btn" data-close-modal="irSearchModal">✕</button>
       </div>
       <div class="ir-form">
-        <input type="search" id="irKw" placeholder="關鍵字（主旨／字號／內文，多字空白分隔）" aria-label="關鍵字">
+        <input type="search" id="irKw" placeholder="關鍵字（主旨／字號／內文／法規名稱，多字空白分隔）" aria-label="關鍵字">
         <input type="text" id="irYearFrom" placeholder="起年" inputmode="numeric" aria-label="起年">
         <span>–</span>
         <input type="text" id="irYearTo" placeholder="訖年" inputmode="numeric" aria-label="訖年">
+        <select id="irCat" aria-label="科別"><option value="">全部科別</option></select>
         <select id="irType" aria-label="類型"><option value="all">全部</option><option value="1">判決（含判例）・決議</option><option value="2">釋字・憲判</option><option value="3">大法庭</option><option value="0">函釋</option></select>
         <button class="toggle-pill active" id="btnIrSearchGo">查詢</button>
       </div>

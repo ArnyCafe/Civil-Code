@@ -2531,8 +2531,12 @@ mark.phl { cursor:pointer; }
 .ir-form{display:flex;gap:6px;align-items:center;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
 .ir-form input,.ir-form select{padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px}
 #irKw{flex:1;min-width:180px}#irYearFrom,#irYearTo{width:64px}
-.ir-hit{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:8px 12px;cursor:pointer;color:var(--text);font-size:13px}
-.ir-hit:hover{background:var(--bg-subtle)}
+.ir-hit{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:8px 12px;color:var(--text);font-size:13px}
+.ir-hit-head{cursor:pointer;border-radius:4px}.ir-hit-head:hover{background:var(--bg-subtle)}
+.ir-more{border:1px solid var(--border);background:var(--bg-subtle);color:var(--accent);border-radius:10px;padding:0 7px;font-size:11.5px;cursor:pointer;margin-left:2px}
+.ir-fulltext{white-space:pre-wrap;line-height:1.6;margin-top:2px}
+.ir-loading{color:var(--text-muted);font-size:11.5px}
+.ir-pager{padding:10px 12px;text-align:center}
 .ir-tag{font-weight:700;color:var(--accent);margin-right:6px}
 .ir-date{color:var(--text-muted);margin-right:6px}
 .ir-no{font-weight:600;margin-right:6px}
