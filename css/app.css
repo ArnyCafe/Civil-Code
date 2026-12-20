@@ -238,6 +238,14 @@ button {
 .brand{align-items:flex-end}.brand-small{font-family:"Huiwen Fangsong","FangSong","STFangsong",serif;font-size:10px;font-weight:500;color:#000;letter-spacing:0;padding-bottom:1px;margin-right:2px}
 .brand-seal{font-family:"Moe Li","DFKai-SB",serif;font-size:15px;font-weight:400;line-height:1;color:#000;letter-spacing:0}
 .brand-cursive{font-family:"Moe Li","DFKai-SB",serif;font-size:15px;font-weight:400;line-height:1;color:#000;display:inline-block;letter-spacing:0}
+/* v131 頁首標題：六法［終身使用／考試執業］全書；六法全書書法字（Yuji Syuku，OFL），中間兩行仿宋（匯文仿宋），皆為本機子集字檔 */
+@font-face { font-family:"Brand Shufa"; font-display:swap; src:url("../fonts/brand-shufa.woff2") format("woff2"); unicode-range:U+516D,U+6CD5,U+5168,U+66F8; }
+@font-face { font-family:"Brand Fangsong"; font-display:swap; src:url("../fonts/brand-fangsong.woff2") format("woff2"); }
+.brand{align-items:center;gap:4px}
+.brand-shufa{font-family:"Brand Shufa","Moe Li","DFKai-SB","BiauKai",serif;font-size:23px;font-weight:400;line-height:1;color:#000;letter-spacing:1px;margin-right:-1px}
+.brand-mid{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:"Brand Fangsong","Huiwen Fangsong","FangSong","STFangsong",serif;font-size:10px;font-weight:400;line-height:1;color:#000;letter-spacing:1px;padding:0 1px}
+.brand-mid>span{display:block;text-align:center;white-space:nowrap;margin-right:-1px}
+[data-theme="dark"] .brand-shufa,[data-theme="dark"] .brand-mid{color:var(--text)}
 .brand-badge {
   display: inline-flex;
   align-items: center;
