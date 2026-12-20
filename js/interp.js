@@ -17,18 +17,26 @@
     });
   }
 
+  async function loadOne(name) {
+    try {
+      const r = await fetch(`./data/interp/${name}.json`);
+      if (!r.ok) throw new Error(String(r.status));
+      return await r.json();
+    } catch (_) {
+      await loadScript(`./data/interp/${name}.js`);
+      return (window.__INTERP__ || {})[name] || (window.__INTERP_SHARDS__ || {})[name] || null;
+    }
+  }
   async function load(lid) {
     if (cache[lid]) return cache[lid];
     cache[lid] = (async () => {
-      try {
-        const r = await fetch(`./data/interp/${lid}.json`);
-        if (!r.ok) throw new Error(String(r.status));
-        return await r.json();
-      } catch (_) {
-        // file:// 或離線時，改用 .js 版
-        await loadScript(`./data/interp/${lid}.js`);
-        return (window.__INTERP__ || {})[lid] || { docs: {}, arts: {} };
+      const d = (await loadOne(lid)) || { docs: {}, arts: {} };
+      if (d.shards) { // 大型函釋庫分片（著作權法）：manifest 含 arts，docs 在 <lid>-<i> 分片
+        d.docs = d.docs || {};
+        const parts = await Promise.all(Array.from({ length: d.shards }, (_, i) => loadOne(`${lid}-${i}`)));
+        for (const part of parts) if (part && part.docs) Object.assign(d.docs, part.docs);
       }
+      return d;
     })().then((d) => { values[lid] = d; return d; })
       .catch(() => { delete cache[lid]; return { docs: {}, arts: {} }; });
     return cache[lid];
@@ -139,7 +147,7 @@
   function panelHTML(lid, artId) {
     const d = data(lid);
     const ids = idsFor(lid, artId);
-    if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有勞動部行政函釋。</div>';
+    if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有行政函釋。</div>';
     const pinned = pins();
     const obsCount = ids.filter((id) => isObsolete(d.docs[id])).length;
     const items = ids.slice().sort((a, b) => (pinned.has(b) - pinned.has(a)) || String((d.docs[a]||{}).date||'').localeCompare(String((d.docs[b]||{}).date||''))).map((id) => {
@@ -160,7 +168,9 @@
         <select class="ip-sort"><option value="asc">舊 → 新</option><option value="desc">新 → 舊</option></select>
         ${obsCount ? `<label class="ip-show-obs"><input type="checkbox" class="ip-obs-toggle" ${showObsolete() ? 'checked' : ''}> 顯示已不適用（${obsCount}）</label>` : ''}
         <span class="ip-cnt"></span></div>` : '';
-    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">勞動部行政函釋（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自勞動部法令查詢系統；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
+    const srcName = lid === 'copyright' ? '經濟部智慧財產局著作權解釋' : '勞動部行政函釋';
+    const srcSys = lid === 'copyright' ? '智慧財產局著作權主題網解釋資料檢索' : '勞動部法令查詢系統';
+    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">${srcName}（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自${srcSys}；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
   }
 
   function arrange(wrap) {
@@ -276,5 +286,28 @@
       <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
   }
 
-  window.SixLawsInterp = { load, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
+
+  // 函釋作成問題意識：由已載入函釋即時產生（勞動法／著作權法），不另複製大檔
+  const issueCache = new Map();
+  function issuesFor(lid, artId) {
+    const d = data(lid);
+    if (!d || !d.docs) return [];
+    const ck = lid + ':' + artId;
+    if (issueCache.has(ck)) return issueCache.get(ck);
+    const out = idsFor(lid, artId).map((id) => {
+      const x = d.docs[id] || {};
+      let subj = String(x.subject || '').replace(/\s+/g, ' ').trim();
+      if (!subj) subj = String(x.body || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (subj.length > 90) subj = subj.slice(0, 90) + '…';
+      const q = /[？?]$/.test(subj) ? subj : `「${subj}」應如何認定或處理？`;
+      let body = String(x.body || '').replace(/\s*:::[\s\S]*$/, '').trim();
+      if (body.length > 420) body = body.slice(0, 420) + '…（全文見函釋面板）';
+      const head = [x.unit, x.no, x.date].filter(Boolean).join(' ');
+      return { q, a: `【${head}】${body}`, tag: '函釋' };
+    });
+    issueCache.set(ck, out);
+    return out;
+  }
+
+  window.SixLawsInterp = { load, issuesFor, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
 })();

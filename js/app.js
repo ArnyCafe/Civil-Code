@@ -272,6 +272,12 @@
       const par = app.catalog.find((l) => l.id === nl.parent);
       if (par) app.catalog.splice(app.catalog.indexOf(par) + 1, 0, nl); else app.catalog.push(nl);
     }
+    // 補收：釋字793主體法（全國法規資料庫現行條文）
+    for (const nl of [{"id":"law_a0030286","name":"政黨及其附隨組織不當取得財產處理條例","category":"憲法及基本法","shorts":["不當黨產條例","黨產條例"],"note":"","modifiedDate":"20160810","activeCount":34,"totalCount":34,"hasHistory":false,"rulingCount":4,"parent":"law_a0030296"}]) {
+      if (app.catalog.some((l) => l.id === nl.id)) continue;
+      const par = app.catalog.find((l) => l.id === nl.parent);
+      if (par) app.catalog.splice(app.catalog.indexOf(par) + 1, 0, nl); else app.catalog.push(nl);
+    }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
     try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
     app.searchIndex = searchIdx || [];
@@ -671,7 +677,7 @@
   }
 
   // ---- 墨水屏簡化版：只列國家考試命題涉及的法律＋六法核心法典 ----
-  const INTERP_LAWS = new Set(['labor_std','osha','gender_work','emp_serv','labor_ins','emp_ins','labor_pen','labor_union','coll_agree','labor_disp','labor_occ_ins','bully_complaint','mol_fl054051','mol_fl015045','gender_work_rules','civil_safety_health','welfare_fund']);
+  const INTERP_LAWS = new Set(['labor_std','osha','gender_work','emp_serv','labor_ins','emp_ins','labor_pen','labor_union','coll_agree','labor_disp','labor_occ_ins','bully_complaint','mol_fl054051','mol_fl015045','gender_work_rules','civil_safety_health','welfare_fund','copyright']);
   const EINK_CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   function isEink() { return (Storage.getSettings().theme || 'paper') === 'eink'; }
   async function ensureEinkLaws() {
@@ -3782,7 +3788,7 @@
       });
       urls.push('./data/grand.json', './data/ruling-index.json', './data/issues.json', './docs/guide/index.html');
       urls.push('./data/exams/index.json', './data/exams/refs.json', ...(Exams.index || []).map((m) => `./data/exams/${m.id}.json`));
-      urls.push(...[...INTERP_LAWS].map((id) => `./data/interp/${id}.json`), './data/interp/basis.json');
+      urls.push(...[...INTERP_LAWS].map((id) => `./data/interp/${id}.json`), './data/interp/basis.json', ...Array.from({length:8},(_,i)=>`./data/interp/copyright-${i}.json`));
       if (reg.active) {
         reg.active.postMessage({ type: 'CACHE_ALL_LAWS', urls });
         $('offlineCacheDesc').textContent = '開始離線快取全部法規、判解與修法理由...';
