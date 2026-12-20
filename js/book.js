@@ -367,7 +367,7 @@
       if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
       h += '<ol class="bk-notes fk-list">' + xs.map((x) => x.html).join('') + '</ol>';
     }
-    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（民法總則之判例、裁判、決議，粗體依原書）（掃描頁）文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。</div></div>`;
+    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
     return h;
   }
 
