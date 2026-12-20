@@ -1,0 +1,774 @@
+/* ==========================================================================
+   六法全書・手機版（國考法典）
+   - 與主程式共用 ../data/（同一份資料、同一次維護），本程式不另產生任何資料檔
+   - 法典範圍：律師考試曾引用的法規＋六法核心法典（與主程式「墨水屏簡化版」同一算法，
+     資料更新時自動跟著變）；設定中可切換為全部法規
+   - 使用者資料存在 localStorage「sixlaws_mobile_v1」，與主程式的筆記分開，互不影響
+   ========================================================================== */
+(function () {
+  'use strict';
+  const BUILD = 'm1';
+  const D = '../data/';
+  const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
+  const LS = 'sixlaws_mobile_v1';
+  const TYPE = { CJ: '憲判', C: '釋字', G: '大法庭', J: '判例' };
+  const ORDER = { CJ: 0, G: 1, C: 2, J: 3 };
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const view = $('#view');
+
+  // ---------------- 使用者資料 ----------------
+  const U = Object.assign({ marks: {}, notes: {}, hist: [], ans: {}, wrong: {}, set: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
+  let saveT = 0;
+  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify(U)); } catch (_) { toast('儲存空間不足'); } }, 200); }
+  function applySet() {
+    const h = document.documentElement;
+    h.dataset.theme = U.set.theme;
+    h.style.setProperty('--fs', U.set.fs + 'px');
+    h.classList.toggle('no-ti', !U.set.ti);
+    const tc = { light: '#1e3a5f', dark: '#1a2433', sepia: '#6a4a24' }[U.set.theme];
+    $('meta[name="theme-color"]').setAttribute('content', tc);
+  }
+  applySet();
+
+  // ---------------- 資料載入 ----------------
+  const cache = new Map();
+  function getJSON(path) {
+    if (cache.has(path)) return cache.get(path);
+    const p = fetch(D + path).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    p.catch(() => cache.delete(path));
+    cache.set(path, p);
+    return p;
+  }
+  const S = { catalog: [], lawMap: new Map(), set: [], cnt: new Map(), refs: {}, issues: null, grandBy: null, tax: null, updateDate: '' };
+
+  async function boot() {
+    view.innerHTML = '<div class="loading">載入中…</div>';
+    try {
+      const [idx, refs, tax] = await Promise.all([getJSON('index.json'), getJSON('exams/refs.json').catch(() => ({})), getJSON('taxonomy.json').catch(() => null)]);
+      S.catalog = idx.laws || [];
+      S.updateDate = idx.updateDate || '';
+      S.catalog.forEach((l) => S.lawMap.set(l.id, l));
+      S.refs = refs || {};
+      S.tax = tax;
+      Object.entries(S.refs).forEach(([k, v]) => { const id = k.split(':')[0]; S.cnt.set(id, (S.cnt.get(id) || 0) + (Array.isArray(v) ? v.length : 1)); });
+      CORE.forEach((id) => { if (!S.cnt.has(id)) S.cnt.set(id, 0); });
+      computeSet();
+    } catch (e) {
+      view.innerHTML = `<div class="empty">無法載入法規資料（${esc(e.message)}）。<br>請確認網路連線，或先在設定中下載離線資料。</div>`;
+      return;
+    }
+    // 背景載入問題意識與大法庭（小檔）
+    getJSON('issues.json').then((d) => { S.issues = d || {}; }).catch(() => { S.issues = {}; });
+    getJSON('grand.json').then((g) => {
+      const by = {};
+      (g || []).forEach((r) => (r.arts || []).forEach((k) => { (by[k] = by[k] || []).push(r); }));
+      S.grandBy = by;
+    }).catch(() => { S.grandBy = {}; });
+    route();
+  }
+  function computeSet() {
+    S.set = U.set.all ? S.catalog.map((l) => l.id) : Array.from(S.cnt.keys()).filter((id) => S.lawMap.has(id));
+    S.inSet = new Set(S.set);
+    buildShorts();
+  }
+  function loadLaw(id) { return getJSON(`laws/${id}.json`); }
+
+  // ---------------- 條號解析（跳條） ----------------
+  let shorts = [];
+  function buildShorts() {
+    shorts = [];
+    S.set.forEach((id) => {
+      const l = S.lawMap.get(id);
+      new Set([l.name, ...(l.shorts || [])]).forEach((s) => s && shorts.push([s, id]));
+    });
+    shorts.sort((a, b) => b[0].length - a[0].length);
+  }
+  const CN = { 〇: 0, 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  function cnNum(s) {
+    if (/^\d+$/.test(s)) return +s;
+    let n = 0, cur = 0;
+    for (const ch of s) {
+      if (ch in CN) cur = CN[ch];
+      else if (ch === '十') { n += (cur || 1) * 10; cur = 0; }
+      else if (ch === '百') { n += (cur || 1) * 100; cur = 0; }
+      else if (ch === '千') { n += (cur || 1) * 1000; cur = 0; }
+      else return NaN;
+    }
+    return n + cur;
+  }
+  /** "民184-1"、"刑法第271條"、"民訴277"、"184之1"（目前法規） → {lid, art} */
+  function parseRef(q, curLaw) {
+    let s = String(q || '').replace(/\s+/g, '').replace(/[（）()]/g, '');
+    if (!s) return null;
+    let lid = null;
+    for (const [nm, id] of shorts) { if (s.startsWith(nm)) { lid = id; s = s.slice(nm.length); break; } }
+    if (!lid) lid = curLaw;
+    if (!lid) return null;
+    const m = s.match(/^第?([0-9〇零一二兩三四五六七八九十百千]+)條?(?:[之\-－]([0-9〇零一二兩三四五六七八九十]+))?條?$/);
+    if (!m) return s === '' ? { lid, art: null } : null;
+    const a = cnNum(m[1]), b = m[2] ? cnNum(m[2]) : 0;
+    if (!a) return null;
+    return { lid, art: b ? `${a}-${b}` : String(a) };
+  }
+  function lawName(id) { const l = S.lawMap.get(id); return l ? l.name : id; }
+  function shortName(id) { const l = S.lawMap.get(id); return l ? ((l.shorts || [])[0] || l.name) : id; }
+  function artLabel(id, art) { return `${shortName(id)} §${String(art).replace('-', '之')}`; }
+
+  // ---------------- 路由 ----------------
+  const scrollMem = new Map();
+  let curHash = '';
+  let depth = 0, ignorePop = false;
+  function go(h, replace) {
+    if (sheetOpen) { hideSheet(); replace = true; depth++; } // 從面板導覽：取代面板那一筆歷史，避免競態
+    if (('#' + h) === location.hash && !replace) { route(); return; }
+    if (replace) history.replaceState(null, '', '#' + h); else { history.pushState(null, '', '#' + h); depth++; }
+    route();
+  }
+  window.addEventListener('popstate', () => {
+    if (ignorePop) { ignorePop = false; return; }
+    if (sheetOpen) { hideSheet(); return; }
+    depth = Math.max(0, depth - 1);
+    route();
+  });
+  function route() {
+    if (!S.catalog.length) return;
+    if (curHash) scrollMem.set(curHash, window.scrollY);
+    const h = decodeURIComponent(location.hash.slice(1)) || 'laws';
+    curHash = h;
+    const [tab, a, b, c] = h.split('/');
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === (tab === 'law' ? 'laws' : tab === 'paper' ? 'exam' : tab)));
+    $('#btnBack').hidden = !(tab === 'law' || tab === 'paper');
+    $('#btnToc').hidden = tab !== 'law';
+    if (sheetOpen) hideSheet();
+    if (tab !== 'law') view.dataset.law = '';
+    if (tab !== 'paper') { if (paperH) { view.removeEventListener('click', paperH); paperH = null; } if (swipeOff) swipeOff(); }
+    if (tab === 'law') return showLaw(a, b, c);
+    if (tab === 'search') return showSearch(a || '');
+    if (tab === 'exam') return showExamList(a || 'all');
+    if (tab === 'paper') return showPaper(a, +b || 1);
+    if (tab === 'marks') return showMarks(a || 'mark');
+    if (tab === 'more') return showMore();
+    return showLaws();
+  }
+  function setTitle(t) { $('#ttl').textContent = t; document.title = t + '｜六法手機版'; }
+  function restoreScroll() { const y = scrollMem.get(curHash); window.scrollTo(0, y || 0); }
+
+  // ---------------- 法典清單 ----------------
+  function lawRow(id) {
+    const l = S.lawMap.get(id);
+    const n = S.cnt.get(id) || 0;
+    return `<button class="row" data-go="law/${id}"><div class="main"><div class="nm">${esc(l.name)}${n >= 30 ? '<span class="pill hot">常考</span>' : ''}</div><div class="sub">${esc((l.shorts || []).slice(0, 2).join('・'))}${l.modifiedDate ? '　' + fmtDate(l.modifiedDate) : ''}</div></div><span class="cnt">${n ? '📝' + n : ''}</span><span class="chev">›</span></button>`;
+  }
+  function fmtDate(d) { d = String(d); return d.length === 8 ? `${+d.slice(0, 4) - 1911}.${d.slice(4, 6)}.${d.slice(6)}` : d; }
+  function showLaws() {
+    setTitle(U.set.all ? '六法・全部法規' : '六法・國考法典');
+    const sort = U.set.lawSort;
+    let html = `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button><button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button><button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
+    const recent = U.hist.slice(0, 3);
+    if (recent.length && sort === 'cat') {
+      html += `<div class="sec-h">最近閱讀</div><div class="list">${recent.map((k) => { const [lid, art] = k.split(':'); return S.lawMap.has(lid) ? `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div></div><span class="chev">›</span></button>` : ''; }).join('')}</div>`;
+    }
+    if (sort === 'hot') {
+      const ids = S.set.slice().sort((a, b) => (S.cnt.get(b) || 0) - (S.cnt.get(a) || 0));
+      html += `<div class="sec-h">依律師考試引用次數排序</div><div class="list">${ids.map(lawRow).join('')}</div>`;
+    } else if (sort === 'core') {
+      html += `<div class="sec-h">核心六法</div><div class="list">${CORE.filter((id) => S.inSet.has(id)).map(lawRow).join('')}</div>`;
+    } else {
+      const used = new Set();
+      const flat = (node, out) => { (node.c || []).forEach((x) => (typeof x === 'string' ? out.push(x) : flat(x, out))); return out; };
+      (S.tax && S.tax.tree || []).forEach((top) => {
+        const ids = flat(top, []).filter((id) => S.inSet.has(id) && !used.has(id));
+        ids.forEach((id) => used.add(id));
+        if (ids.length) html += `<div class="sec-h">${esc(top.n.replace(/\u3000/g, ' '))}（${ids.length}）</div><div class="list">${ids.map(lawRow).join('')}</div>`;
+      });
+      const rest = S.set.filter((id) => !used.has(id));
+      if (rest.length) html += `<div class="sec-h">其他（${rest.length}）</div><div class="list">${rest.map(lawRow).join('')}</div>`;
+    }
+    html += `<div class="hint">共 ${S.set.length} 部${U.set.all ? '' : '（律師考試曾引用之法規＋核心六法）'}・資料更新 ${esc(S.updateDate)}<br>完整功能（筆記、手繪、心智圖等）請用 <a href="../">六法全書主程式</a>。</div>`;
+    view.innerHTML = html;
+    restoreScroll();
+  }
+
+  // ---------------- 法規條文 ----------------
+  let curLaw = null; // {id, data}
+  function artKey(lid, art) { return `${lid}:${art}`; }
+  function renderContent(a) {
+    const c = a.c || '';
+    let out = '', pos = 0;
+    const rs = (a.r || []).slice().sort((x, y) => x[0] - y[0]);
+    for (const [s, e, l, t] of rs) {
+      if (s < pos) continue;
+      out += esc(c.slice(pos, s));
+      out += `<a class="xr" data-xr="${esc(l)}:${esc(t)}">${esc(c.slice(s, e))}</a>`;
+      pos = e;
+    }
+    out += esc(c.slice(pos));
+    return out.split('\n').map((p) => `<p>${p}</p>`).join('');
+  }
+  function artBtns(lid, a) {
+    const k = artKey(lid, a.id);
+    const b = [];
+    if (a.rc) b.push(`<button data-act="rul">⚖️ 判解 ${a.rc}</button>`);
+    const g = S.grandBy && S.grandBy[k];
+    if (g && g.length) b.push(`<button data-act="grand">🏛 大法庭 ${g.length}</button>`);
+    const iss = S.issues && S.issues[k];
+    if (iss && iss.length) b.push(`<button data-act="iss">💡 問題 ${iss.length}</button>`);
+    const ex = S.refs[k];
+    if (ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
+    b.push(`<button data-act="note">✎ 筆記</button>`);
+    return b.join('');
+  }
+  function artHTML(lid, a, q) {
+    const k = artKey(lid, a.id);
+    let content = renderContent(a);
+    if (q) content = markText(content, q);
+    const note = U.notes[k];
+    return `<article class="art${a.d ? ' del' : ''}" id="a-${esc(a.id)}" data-art="${esc(a.id)}">
+      <div class="ah"><span class="ano">${esc(a.no)}</span><span class="ati">${esc(a.ti && a.ti !== a.c ? a.ti : '')}</span><button class="amark${U.marks[k] ? ' on' : ''}" data-act="mark" aria-label="書籤">${U.marks[k] ? '★' : '☆'}</button></div>
+      <div class="ac">${content}</div>
+      ${note ? `<div class="anote">${esc(note)}</div>` : ''}
+      <div class="ab">${a.d ? '' : artBtns(lid, a)}</div>
+    </article>`;
+  }
+  function markText(html, q) {
+    const terms = q.split(/\s+/).filter(Boolean).map((t) => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!terms.length) return html;
+    const re = new RegExp(`(${terms.join('|')})`, 'g');
+    return html.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => tag || txt.replace(re, '<mark>$1</mark>'));
+  }
+
+  async function showLaw(lid, art, q) {
+    if (!S.lawMap.has(lid)) { go('laws', true); return; }
+    setTitle(lawName(lid));
+    if (!curLaw || curLaw.id !== lid || view.dataset.law !== lid) {
+      view.innerHTML = '<div class="loading">載入條文…</div>';
+      try { if (!curLaw || curLaw.id !== lid) curLaw = { id: lid, data: await loadLaw(lid) }; } catch (e) { view.innerHTML = `<div class="empty">無法載入（${esc(e.message)}）。離線時只能閱讀已下載的法規。</div>`; return; }
+      // 等待問題意識／大法庭載入，才能顯示按鈕
+      if (!S.issues || !S.grandBy) await Promise.race([new Promise((r) => setTimeout(r, 1500)), (async () => { while (!S.issues || !S.grandBy) await new Promise((r) => setTimeout(r, 60)); })()]);
+      const d = curLaw.data, l = S.lawMap.get(lid);
+      const items = d.items || [];
+      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}</div>`;
+      const parts = [];
+      items.forEach((it, i) => {
+        if (it.t === 'C') { const lv = Math.min(3, Math.round((it.i || 0) / 3)); parts.push(`<div class="chap l${lv}" id="c-${i}">${esc(it.x)}</div>`); }
+        else if (it.t === 'A') parts.push(artHTML(lid, it));
+      });
+      view.innerHTML = html + parts.join('') + '<div class="hint">— 本法完 —</div>';
+      view.dataset.law = lid;
+    }
+    if (art) {
+      const el = document.getElementById('a-' + art);
+      if (el) {
+        if (q) { const a = findArt(lid, art); if (a) el.outerHTML = artHTML(lid, a, q); }
+        const el2 = document.getElementById('a-' + art);
+        if (!el2) return;
+        requestAnimationFrame(() => { el2.scrollIntoView({ block: 'start' }); el2.classList.remove('flash'); void el2.offsetWidth; el2.classList.add('flash'); });
+        pushHist(artKey(lid, art));
+      } else { toast(`${lawName(lid)}沒有第 ${art.replace('-', '之')} 條`); restoreScroll(); }
+    } else restoreScroll();
+  }
+  function findArt(lid, art, data) {
+    const d = data || (curLaw && curLaw.id === lid ? curLaw.data : null);
+    return d ? (d.items || []).find((x) => x.t === 'A' && x.id === art) : null;
+  }
+  function pushHist(k) { U.hist = [k, ...U.hist.filter((x) => x !== k)].slice(0, 50); save(); }
+
+  // 條文內的操作
+  view.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]');
+    if (g) { go(g.dataset.go); return; }
+    const sort = e.target.closest('[data-sort]');
+    if (sort) { U.set.lawSort = sort.dataset.sort; save(); scrollMem.delete(curHash); showLaws(); return; }
+    const xr = e.target.closest('[data-xr]');
+    if (xr) { const [l, t] = xr.dataset.xr.split(':'); previewArt(l, t); return; }
+    const act = e.target.closest('[data-act]');
+    const artEl = e.target.closest('[data-art]');
+    if (act && artEl && curLaw) {
+      const lid = curLaw.id, art = artEl.dataset.art, a = findArt(lid, art);
+      if (a) artAction(act.dataset.act, lid, a, artEl);
+    }
+  });
+
+  function artAction(act, lid, a, el) {
+    const k = artKey(lid, a.id);
+    if (act === 'mark') {
+      if (U.marks[k]) delete U.marks[k];
+      else U.marks[k] = { t: Date.now(), no: a.no, ti: a.ti || '', c: (a.c || '').slice(0, 80) };
+      save();
+      const b = el.querySelector('.amark');
+      b.classList.toggle('on', !!U.marks[k]); b.textContent = U.marks[k] ? '★' : '☆';
+      toast(U.marks[k] ? '已加入書籤' : '已移除書籤');
+    } else if (act === 'rul') openRulings(lid, a);
+    else if (act === 'grand') openGrand(lid, a);
+    else if (act === 'iss') openIssues(lid, a);
+    else if (act === 'exam') openArtExams(lid, a);
+    else if (act === 'note') openNote(lid, a, el);
+  }
+
+  // ---------------- 底部面板 ----------------
+  const sheet = $('#sheet'), mask = $('#mask');
+  let sheetOpen = false;
+  function openSheet(title, html) {
+    $('#sheetTitle').textContent = title;
+    $('#sheetBody').innerHTML = html;
+    $('#sheetBody').scrollTop = 0;
+    sheet.classList.add('on'); mask.classList.add('on');
+    if (!sheetOpen) { history.pushState({ sheet: 1 }, '', location.hash); sheetOpen = true; }
+  }
+  function hideSheet() { sheet.classList.remove('on'); mask.classList.remove('on'); sheetOpen = false; }
+  function closeSheet() {
+    if (!sheetOpen) return;
+    hideSheet();
+    if (history.state && history.state.sheet) { ignorePop = true; history.back(); }
+  }
+  mask.onclick = () => closeSheet();
+  $('#sheetClose').onclick = () => closeSheet();
+  // 往下滑關閉
+  (() => {
+    let y0 = null;
+    sheet.addEventListener('touchstart', (e) => { if ($('#sheetBody').scrollTop <= 0) y0 = e.touches[0].clientY; else y0 = null; }, { passive: true });
+    sheet.addEventListener('touchmove', (e) => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) sheet.style.transform = `translateY(${dy}px)`; }, { passive: true });
+    sheet.addEventListener('touchend', (e) => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; sheet.style.transform = ''; y0 = null; if (dy > 90) closeSheet(); });
+  })();
+
+  // 判解
+  let rulFilter = 'all';
+  async function openRulings(lid, a) {
+    openSheet(`⚖️ ${artLabel(lid, a.id)} 判解`, '<div class="loading">載入判解…</div>');
+    let list;
+    try { list = ((await getJSON(`rulings/${lid}.json`)) || {})[a.id] || []; } catch (e) { $('#sheetBody').innerHTML = '<div class="empty">判解尚未下載，離線時無法顯示。</div>'; return; }
+    const draw = () => {
+      const isImp = (r) => r.imp || r.ty === 'CJ' || r.ty === 'G';
+      const isAb = (r) => r.ty === 'J' && /^廢/.test(r.no || '');
+      const cnt = { all: list.length, imp: list.filter(isImp).length };
+      list.forEach((r) => { cnt[r.ty] = (cnt[r.ty] || 0) + 1; });
+      const chips = [['all', '全部'], ['imp', '★重要'], ['CJ', '憲判'], ['C', '釋字'], ['G', '大法庭'], ['J', '判例']].filter(([k]) => cnt[k] || k === 'all')
+        .map(([k, t]) => `<button data-rf="${k}" class="${rulFilter === k ? 'on' : ''}">${t} ${cnt[k] || 0}</button>`).join('');
+      const items = list.filter((r) => rulFilter === 'all' || (rulFilter === 'imp' ? isImp(r) : r.ty === rulFilter))
+        .filter((r) => !(U.set.hideAb && isAb(r) && rulFilter !== 'J'))
+        .sort((x, y) => (isImp(y) - isImp(x)) || (ORDER[x.ty] - ORDER[y.ty]));
+      const hidden = U.set.hideAb ? list.filter(isAb).length : 0;
+      $('#sheetBody').innerHTML = `<div class="seg">${chips}</div>` + (items.map(rulingHTML).join('') || '<div class="empty">沒有符合的判解</div>') + (hidden && rulFilter !== 'J' ? `<div class="hint">已隱藏 ${hidden} 則已廢止判例（設定可改）</div>` : '');
+      $('#sheetBody').scrollTop = 0;
+    };
+    draw();
+    $('#sheetBody').onclick = (e) => {
+      const f = e.target.closest('[data-rf]'); if (f) { rulFilter = f.dataset.rf; draw(); return; }
+      const b = e.target.closest('.rb.clamp'); if (b) b.classList.remove('clamp');
+    };
+  }
+  function rulingHTML(r) {
+    const imp = r.imp || r.ty === 'CJ' || r.ty === 'G';
+    const ab = r.ty === 'J' && /^廢/.test(r.no || '');
+    let body;
+    if (r.ty === 'G') body = `${r.issue ? `<span class="rs">法律問題</span>${esc(r.issue)}\n` : ''}<span class="rs">主文</span>${esc(r.main)}`;
+    else body = (r.parts || []).map((p) => `${(r.parts.length > 1 || p[0] !== '要旨') ? `<span class="rs">${esc(p[0])}</span>` : ''}${esc(p[1])}`).join('\n');
+    return `<div class="ri${ab ? ' ab' : ''}"><div class="rh"><span class="badge ${r.ty}">${TYPE[r.ty] || r.ty}</span>${imp ? '<span class="badge imp">重要</span>' : ''}${ab ? '<span class="badge abl">已廢止</span>' : ''}<a class="rno" href="${esc(r.url || '#')}" target="_blank" rel="noopener">${esc(r.no || r.short)}</a><span class="rd">${esc(r.date || '')}</span></div><div class="rb clamp">${body}</div></div>`;
+  }
+  function openGrand(lid, a) {
+    const list = (S.grandBy && S.grandBy[artKey(lid, a.id)]) || [];
+    openSheet(`🏛 ${artLabel(lid, a.id)} 大法庭`, list.map(rulingHTML).join(''));
+    $('#sheetBody').onclick = (e) => { const b = e.target.closest('.rb.clamp'); if (b) b.classList.remove('clamp'); };
+  }
+  function openIssues(lid, a) {
+    const list = (S.issues && S.issues[artKey(lid, a.id)]) || [];
+    openSheet(`💡 ${artLabel(lid, a.id)} 問題意識`, list.map((x) => `<div class="iss"><div class="q">${x.tag ? `<span class="pill">${esc(x.tag)}</span> ` : ''}${esc(x.q)}</div><div class="a">${esc(x.a)}</div></div>`).join('') + '<div class="hint">問題意識為學習整理，請以最新法令及官方判解全文為準。</div>');
+    $('#sheetBody').onclick = null;
+  }
+  function openNote(lid, a, el) {
+    const k = artKey(lid, a.id);
+    openSheet(`✎ ${artLabel(lid, a.id)} 筆記`, `<div class="pad"><textarea class="note" id="noteTa" placeholder="寫下這條的重點、記憶法…">${esc(U.notes[k] || '')}</textarea></div><button class="btn" id="noteSave">儲存</button>${U.notes[k] ? '<button class="btn sec" id="noteDel">刪除筆記</button>' : ''}`);
+    $('#sheetBody').onclick = (e) => {
+      if (e.target.id === 'noteSave' || e.target.id === 'noteDel') {
+        const v = e.target.id === 'noteDel' ? '' : $('#noteTa').value.trim();
+        if (v) U.notes[k] = v; else delete U.notes[k];
+        save();
+        if (el && el.isConnected) el.outerHTML = artHTML(lid, a);
+        closeSheet(); toast(v ? '已儲存筆記' : '已刪除筆記');
+      }
+    };
+  }
+  // 引用條文預覽
+  async function previewArt(lid, art) {
+    if (!S.lawMap.has(lid)) { toast('此法規未收錄於手機版'); return; }
+    openSheet(artLabel(lid, art), '<div class="loading">載入…</div>');
+    try {
+      const d = await loadLaw(lid);
+      const a = findArt(lid, art, d);
+      if (!a) { $('#sheetBody').innerHTML = '<div class="empty">找不到此條</div>'; return; }
+      $('#sheetBody').innerHTML = `<div class="pad"><div class="ah"><span class="ano">${esc(d.name)} ${esc(a.no)}</span></div><div class="ati" style="display:block">${esc(a.ti || '')}</div><div class="ac">${renderContent(a)}</div></div><button class="btn" data-goto="law/${lid}/${a.id}">前往本條</button>`;
+      $('#sheetBody').onclick = (e) => {
+        const g = e.target.closest('[data-goto]'); if (g) { go(g.dataset.goto); return; }
+        const x = e.target.closest('[data-xr]'); if (x) { const [l, t] = x.dataset.xr.split(':'); previewArt(l, t); }
+      };
+    } catch (e) { $('#sheetBody').innerHTML = '<div class="empty">離線且尚未下載此法規</div>'; }
+  }
+
+  // 目錄
+  $('#btnToc').onclick = () => {
+    if (!curLaw) return;
+    const d = curLaw.data;
+    const chs = (d.items || []).map((it, i) => (it.t === 'C' ? `<button class="row" data-toc="${i}" style="padding-left:${16 + Math.min(3, Math.round((it.i || 0) / 3)) * 14}px"><div class="main"><div class="nm" style="font-size:15px;font-weight:${it.i ? 400 : 700}">${esc(it.x)}</div></div></button>` : '')).join('');
+    openSheet(`${d.name}・目錄`, `<div class="pad"><input id="tocJump" type="text" inputmode="numeric" placeholder="輸入條號，如 184 或 184-1" style="width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px"></div>` + (chs || '<div class="hint">本法無章節</div>'));
+    $('#sheetBody').onclick = (e) => {
+      const t = e.target.closest('[data-toc]');
+      if (t) { closeSheet(); setTimeout(() => { const el = document.getElementById('c-' + t.dataset.toc); if (el) el.scrollIntoView({ block: 'start' }); }, 60); }
+    };
+    $('#tocJump').onkeydown = (e) => { if (e.key === 'Enter') { const r = parseRef(e.target.value, curLaw.id); if (r && r.art) { go(`law/${r.lid}/${r.art}`); } else toast('條號格式不正確'); } };
+  };
+
+  // 跳條
+  $('#btnJump').onclick = () => {
+    openSheet('跳到條文', `<div class="pad"><input id="jumpIn" type="text" placeholder="民184、刑法271、民訴277-1、184（本法）" autocomplete="off" style="width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:17px"></div><div class="hint">可輸入簡稱＋條號；在法規頁面內只輸入條號即跳到本法該條。</div><div id="jumpSug"></div>`);
+    const inp = $('#jumpIn');
+    setTimeout(() => inp.focus(), 250);
+    const sug = () => {
+      const v = inp.value.trim();
+      const r = parseRef(v, curLaw && curHash.startsWith('law/') ? curLaw.id : null);
+      let h = '';
+      if (r && r.art) h += `<div class="list"><button class="row" data-goto="law/${r.lid}/${r.art}"><div class="main"><div class="nm">→ ${esc(lawName(r.lid))} 第 ${esc(r.art.replace('-', '之'))} 條</div></div><span class="chev">›</span></button></div>`;
+      else if (v) {
+        const hits = shorts.filter(([n]) => n.includes(v)).map(([, id]) => id).filter((x, i, arr) => arr.indexOf(x) === i).slice(0, 8);
+        if (hits.length) h += `<div class="list">${hits.map((id) => `<button class="row" data-goto="law/${id}"><div class="main"><div class="nm">${esc(lawName(id))}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
+      }
+      $('#jumpSug').innerHTML = h;
+    };
+    inp.oninput = sug;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { const b = $('#jumpSug [data-goto]'); if (b) b.click(); } };
+    $('#sheetBody').onclick = (e) => { const g = e.target.closest('[data-goto]'); if (g) { go(g.dataset.goto); } };
+  };
+  $('#btnBack').onclick = () => {
+    if (depth > 0) history.back();
+    else go(curHash.startsWith('paper') ? 'exam' : 'laws', true);
+  };
+  $('#tabs').onclick = (e) => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    const t = b.dataset.tab;
+    if (t === 'laws' && curHash.startsWith('law/')) { go('laws'); return; }
+    go(t);
+  };
+
+  // ---------------- 搜尋 ----------------
+  let sIndex = null, sQuery = '';
+  async function loadSearchIndex() {
+    if (!sIndex) sIndex = (await getJSON('search-index.json')) || [];
+    return sIndex;
+  }
+  function showSearch(q) {
+    setTitle('搜尋');
+    sQuery = q || sQuery;
+    view.innerHTML = `<div class="sbox"><input id="sIn" type="search" placeholder="條號、題旨或條文關鍵字（空白分隔）" value="${esc(sQuery)}" autocomplete="off" enterkeyhint="search"></div><div id="sOut"></div>`;
+    const inp = $('#sIn');
+    let t = 0;
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { sQuery = inp.value.trim(); history.replaceState(null, '', '#search/' + encodeURIComponent(sQuery)); curHash = 'search/' + sQuery; doSearch(sQuery); }, 250); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); };
+    if (!sQuery) setTimeout(() => inp.focus(), 100);
+    doSearch(sQuery);
+  }
+  let fullLoaded = false;
+  async function doSearch(q) {
+    const out = $('#sOut'); if (!out) return;
+    if (!q) {
+      out.innerHTML = `<div class="hint">・輸入「民184」「刑法第271條」直接跳條<br>・輸入關鍵字搜尋條文題旨（全部 ${S.set.length} 部法規）<br>・條文全文搜尋：已載入的法規會一併搜尋；按下方按鈕可載入全部法規再搜尋（約 5 MB，載入後可離線）</div>`;
+      return;
+    }
+    let html = '';
+    const r = parseRef(q, null);
+    if (r && r.art && /\d|[一二三四五六七八九十]/.test(q)) html += `<div class="list"><button class="row" data-go="law/${r.lid}/${r.art}"><div class="main"><div class="nm">→ ${esc(lawName(r.lid))} 第 ${esc(r.art.replace('-', '之'))} 條</div></div><span class="chev">›</span></button></div>`;
+    const terms = q.split(/\s+/).filter(Boolean);
+    // 題旨搜尋
+    try {
+      const idx = await loadSearchIndex();
+      const hits = [];
+      for (const [lid, art, ti] of idx) {
+        if (!S.inSet.has(lid) || !ti) continue;
+        if (terms.every((t) => ti.includes(t))) { hits.push([lid, art, ti]); if (hits.length >= 60) break; }
+      }
+      if (hits.length) html += `<div class="sec-h">題旨（${hits.length >= 60 ? '60+' : hits.length}）</div><div class="list res">${hits.map(([lid, art, ti]) => `<button class="row" data-go="law/${lid}/${art}/${encodeURIComponent(q)}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${markText(esc(ti), q)}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
+    } catch (_) {}
+    // 全文搜尋（已載入的法規）
+    const loaded = [];
+    for (const id of S.set) { const p = cache.get(`laws/${id}.json`); if (p) loaded.push([id, p]); }
+    const full = [];
+    for (const [id, p] of loaded) {
+      let d; try { d = await p; } catch (_) { continue; }
+      for (const a of d.items || []) {
+        if (a.t !== 'A' || a.d) continue;
+        const c = a.c || '';
+        if (terms.every((t) => c.includes(t))) { full.push([id, a]); if (full.length >= 200) break; }
+      }
+      if (full.length >= 200) break;
+    }
+    if (q !== sQuery) return;
+    if (full.length) html += `<div class="sec-h">條文全文（${full.length >= 200 ? '200+' : full.length}，已搜尋 ${loaded.length}/${S.set.length} 部）</div><div class="list res">${full.map(([id, a]) => `<button class="row" data-go="law/${id}/${a.id}/${encodeURIComponent(q)}"><div class="main"><div class="nm">${esc(artLabel(id, a.id))}　<span style="font-weight:400;color:var(--mute);font-size:13px">${esc(a.ti || '')}</span></div><div class="snip">${markText(esc(snip(a.c, terms[0])), q)}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
+    else if (loaded.length) html += `<div class="hint">已載入的 ${loaded.length} 部法規條文中沒有符合的結果。</div>`;
+    if (!fullLoaded && loaded.length < S.set.length) html += `<button class="btn sec" id="btnLoadAll">載入全部 ${S.set.length} 部法規以全文搜尋</button>`;
+    if (!html) html = '<div class="empty">沒有結果</div>';
+    out.innerHTML = html;
+    const b = $('#btnLoadAll');
+    if (b) b.onclick = async () => {
+      b.disabled = true;
+      let n = 0;
+      await pool(S.set.map((id) => () => loadLaw(id).catch(() => null).then(() => { n++; b.textContent = `載入中… ${n}/${S.set.length}`; })), 4);
+      fullLoaded = true;
+      doSearch(sQuery);
+    };
+  }
+  function snip(c, t) {
+    c = (c || '').replace(/\n/g, ' ');
+    const i = Math.max(0, c.indexOf(t) - 20);
+    return (i ? '…' : '') + c.slice(i, i + 90);
+  }
+  async function pool(tasks, n) {
+    let i = 0;
+    const run = async () => { while (i < tasks.length) { const t = tasks[i++]; await t(); } };
+    await Promise.all(Array.from({ length: n }, run));
+  }
+
+  // ---------------- 考題 ----------------
+  let exIndex = null;
+  async function loadExIndex() { if (!exIndex) exIndex = (await getJSON('exams/index.json')) || []; return exIndex; }
+  function loadPaper(id) { return getJSON(`exams/${id}.json`); }
+  async function showExamList(f) {
+    setTitle('歷屆律師考題');
+    view.innerHTML = '<div class="loading">載入考題…</div>';
+    let idx; try { idx = await loadExIndex(); } catch (e) { view.innerHTML = '<div class="empty">考題尚未下載，離線時無法顯示。</div>'; return; }
+    const wrongN = Object.keys(U.wrong).length;
+    let html = `<div class="seg">${[['all', '全部'], ['1', '第一試選擇'], ['2', '第二試申論'], ['wrong', `錯題本 ${wrongN}`]].map(([k, t]) => `<button data-ef="${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    if (f === 'wrong') {
+      const keys = Object.keys(U.wrong).sort().reverse();
+      html += keys.length ? `<div class="list">${keys.map((k) => { const [pid, n] = k.split('#'); const m = idx.find((x) => x.id === pid); return `<button class="row" data-go="paper/${pid}/${n}"><div class="main"><div class="nm">${m ? m.roc + '年 ' : ''}第 ${n} 題</div><div class="sub">${esc(m ? m.subject : pid)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>` : '<div class="empty">還沒有錯題。第一試作答錯誤的題目會自動收進來。</div>';
+    } else {
+      const list = idx.filter((m) => f === 'all' || String(m.test) === f);
+      const years = [...new Set(list.map((m) => m.roc))].sort((a, b) => b - a);
+      years.forEach((y) => {
+        html += `<div class="sec-h">${y} 年</div><div class="list">${list.filter((m) => m.roc === y).map((m) => {
+          const done = Object.keys(U.ans).filter((k) => k.startsWith(m.id + '#')).length;
+          return `<button class="row" data-go="paper/${m.id}/1"><div class="main"><div class="nm" style="font-size:15px">${m.test === 1 ? '一試' : '二試'}・${esc(m.subject)}</div><div class="sub">${m.n} 題${m.test === 1 ? `・已答 ${done}` : ''}</div></div><span class="chev">›</span></button>`;
+        }).join('')}</div>`;
+      });
+    }
+    view.innerHTML = html;
+    view.querySelectorAll('[data-ef]').forEach((b) => { b.onclick = () => go('exam/' + b.dataset.ef, true); });
+    restoreScroll();
+  }
+  function qHTML(m, q, opts = {}) {
+    const k = `${m.id}#${q.n}`;
+    const my = U.ans[k];
+    const answered = !!my;
+    const optHTML = (q.o || []).map((o, i) => {
+      const L = 'ABCDE'[i];
+      let cls = '';
+      if (answered) { if (q.a && q.a.includes(L)) cls = 'ok'; else if (my === L) cls = 'ng'; }
+      return `<button class="opt ${cls}" data-pick="${L}" data-k="${k}"><b>${L}</b><span>${esc(o)}</span></button>`;
+    }).join('');
+    const refs = (q.refs || []).filter((r) => S.lawMap.has(r.split(':')[0]));
+    return `<div class="q-card" data-qk="${k}"><div class="q-meta"><span>${m.roc}年 ${m.test === 1 ? '一試' : '二試'}・第 ${q.n} 題${opts.showSubj ? '・' + esc(m.subject) : ''}</span>${answered && q.a ? `<span>${q.a.includes(my) ? '✅ 答對' : '❌ 答案 ' + esc(q.a)}</span>` : ''}</div>
+      <div class="q-txt">${esc(q.q)}</div>
+      ${optHTML ? `<div class="opts">${optHTML}</div>` : ''}
+      ${refs.length ? `<div class="q-refs">${refs.map((r) => { const [l, a] = r.split(':'); return `<button data-xr="${esc(r)}">${esc(artLabel(l, a))}</button>`; }).join('')}</div>` : ''}
+      ${answered && U.wrong[k] ? `<div class="q-refs"><button data-unwrong="${k}">從錯題本移除</button></div>` : ''}</div>`;
+  }
+  function pick(btn, m, q, redraw) {
+    const k = btn.dataset.k, L = btn.dataset.pick;
+    if (U.ans[k]) return;
+    U.ans[k] = L;
+    if (q.a && !q.a.includes(L)) U.wrong[k] = 1;
+    save();
+    redraw();
+  }
+  async function showPaper(pid, n) {
+    const idx = await loadExIndex().catch(() => []);
+    const m = idx.find((x) => x.id === pid);
+    if (!m) { go('exam', true); return; }
+    setTitle(`${m.roc}年 ${m.test === 1 ? '一試' : '二試'}`);
+    view.innerHTML = '<div class="loading">載入試題…</div>';
+    let p; try { p = await loadPaper(pid); } catch (e) { view.innerHTML = '<div class="empty">此份試題尚未下載。</div>'; return; }
+    const qs = p.qs || [];
+    n = Math.min(Math.max(1, n), qs.length);
+    const q = qs[n - 1];
+    const draw = () => {
+      const done = qs.filter((x) => U.ans[`${pid}#${x.n}`]);
+      const right = done.filter((x) => x.a && x.a.includes(U.ans[`${pid}#${x.n}`])).length;
+      view.innerHTML = `<div class="score">${esc(m.subject)}${m.test === 1 ? `　已答 ${done.length}/${qs.length}・答對 ${right}` : ''}</div>${qHTML(m, q)}
+        <div class="q-nav"><button data-qn="${n - 1}" ${n <= 1 ? 'disabled' : ''}>‹ 上一題</button><button data-qlist>${n}/${qs.length}</button><button class="pri" data-qn="${n + 1}" ${n >= qs.length ? 'disabled' : ''}>下一題 ›</button></div>`;
+    };
+    draw();
+    window.scrollTo(0, 0);
+    if (paperH) view.removeEventListener('click', paperH);
+    const h = paperH = (e) => {
+      const b = e.target.closest('[data-pick]'); if (b) { pick(b, m, q, draw); return; }
+      const nn = e.target.closest('[data-qn]'); if (nn && !nn.disabled) { go(`paper/${pid}/${nn.dataset.qn}`, true); return; }
+      const uw = e.target.closest('[data-unwrong]'); if (uw) { delete U.wrong[uw.dataset.unwrong]; save(); draw(); toast('已移除'); return; }
+      if (e.target.closest('[data-qlist]')) {
+        openSheet('選擇題號', `<div class="pad" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">${qs.map((x) => { const a = U.ans[`${pid}#${x.n}`]; const c = !a ? '' : (x.a && x.a.includes(a) ? 'ok' : 'ng'); return `<button class="opt ${c}" style="justify-content:center;padding:10px 0" data-gq="${x.n}">${x.n}</button>`; }).join('')}</div>`);
+        $('#sheetBody').onclick = (ev) => { const g = ev.target.closest('[data-gq]'); if (g) { hideSheet(); history.replaceState(null, '', '#paper/' + pid + '/' + g.dataset.gq); route(); } };
+      }
+    };
+    view.addEventListener('click', h);
+    // 左右滑換題
+    swipe(view, (dir) => { const t = n + dir; if (t >= 1 && t <= qs.length && curHash.startsWith('paper/')) go(`paper/${pid}/${t}`, true); });
+  }
+  let swipeOff = null, paperH = null;
+  function swipe(el, cb) {
+    if (swipeOff) swipeOff();
+    let x0 = null, y0 = null;
+    const s = (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; };
+    const en = (e) => {
+      if (x0 == null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 70 && Math.abs(dy) < 50) cb(dx < 0 ? 1 : -1);
+    };
+    el.addEventListener('touchstart', s, { passive: true });
+    el.addEventListener('touchend', en);
+    swipeOff = () => { el.removeEventListener('touchstart', s); el.removeEventListener('touchend', en); swipeOff = null; };
+  }
+  // 條文 → 考題
+  async function openArtExams(lid, a) {
+    const list = S.refs[artKey(lid, a.id)] || [];
+    openSheet(`📝 ${artLabel(lid, a.id)} 考題 ${list.length}`, '<div class="loading">載入考題…</div>');
+    try {
+      const idx = await loadExIndex();
+      const html = [];
+      for (const [pid, n] of list.slice(0, 40)) {
+        const m = idx.find((x) => x.id === pid); if (!m) continue;
+        const p = await loadPaper(pid); const q = (p.qs || []).find((x) => x.n === n); if (!q) continue;
+        html.push(qHTML(m, q, { showSubj: true }));
+      }
+      const draw = () => {
+        Promise.all(list.slice(0, 40).map(async ([pid, n]) => { const m = idx.find((x) => x.id === pid); const p = await loadPaper(pid); const q = (p.qs || []).find((x) => x.n === n); return m && q ? qHTML(m, q, { showSubj: true }) : ''; }))
+          .then((h) => { const st = $('#sheetBody').scrollTop; $('#sheetBody').innerHTML = h.join(''); $('#sheetBody').scrollTop = st; });
+      };
+      $('#sheetBody').innerHTML = html.join('') + (list.length > 40 ? `<div class="hint">僅列前 40 題</div>` : '');
+      $('#sheetBody').onclick = async (e) => {
+        const b = e.target.closest('[data-pick]');
+        if (b) { const [pid, n] = b.dataset.k.split('#'); const p = await loadPaper(pid); const q = p.qs.find((x) => x.n === +n); pick(b, null, q, draw); return; }
+        const x = e.target.closest('[data-xr]'); if (x) { const [l, t] = x.dataset.xr.split(':'); go(`law/${l}/${t}`); }
+        const uw = e.target.closest('[data-unwrong]'); if (uw) { delete U.wrong[uw.dataset.unwrong]; save(); draw(); }
+      };
+    } catch (e) { $('#sheetBody').innerHTML = '<div class="empty">考題尚未下載，離線時無法顯示。</div>'; }
+  }
+
+  // ---------------- 書籤／筆記／歷史 ----------------
+  function showMarks(f) {
+    setTitle('書籤與筆記');
+    const tabs = [['mark', `★ 書籤 ${Object.keys(U.marks).length}`], ['note', `✎ 筆記 ${Object.keys(U.notes).length}`], ['hist', '最近閱讀']];
+    let html = `<div class="seg">${tabs.map(([k, t]) => `<button data-go="marks/${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    const row = (k, sub) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(sub || '')}</div></div><span class="chev">›</span></button>`; };
+    let keys;
+    if (f === 'mark') {
+      keys = Object.entries(U.marks).sort((a, b) => b[1].t - a[1].t);
+      html += keys.length ? `<div class="list">${keys.map(([k, v]) => row(k, (v.ti ? v.ti + '｜' : '') + v.c)).join('')}</div>` : '<div class="empty">條文右上角 ☆ 可加入書籤</div>';
+    } else if (f === 'note') {
+      keys = Object.entries(U.notes);
+      html += keys.length ? `<div class="list">${keys.map(([k, v]) => row(k, v)).join('')}</div>` : '<div class="empty">條文下方「✎ 筆記」可寫筆記</div>';
+    } else {
+      html += U.hist.length ? `<div class="list">${U.hist.map((k) => row(k, '')).join('')}</div><button class="btn sec" id="clrHist">清除閱讀紀錄</button>` : '<div class="empty">尚無閱讀紀錄</div>';
+    }
+    view.innerHTML = html;
+    const c = $('#clrHist'); if (c) c.onclick = () => { U.hist = []; save(); showMarks('hist'); };
+    restoreScroll();
+  }
+
+  // ---------------- 設定與離線 ----------------
+  function showMore() {
+    setTitle('設定');
+    const seg = (key, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-set="${key}" data-v="${v}" class="${String(U.set[key]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    view.innerHTML = `
+      <div class="sec-h">閱讀</div>
+      <div class="list">
+        <div class="set-row"><span>字級</span>${seg('fs', [[15, '小'], [17, '中'], [19, '大'], [22, '特大']])}</div>
+        <div class="set-row"><span>主題</span>${seg('theme', [['light', '亮'], ['sepia', '米'], ['dark', '暗']])}</div>
+        <div class="set-row"><span>顯示題旨</span>${seg('ti', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>隱藏已廢止判例</span>${seg('hideAb', [[true, '隱藏'], [false, '顯示']])}</div>
+        <div class="set-row"><span>法規範圍</span>${seg('all', [[false, `國考 ${Array.from(S.cnt.keys()).filter((id) => S.lawMap.has(id)).length} 部`], [true, `全部 ${S.catalog.length} 部`]])}</div>
+      </div>
+      <div class="sec-h">離線下載（下載後無網路也能用）</div>
+      <div class="list" id="offList">
+        ${offRow('laws', '國考法典條文', '約 5 MB')}
+        ${offRow('exams', '歷屆律師考題', '約 7 MB')}
+        ${offRow('rul', '國考法典判解', '約 18 MB')}
+      </div>
+      <div class="hint" id="offInfo">　</div>
+      <button class="btn sec" id="btnClearOff">清除離線資料</button>
+      <div class="sec-h">安裝到主畫面</div>
+      <div class="hint">iPhone：Safari 開啟本頁 → 分享 → 加入主畫面。<br>Android：Chrome 選單 → 安裝應用程式／加到主畫面。</div>
+      <div class="sec-h">關於</div>
+      <div class="hint">六法全書・手機版 ${BUILD}・資料更新 ${esc(S.updateDate)}<br>與六法全書主程式共用同一份法規資料，主程式更新資料後，手機版會自動跟著更新（離線副本每 12 小時檢查一次）。<br>手機版的書籤、筆記、作答紀錄只存在本機，與主程式筆記分開。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
+    view.querySelectorAll('[data-set]').forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.set; let v = b.dataset.v;
+        v = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? +v : v;
+        U.set[k] = v; save(); applySet();
+        if (k === 'all') { computeSet(); curLaw = curLaw && S.inSet.has(curLaw.id) ? curLaw : null; }
+        if (k === 'ti' || k === 'fs') { /* CSS 處理 */ }
+        showMore();
+      };
+    });
+    view.querySelectorAll('[data-off]').forEach((b) => { b.onclick = () => download(b.dataset.off, b); });
+    $('#btnClearOff').onclick = clearOffline;
+    offStatus();
+  }
+  function offRow(k, t, s) { return `<div class="set-row"><div><div>${t}</div><div class="sub" style="font-size:12px;color:var(--mute)" id="off-${k}">${s}</div></div><button class="pill" style="font-size:14px;padding:6px 14px" data-off="${k}">下載</button></div>`; }
+  async function offUrls(k) {
+    if (k === 'laws') return ['index.json', 'taxonomy.json', 'search-index.json', 'issues.json', 'grand.json', 'exams/refs.json', ...S.set.map((id) => `laws/${id}.json`)];
+    if (k === 'exams') { const idx = await loadExIndex(); return ['exams/index.json', 'exams/refs.json', ...idx.map((m) => `exams/${m.id}.json`)]; }
+    if (k === 'rul') return S.set.filter((id) => (S.lawMap.get(id) || {}).rulingCount).map((id) => `rulings/${id}.json`);
+    return [];
+  }
+  async function download(k, btn) {
+    if (!navigator.serviceWorker || !navigator.serviceWorker.controller) { toast('離線功能需要以 https 開啟並重新整理一次'); return; }
+    const urls = await offUrls(k);
+    btn.disabled = true;
+    let n = 0, fail = 0;
+    const lab = $('#off-' + k);
+    await pool(urls.map((u) => async () => {
+      try { const r = await fetch(D + u); if (!r.ok) fail++; else await r.blob(); } catch (_) { fail++; }
+      n++; if (lab) lab.textContent = `下載中… ${n}/${urls.length}`;
+    }), 4);
+    btn.disabled = false;
+    toast(fail ? `完成，${fail} 個檔案失敗` : '下載完成');
+    offStatus();
+  }
+  function idbKeys() {
+    return new Promise((res) => {
+      try {
+        const r = indexedDB.open('sixlaws-m', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('files');
+        r.onsuccess = () => { try { const q = r.result.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); } catch (_) { res([]); } };
+        r.onerror = () => res([]);
+      } catch (_) { res([]); }
+    });
+  }
+  async function offStatus() {
+    const keys = new Set((await idbKeys()).map((k) => k.replace(/^.*?\/data\//, '')));
+    for (const k of ['laws', 'exams', 'rul']) {
+      const el = $('#off-' + k); if (!el) continue;
+      let urls; try { urls = await offUrls(k); } catch (_) { continue; }
+      const have = urls.filter((u) => keys.has(u)).length;
+      el.textContent = have >= urls.length ? `✅ 已下載（${urls.length} 檔）` : `${have}/${urls.length} 檔已離線・${{ laws: '約 5 MB', exams: '約 7 MB', rul: '約 18 MB' }[k]}`;
+    }
+    if (navigator.storage && navigator.storage.estimate) {
+      const e = await navigator.storage.estimate();
+      const info = $('#offInfo'); if (info) info.textContent = `本機已用 ${(e.usage / 1048576).toFixed(1)} MB`;
+    }
+  }
+  async function clearOffline() {
+    if (!confirm('清除手機版的離線資料？（書籤與筆記不會刪除）')) return;
+    await new Promise((res) => { const r = indexedDB.open('sixlaws-m', 1); r.onsuccess = () => { const tx = r.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = res; tx.onerror = res; }; r.onerror = res; });
+    toast('已清除'); offStatus();
+  }
+
+  // ---------------- 其他 ----------------
+  let toastT = 0;
+  function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  }
+  boot();
+})();

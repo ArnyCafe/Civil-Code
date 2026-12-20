@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="app-build" content="m1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="六法手機版">
+  <title>六法全書・手機版（國考法典）</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
+  <link rel="apple-touch-icon" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="./m.css">
+</head>
+<body>
+  <header class="top" id="top">
+    <button class="tb" id="btnBack" aria-label="返回" hidden>‹</button>
+    <div class="ttl" id="ttl">六法・國考</div>
+    <button class="tb" id="btnToc" aria-label="目錄" hidden>☰</button>
+    <button class="tb" id="btnJump" aria-label="跳條">#</button>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="laws" class="on"><span>📚</span>法典</button>
+    <button data-tab="search"><span>🔍</span>搜尋</button>
+    <button data-tab="exam"><span>📝</span>考題</button>
+    <button data-tab="marks"><span>★</span>書籤</button>
+    <button data-tab="more"><span>⚙︎</span>設定</button>
+  </nav>
+
+  <div class="sheet-mask" id="mask"></div>
+  <section class="sheet" id="sheet" aria-modal="true" role="dialog">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head"><b id="sheetTitle"></b><button class="tb" id="sheetClose" aria-label="關閉">✕</button></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./m.js"></script>
+</body>
+</html>
