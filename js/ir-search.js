@@ -1,7 +1,7 @@
 /* 函釋／判決查詢：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
  * entry: [type 0函釋/1判決/2解釋/3大法庭, yearCE, date, no, title, lawIdx, art, panel, text] */
 (function () {
-  const CHUNKS = 14;
+  const CHUNKS = 11;
   let cache = null;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
