@@ -367,9 +367,7 @@
       if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
       h += '<ol class="bk-notes fk-list">' + xs.map((x) => x.html).join('') + '</ol>';
     }
-    const ed = (index && index.edition) || '';
-    const rated = dd.notes.some((n) => n.st);
-    h += `<div class="bk-foot">來源：${esc(ed)}（使用者提供之掃描頁）。文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。${rated ? '★ 星等與 💡 問題意識為編者依考試及實務重要性評定，僅供閱讀排序參考，不代表裁判拘束力。' : ''}${dd.fk.length ? (sr.length ? '★ 星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。' : '') + '分科六法資料取自陳忠五主編《新學林分科六法・民法》（2018），粗體依原書標示，文字僅修正辨識錯字、保留原書用字。' : ''}</div></div>`;
+    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（民法總則之判例、裁判、決議，粗體依原書）（掃描頁）文字已盡量比對司法院官方全文校正；標「OCR」者為辨識原文。</div></div>`;
     return h;
   }
 
