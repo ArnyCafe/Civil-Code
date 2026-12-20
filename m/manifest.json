@@ -1,0 +1,17 @@
+{
+  "name": "六法全書・手機版（國考法典）",
+  "short_name": "六法手機版",
+  "description": "專為手機設計的國考法典：條文、題旨、判解、問題意識、歷屆律師考題，離線可用。與六法全書共用同一份資料。",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f4ef",
+  "theme_color": "#1e3a5f",
+  "icons": [
+    { "src": "../icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "../icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "../icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
