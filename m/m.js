@@ -7,9 +7,9 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm7';
+  const BUILD = 'm8';
   const D = '../data/';
-  const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
+  const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
   const TYPE = { CJ: '憲判', C: '釋字', G: '大法庭', J: '判例' };
   const ORDER = { CJ: 0, G: 1, C: 2, J: 3 };
@@ -28,20 +28,17 @@
   // 畫線資料與桌機版同格式：highlights{ "lawId:artId": [{id,start,end,text,color,note,updatedAt}] }，
   // start/end 為條文原文（a.c）字元位置，color 為桌機色票 id，日後可與桌機互通合併。
   U.set.hlCustom = Object.assign({ color: 'purple', label: '自訂' }, U.set.hlCustom || {});
+  // 色票共用大六法 js/palette.js（SixLawsPalette.COLORS）；小六法只在呈現層
+  // 選五色並覆寫意義標籤（橙定義/綠爭點/粉紅實務見解/黃重點/第五色自訂）。
+  const PAL = (window.SixLawsPalette && window.SixLawsPalette.COLORS) || [];
+  const palOf = (id) => PAL.find((c) => c.id === id) || { id, name: id, bg: '' };
   const HL_FIXED = [
-    { id: 'orange', name: '橙', label: '定義', bg: 'rgba(255,186,118,.55)' },
-    { id: 'green', name: '綠', label: '爭點', bg: 'rgba(144,224,160,.5)' },
-    { id: 'pink', name: '粉紅', label: '實務見解', bg: 'rgba(255,168,189,.55)' },
-    { id: 'yellow', name: '黃', label: '重點', bg: 'rgba(255,224,82,.55)' }
+    { ...palOf('orange'), name: '橙', label: '定義' },
+    { ...palOf('green'), name: '綠', label: '爭點' },
+    { ...palOf('pink'), name: '粉紅', label: '實務見解' },
+    { ...palOf('yellow'), name: '黃', label: '重點' }
   ];
-  const HL_EXTRA = [
-    { id: 'red', name: '紅', bg: 'rgba(255,122,110,.5)' },
-    { id: 'purple', name: '紫', bg: 'rgba(196,160,255,.52)' },
-    { id: 'blue', name: '藍', bg: 'rgba(142,202,255,.52)' },
-    { id: 'cyan', name: '青', bg: 'rgba(110,222,218,.5)' },
-    { id: 'lime', name: '黃綠', bg: 'rgba(205,235,107,.55)' },
-    { id: 'gray', name: '灰', bg: 'rgba(180,186,196,.52)' }
-  ];
+  const HL_EXTRA = ['red', 'purple', 'blue', 'cyan', 'lime', 'gray'].map((id) => ({ ...palOf(id) }));
   function hlColors() {
     const c = HL_EXTRA.find((x) => x.id === U.set.hlCustom.color) || HL_EXTRA[1];
     return [...HL_FIXED, { ...c, label: U.set.hlCustom.label || '自訂', custom: true }];
