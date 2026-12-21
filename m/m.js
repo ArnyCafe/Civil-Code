@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm12';
+  const BUILD = 'm13';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -878,11 +878,15 @@
       const isAb = (r) => r.ty === 'J' && /^廢/.test(r.no || '');
       const cnt = { all: list.length, imp: list.filter(isImp).length };
       list.forEach((r) => { cnt[r.ty] = (cnt[r.ty] || 0) + 1; });
-      const chips = [['all', '全部'], ['imp', '★重要'], ['CJ', '憲判'], ['C', '釋字'], ['G', '大法庭'], ['J', '判例']].filter(([k]) => cnt[k] || k === 'all')
+      cnt.XS = (cnt.C || 0) + (cnt.CJ || 0); // 憲釋合併：釋字＋憲判同列（與大六法一致），資料/掛載不動
+      const chips = [['all', '全部'], ['imp', '★重要'], ['XS', '憲釋'], ['G', '大法庭'], ['J', '判例']].filter(([k]) => cnt[k] || k === 'all')
         .map(([k, t]) => `<button data-rf="${k}" class="${rulFilter === k ? 'on' : ''}">${t} ${cnt[k] || 0}</button>`).join('');
-      const items = list.filter((r) => rulFilter === 'all' || (rulFilter === 'imp' ? isImp(r) : r.ty === rulFilter))
+      const noNum = (r) => { const m = String(r.no || r.short || '').match(/(\d+)\s*號/); return m ? +m[1] : 0; };
+      const items = list.filter((r) => rulFilter === 'all' || (rulFilter === 'imp' ? isImp(r) : rulFilter === 'XS' ? (r.ty === 'C' || r.ty === 'CJ') : r.ty === rulFilter))
         .filter((r) => !(U.set.hideAb && isAb(r) && rulFilter !== 'J'))
-        .sort((x, y) => (isImp(y) - isImp(x)) || (ORDER[x.ty] - ORDER[y.ty]));
+        .sort((x, y) => rulFilter === 'XS'
+          ? ((x.ty === 'C' ? 0 : 1) - (y.ty === 'C' ? 0 : 1)) || (x.ty === 'C' ? noNum(x) - noNum(y) : String(x.date || x.no || '').localeCompare(String(y.date || y.no || '')))
+          : (isImp(y) - isImp(x)) || (ORDER[x.ty] - ORDER[y.ty]));
       const hidden = U.set.hideAb ? list.filter(isAb).length : 0;
       $('#sheetBody').innerHTML = `<div class="seg">${chips}</div>` + (items.map(rulingHTML).join('') || '<div class="empty">沒有符合的判解</div>') + (hidden && rulFilter !== 'J' ? `<div class="hint">已隱藏 ${hidden} 則已廢止判例（設定可改）</div>` : '');
       $('#sheetBody').scrollTop = 0;
@@ -1680,7 +1684,7 @@
   };
   window.SixLawsBook = window.SixLawsBook || { loadLaw: (lid) => getJSON(`book/${lid}.json`) };
   window.SixLawsStudy = window.SixLawsStudy || { loadRulings: (lid) => getJSON(`rulings/${lid}.json`), loadGrand: () => getJSON('grand.json') };
-  const IR_TAG = ['🏛 函釋', '⚖️ 判決', '📜 釋字', '🏛️ 大法庭', '⚖ 裁決', '📝 考題'];
+  const IR_TAG = ['🏛 函釋', '⚖️ 判決', '📜 憲釋', '🏛️ 大法庭', '⚖ 裁決', '📝 考題'];
   const IR = { kw: '', y1: '', y2: '', type: 'all', cat: '', res: null, shown: 0 };
   function showIr() {
     if (sQuery) IR.kw = sQuery;
@@ -1691,10 +1695,10 @@
       <input id="irY1" inputmode="numeric" placeholder="起年（民國或西元）" value="${esc(IR.y1)}">
       <input id="irY2" inputmode="numeric" placeholder="訖年" value="${esc(IR.y2)}">
       <select id="irCat"><option value="">全部科別</option>${cats.map((c) => `<option${IR.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '釋字・憲判'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決'], ['5', '考題']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '憲釋（釋字・憲判）'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決'], ['5', '考題']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <input id="irKw" class="full" type="search" enterkeyhint="search" placeholder="關鍵字（空白分隔，可空白）" value="${esc(IR.kw)}">
       <button id="irGo">查詢</button></div>
-      <div class="ir-presets"><span>判解：</span><button data-irpreset="2">釋字・憲判</button><button data-irpreset="3">大法庭</button><button data-irpreset="judge2012">判決（2012年後）</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、釋字、大法庭、不當勞動行為裁決與考題；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
+      <div class="ir-presets"><span>判解：</span><button data-irpreset="2">憲釋</button><button data-irpreset="3">大法庭</button><button data-irpreset="judge2012">判決（2012年後）</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、憲釋、大法庭、不當勞動行為裁決與考題；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
     $('#irGo').onclick = runIr;
     view.querySelectorAll('[data-irpreset]').forEach((b) => { b.onclick = () => {
       if (b.dataset.irpreset === 'judge2012') { $('#irTy').value = '1'; $('#irY1').value = '2012'; $('#irY2').value = '9999'; }
