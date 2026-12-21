@@ -40,8 +40,12 @@
     var f = (featured && featured.items) || [];
     html += '<div class="news-src">精選判決（' + f.length + '）</div>';
     html += f.length ? f.map(function (i) {
-      return '<a class="news-item" href="' + esc(i.url || '#') + '" target="_blank" rel="noopener"><span class="news-date">' + esc(i.caseNo || '') +
-        '</span><span class="news-title">' + esc(i.title || '') + '</span>' + (i.gist ? '<span class="news-sum">' + esc(i.gist) + '</span>' : '') + '</a>';
+      var inner = '<span class="news-date">' + esc(i.date || '') + '</span><span class="news-title">' +
+        esc([i.court, i.caseNo, i.title].filter(Boolean).join(' ')) + '</span>' +
+        (i.gist ? '<span class="news-sum">' + esc(i.gist) + '</span>' : '') +
+        (i.arts ? '<span class="news-sum">相關條文：' + esc(i.arts) + '</span>' : '');
+      return i.url ? '<a class="news-item" href="' + esc(i.url) + '" target="_blank" rel="noopener">' + inner + '</a>'
+        : '<div class="news-item">' + inner + '</div>';
     }).join('') : '<div class="news-err">尚無精選判決；提供判決（標題、案號、要旨、連結）後加入 data/featured.json 即顯示。</div>';
     return html;
   }
