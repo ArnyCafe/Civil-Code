@@ -12,6 +12,10 @@
   const Attach = window.SixLawsAttach;
   const Draw = window.SixLawsDraw;
   const MindMap = window.SixLawsMindMap;
+  // 勞動六法（/labor/）：同一程式、同一資料，勞動篩選呈現層（js/labor-laws.js）
+  const IS_LABOR = window.__EDITION__ === 'labor';
+  const LaborSel = window.SixLawsLabor || { isLaborLaw: () => false };
+  const inScope = (law) => !IS_LABOR || LaborSel.isLaborLaw(law);
 
   // 十色螢光筆：名稱（代表意義）可於設定中自訂
   const COLOR_META = new Proxy({}, {
@@ -279,6 +283,7 @@
       if (par) app.catalog.splice(app.catalog.indexOf(par) + 1, 0, nl); else app.catalog.push(nl);
     }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
+    app.laborSet = new Set(app.catalog.filter((l) => LaborSel.isLaborLaw(l)).map((l) => l.id));
     try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
     app.searchIndex = searchIdx || [];
     for (const row of app.searchIndex) {
@@ -307,7 +312,7 @@
       return;
     }
     const settings = Storage.getSettings();
-    const startLaw = app.lawMap.has(settings.lastLawId) ? settings.lastLawId : app.catalog[0].id;
+    const startLaw = (app.lawMap.has(settings.lastLawId) && (!IS_LABOR || app.laborSet.has(settings.lastLawId))) ? settings.lastLawId : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
     await openLaw(startLaw, settings.lastArtId);
   }
 
@@ -597,8 +602,8 @@
     try { localStorage.setItem('sixlaws_pinnedLaws', JSON.stringify(a)); } catch (_) {}
   }
   function quickSectionsHTML() {
-    const pinned = navList('sixlaws_pinnedLaws');
-    const recent = navList('sixlaws_recentLaws').filter((id) => !pinned.includes(id)).slice(0, 5);
+    const pinned = navList('sixlaws_pinnedLaws').filter((id) => !IS_LABOR || app.laborSet.has(id));
+    const recent = navList('sixlaws_recentLaws').filter((id) => !pinned.includes(id) && (!IS_LABOR || app.laborSet.has(id))).slice(0, 5);
     if (!pinned.length && !recent.length) return '';
     const sec = (key, name, ids) => {
       if (!ids.length) return '';
@@ -711,6 +716,13 @@
   function renderLawsList() {
     const tx = taxonomy();
     const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
+    if (IS_LABOR) {
+      _pinCache = null;
+      renderLawsListByCategory(app.laborSet);
+      if (!q0) elSidebarBody.insertAdjacentHTML('afterbegin',
+        `<div class="eink-scope">勞動六法：自大六法選出勞動法相關法規 ${app.laborSet.size} 部（共收錄 ${app.catalog.length} 部），介面與資料與大六法相同。</div>` + quickSectionsHTML());
+      return;
+    }
     if (isEink() && !app.einkShowAll) { _pinCache = null; renderEinkLawsList(); return; }
     _pinCache = null;
     if (tx && !q0) { elSidebarBody.innerHTML = quickSectionsHTML() + renderTaxonomyTree(tx) + '<a class="tx-fanli" href="docs/fanli.html">📖 凡例・分類總覽</a>' + `<div class="tx-cutoff">${Engine.escapeHTML((document.querySelector('meta[name="app-build"]') || {}).content || '')}・法規收錄至民國 ${Engine.escapeHTML(dataCutoff())}<br>括號內為各法最後修正／公布日期</div>`; return; }
@@ -2678,8 +2690,8 @@
     if (!q) {
       // Scope guide: the four search boxes differ only by range.
       elSearchDropdown.innerHTML = `
-        <div class="search-group-title">🌐 全法典速查（這個框）</div>
-        <div class="search-item-snippet" style="padding:2px 12px 8px;">民184 直接跳條、釋字748 查判解、關鍵字搜全部 ${app.catalog.length} 部法典的主旨與全文</div>
+        <div class="search-group-title">${IS_LABOR ? '🌐 勞動六法速查（這個框）' : '🌐 全法典速查（這個框）'}</div>
+        <div class="search-item-snippet" style="padding:2px 12px 8px;">民184 直接跳條、釋字748 查判解、關鍵字搜${IS_LABOR ? '勞動六法 ' + app.laborSet.size : '全部 ' + app.catalog.length} 部法典的主旨與全文</div>
         <div class="search-group-title">其他搜尋框的範圍</div>
         <div class="search-item-snippet" style="padding:2px 12px 4px;">📚 左側「找法規」：只篩法規名稱／簡稱</div>
         <div class="search-item-snippet" style="padding:2px 12px 4px;">🔎 條文上方「只篩本法條文」：只顯示目前這部法符合關鍵字的條文</div>
@@ -2695,7 +2707,7 @@
 
     // 1. Direct shorthand jump (e.g. "民184", "刑訴95", "191-3")
     const sh = Engine.parseShorthand(q, app.catalog);
-    if (sh) {
+    if (sh && (!IS_LABOR || app.laborSet.has(sh.lawId))) {
       const ti = getDisplayTitle(sh.lawId, sh.artId);
       sections.push(`
         <div class="search-group-title">⚡ 條號速跳</div>
@@ -2726,7 +2738,7 @@
         const slot = $('rulingSearchSlot');
         if (!slot || elOmniSearch.value.trim() !== q) return;
         const nq = q.replace(/\s/g, '').replace(/^釋字?/, '釋字第').replace(/第第/, '第');
-        const hits = idx.filter((r) => r[0].replace(/\s/g, '').includes(nq) || r[0].replace(/\s/g, '').includes(q.replace(/\s/g, ''))).slice(0, 12);
+        const hits = idx.filter((r) => (!IS_LABOR || app.laborSet.has(r[2])) && (r[0].replace(/\s/g, '').includes(nq) || r[0].replace(/\s/g, '').includes(q.replace(/\s/g, '')))).slice(0, 12);
         slot.innerHTML = hits.length ? '<div class="search-group-title">⚖️ 判解字號（相關條文）</div>' + hits.map((r) => {
           const law = app.lawMap.get(r[2]);
           const tm = Study.TYPE_META[r[1]] || {};
@@ -2738,7 +2750,7 @@
     }
 
     // 2. Law name / alias matches
-    const lawHits = app.catalog.filter((l) =>
+    const lawHits = app.catalog.filter((l) => inScope(l) &&
       Engine.matchesMultiQuery(`${l.name} ${(l.shorts || []).join(' ')} ${l.note || ''}`, parsedQ)
     ).slice(0, 6);
     if (lawHits.length) {
@@ -2758,6 +2770,7 @@
       const titleHits = [];
       for (let i = 0; i < app.searchIndex.length; i++) {
         const [lid, aid, ti] = app.searchIndex[i];
+        if (IS_LABOR && !app.laborSet.has(lid)) continue;
         const effTi = Storage.getCustomTitle(`${lid}:${aid}`) || ti;
         const ln = (app.lawMap.get(lid) && app.lawMap.get(lid).name) || lid;
         if (effTi && Engine.matchesMultiQuery(`${ln} 第${aid}條 ${effTi}`, parsedQ)) {
@@ -2809,7 +2822,7 @@
       // 5. Button to run deep multi-keyword full-text search across ALL 56 laws
       sections.push(`
         <div style="padding:8px 12px;text-align:center;background:var(--bg-subtle);">
-          <button class="btn-secondary" id="btnDeepFullText" style="width:100%;">🔎 在全部 ${app.catalog.length} 部法典內文搜尋「${Engine.escapeHTML(q)}」</button>
+          <button class="btn-secondary" id="btnDeepFullText" style="width:100%;">🔎 在${IS_LABOR ? '勞動六法 ' + app.laborSet.size : '全部 ' + app.catalog.length} 部法典內文搜尋「${Engine.escapeHTML(q)}」</button>
         </div>
       `);
     }
@@ -2831,6 +2844,7 @@
     elSearchDropdown.innerHTML = '<div class="empty-hint" style="padding:20px;">正在多關鍵字檢索全部法典全文...</div>';
     const hits = [];
     for (const lawMeta of app.catalog) {
+      if (!inScope(lawMeta)) continue;
       const law = await Engine.loadLaw(lawMeta.id);
       for (const art of law._artList) {
         if (art.d) continue;
@@ -2849,7 +2863,7 @@
       elSearchDropdown.innerHTML = `<div class="empty-hint" style="padding:20px;">全部法典內文均無同時符合「${Engine.escapeHTML(q)}」的條文</div>`;
       return;
     }
-    elSearchDropdown.innerHTML = `<div class="search-group-title">🌐 全 ${app.catalog.length} 部法典多關鍵字全文符合（顯示前 ${hits.length} 條）</div>` + hits.map(([lid, ln, aid, ti, snip]) => `
+    elSearchDropdown.innerHTML = `<div class="search-group-title">🌐 ${IS_LABOR ? '勞動六法' : '全'} ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法典多關鍵字全文符合（顯示前 ${hits.length} 條）</div>` + hits.map(([lid, ln, aid, ti, snip]) => `
       <button class="search-item" data-search-go="${lid}:${aid}">
         <div class="search-item-head">
           <span class="search-item-law">${Engine.escapeHTML(ln)} 第 ${Engine.escapeHTML(aid)} 條</span>
@@ -4998,7 +5012,9 @@
     currentLawId: () => (app.currentLaw ? app.currentLaw.id : null),
     openLaw: (lid, aid) => openLaw(lid, aid),
     lawName: (lid) => ((app.lawMap.get(lid) || {}).name || lid),
-    catalog: () => app.catalog
+    catalog: () => app.catalog,
+    edition: () => (IS_LABOR ? 'labor' : 'full'),
+    laborSet: () => app.laborSet
   };
 
   init();

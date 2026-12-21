@@ -80,10 +80,26 @@
     if (!lawCat.map || lawCat.n !== cat.length) { lawCat.map = new Map(cat.map((l) => [l.id, l.category || ''])); lawCat.n = cat.length; }
     return lawCat.map.get(lid) || '';
   }
+  // 勞動六法（/labor/）：查詢範圍限勞動法規（js/labor-laws.js 共用選擇）；
+  // 考題以相關條文含勞動法規者計，裁決本即勞動全收。
+  const IS_LABOR = window.__EDITION__ === 'labor';
+  function inLaborScope(data, e) {
+    if (!IS_LABOR) return true;
+    const L = window.SixLawsLabor;
+    if (!L) return true;
+    const law = data.laws[e[5]] || ['', ''];
+    if (L.isLaborId(law[0], lawCat(law[0]))) return true;
+    if (e[0] === 5 && e[12]) return e[12].split(',').some((r) => {
+      const lid = r.split(':')[0];
+      return L.isLaborId(lid, lawCat(lid));
+    });
+    return false;
+  }
   function search(data, { kw, y1, y2, type, cat }) {
     const words = String(kw || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     return data.e.filter((e) => {
       if (!firstKeepOk(data, e)) return false;
+      if (!inLaborScope(data, e)) return false;
       if (type !== 'all' && e[0] !== Number(type)) return false;
       if (y1 && (!e[1] || e[1] < y1)) return false;
       if (y2 && (!e[1] || e[1] > y2)) return false;
@@ -146,7 +162,7 @@
       const sel = $('irCat');
       if (!sel) return;
       const cats = [...sel.options].map((o) => o.value).filter(Boolean);
-      for (const l of data.laws) { const c = lawCat(l[0]); if (c && !cats.includes(c)) cats.push(c); }
+      for (const l of data.laws) { const c = lawCat(l[0]); if (c && !cats.includes(c) && (!IS_LABOR || (window.SixLawsLabor && window.SixLawsLabor.CATEGORIES.includes(c)))) cats.push(c); }
       const order = ((window.SixLawsApp && window.SixLawsApp.catalog && window.SixLawsApp.catalog()) || []).map((l) => l.category);
       cats.sort((a, b) => order.indexOf(a) - order.indexOf(b));
       const cur = sel.value;
