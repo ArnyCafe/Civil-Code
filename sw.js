@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-shell-v154';
+const CACHE_NAME = 'six-laws-shell-v155';
 // Law data lives in a version-independent cache so app updates do not
 // wipe a completed "cache all laws" download (~50 MB).
 const DATA_CACHE = 'six-laws-data';
@@ -18,6 +18,8 @@ const APP_SHELL = [
   './js/labor-laws.js',
   './js/edition-switch.js',
   './js/news.js',
+  './data/news.json',
+  './data/featured.json',
   './labor/index.html',
   './labor/manifest.json',
   './labor/icon.svg',
@@ -96,6 +98,22 @@ self.addEventListener('fetch', (event) => {
   // Never cache local sync API
   if (url.pathname.startsWith('/api/')) return;
 
+  // 新訊資料：永遠連網取最新（no-cache），以正規網址（去 query）存/讀快取，
+  // cache-bust 重試的 ?t= 不會污染快取；離線才用最後成功的一份。
+  if (/\/(data\/(news|featured)\.json)$/.test(url.pathname)) {
+    const canonical = url.origin + url.pathname;
+    event.respondWith(
+      fetch(canonical, { cache: 'no-cache' }).then((resp) => {
+        if (resp && resp.status === 200) {
+          const clone = resp.clone();
+          caches.open(DATA_CACHE).then((cache) => cache.put(canonical, clone));
+        }
+        return resp;
+      }).catch(() => caches.match(canonical, { ignoreSearch: true }).then((r) => r || Response.error()))
+    );
+    return;
+  }
+
   const isAppCode = url.pathname.endsWith('/') || /\.(html|css|js|json)$/i.test(url.pathname);
 
   if (isAppCode) {
@@ -108,7 +126,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(target).then((cache) => cache.put(req, clone));
         }
         return resp;
-      }).catch(() => caches.match(req))
+      }).catch(() => caches.match(req).then((r) => r || Response.error()))
     );
     return;
   }
@@ -123,7 +141,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(target).then((cache) => cache.put(req, clone));
         }
         return resp;
-      }).catch(() => cached);
+      }).catch(() => cached || Response.error());
     })
   );
 });

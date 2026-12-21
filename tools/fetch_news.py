@@ -3,8 +3,8 @@
 來源：勞動部新聞公告、全國法規資料庫最新訊息、法務部新聞發布、法源法律新聞（勞動關鍵字）。
 用法：python3 tools/fetch_news.py
 抓取失敗的來源保留舊資料並在 sources 註記 error，不空白假裝最新。
-精選判決 data/featured.json 由用戶提供後人工加入，本工具不更動。
-news.json 中 manual=true 的項目（如法源新聞用戶提供全文、聯合新聞網用戶提供連結）重抓時保留並置前，同標題自動抓取項目去重；不在自動抓取清單的 manual 來源（如 udn）整組保留。
+精選判決 data/featured.json 人工加入，本工具不更動。
+news.json 中 manual=true 的項目（如法源新聞全文、聯合新聞網連結）重抓時保留並置前，同標題自動抓取項目去重；不在自動抓取清單的 manual 來源（如 udn）整組保留。
 """
 import json, re, sys, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
@@ -116,7 +116,7 @@ def lawbank():
         title = re.sub(r'\(\d{4}-\d{2}-\d{2}\)\s*$', '', title)
         out.append({'title': title, 'date': date, 'url': href, 'summary': ''})
         if len(out) >= 15: break
-    if not out: raise RuntimeError('法源清單頁未取得勞動相關標題（可能需授權或版面變更），請用戶提供')
+    if not out: raise RuntimeError('法源清單頁未取得勞動相關標題（可能需授權或版面變更）')
     return out
 
 SOURCES = [
@@ -157,7 +157,7 @@ def main():
             sources.append({'id': sid, 'name': prev.get('name', sid), 'fetchedAt': prev.get('fetchedAt', ''),
                             'error': prev.get('error', ''), 'items': manual[sid]})
     data = {'updatedAt': now, 'sources': sources,
-            'featuredNote': '精選判決由用戶提供後加入 data/featured.json（title/caseNo/gist/url），目前留空。'}
+            'featuredNote': '精選判決人工加入 data/featured.json（title/caseNo/gist/url），目前留空。'}
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     print('wrote', OUT)
 
