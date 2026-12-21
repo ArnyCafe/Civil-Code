@@ -1,13 +1,13 @@
-/* 六法全書・手機版：只為手機設計（單欄、底部分頁、底部面板） */
+/* 考用可筆記小六法：只為手機設計（單欄、底部分頁、底部面板） */
 :root {
   --bg: #f6f4ef; --card: #fff; --fg: #1d232b; --mute: #6b7480; --line: #e3dfd6;
-  --pri: #1e3a5f; --pri2: #2f5d8f; --acc: #b5532a; --hl: #fff2a8; --ok: #2e7d4f; --ng: #c0392b;
+  --pri: #8f2a20; --pri2: #b23a2e; --acc: #b5532a; --hl: #fff2a8; --ok: #2e7d4f; --ng: #c0392b;
   --fs: 17px; --top: 48px; --tabs: 56px;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
 html[data-theme="dark"] {
   --bg: #121417; --card: #1c1f24; --fg: #e4e6ea; --mute: #9aa3ad; --line: #2c3037;
-  --pri: #8fb4e3; --pri2: #a9c6ec; --acc: #e39a6f; --hl: #5a4d12; --ok: #5cc48a; --ng: #ef6b5d;
+  --pri: #e8a08f; --pri2: #f0b8a6; --acc: #e39a6f; --hl: #5a4d12; --ok: #5cc48a; --ng: #ef6b5d;
 }
 html[data-theme="sepia"] {
   --bg: #efe6d2; --card: #f8f1e1; --fg: #3b2f22; --mute: #7d6c58; --line: #ddd0b6;
@@ -31,7 +31,7 @@ a { color: var(--pri2); }
   display: flex; align-items: center; gap: 2px;
   background: var(--pri); color: #fff;
 }
-html[data-theme="dark"] .top { background: #1a2433; color: var(--fg); }
+html[data-theme="dark"] .top { background: #3a1a14; color: var(--fg); }
 .ttl { flex: 1; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
 .tb { min-width: 44px; height: 44px; font-size: 22px; line-height: 44px; text-align: center; border-radius: 10px; }
 .tb:active { background: rgba(255,255,255,.15); }

@@ -1,4 +1,4 @@
-# 六法全書・手機版（國考法典）
+# 考用可筆記小六法（手機版）
 
 專為手機設計的獨立程式，網址：`https://arnycafe.github.io/Civil-Code/m/`
 
