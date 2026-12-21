@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm6';
+  const BUILD = 'm7';
   const D = '../data/';
   const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   const LS = 'sixlaws_mobile_v1';
@@ -19,9 +19,9 @@
   const view = $('#view');
 
   // ---------------- 使用者資料 ----------------
-  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
-  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
+  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
   // 螢光筆五色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點，
   // 第五色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
@@ -60,7 +60,7 @@
     h.dataset.theme = U.set.theme;
     h.style.setProperty('--fs', U.set.fs + 'px');
     h.classList.toggle('no-ti', !U.set.ti);
-    const tc = { light: '#1e3a5f', dark: '#1a2433', sepia: '#6a4a24' }[U.set.theme];
+    const tc = { light: '#8f2a20', dark: '#3a1a14', sepia: '#6a4a24' }[U.set.theme];
     $('meta[name="theme-color"]').setAttribute('content', tc);
   }
   applySet();
@@ -94,13 +94,17 @@
     }
     // 背景載入問題意識與大法庭（小檔）
     getJSON('issues.json').then((d) => { S.issues = d || {}; }).catch(() => { S.issues = {}; });
-    getJSON('stars.json').then((d) => { S.stars = d || {}; if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); } }).catch(() => { S.stars = {}; });
+    getJSON('stars.json').then((d) => { S.stars = d || {}; if (curHash === 'more') showMore(); if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); } }).catch(() => { S.stars = {}; });
     if (window.SixLawsUflb) SixLawsUflb.load().then(() => { S.uflbReady = true; if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); } }).catch(() => {});
     getJSON('grand.json').then((g) => {
       const by = {};
       (g || []).forEach((r) => (r.arts || []).forEach((k) => { (by[k] = by[k] || []).push(r); }));
       S.grandBy = by;
     }).catch(() => { S.grandBy = {}; });
+    fetch('../index.html', { cache: 'no-cache' }).then((r) => r.text()).then((h) => {
+      const m = h.match(/app-build" content="([^"]+)"/);
+      if (m) { S.desktopBuild = m[1]; if (curHash === 'more') showMore(); }
+    }).catch(() => {});
     route();
   }
   function computeSet() {
@@ -184,7 +188,7 @@
     if (tab === 'search') return showSearch(a || '');
     if (tab === 'exam') return showExamList(a || 'all');
     if (tab === 'paper') return showPaper(a, +b || 1);
-    if (tab === 'marks') return showMarks(a || 'mark');
+    if (tab === 'marks') return showMarks(a || 'mark', b || '');
     if (tab === 'more') return showMore();
     if (tab === 'ir') return showIr();
     return showLaws();
@@ -199,10 +203,71 @@
     return `<button class="row" data-go="law/${id}"><div class="main"><div class="nm">${esc(l.name)}${n >= 30 ? '<span class="pill hot">常考</span>' : ''}</div><div class="sub">${esc((l.shorts || []).slice(0, 2).join('・'))}${l.modifiedDate ? '　' + fmtDate(l.modifiedDate) : ''}</div></div><span class="cnt">${n ? '📝' + n : ''}</span><span class="chev">›</span></button>`;
   }
   function fmtDate(d) { d = String(d); return d.length === 8 ? `${+d.slice(0, 4) - 1911}.${d.slice(4, 6)}.${d.slice(6)}` : d; }
+
+  // ---------------- 續讀首頁／備份狀態（v141） ----------------
+  function fmtTime(ts) {
+    if (!ts) return '尚無';
+    const d = new Date(ts), p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  // 備份狀態：以本機實際匯出時間為準；未備份筆數＝上次匯出/匯入（取較新者為同步點）
+  // 之後新增或修改的筆記＋畫線。匯入舊備份不倒退匯出時間。
+  function backupState() {
+    const ex = (U.backup && U.backup.exportedAt) || 0;
+    const im = (U.backup && U.backup.importedAt) || 0;
+    const base = Math.max(ex, im);
+    let n = 0;
+    Object.entries(U.notes).forEach(([k]) => { if ((U.noteAt[k] || 0) > base) n++; });
+    Object.values(U.highlights).forEach((v) => v.forEach((h) => { if ((h.updatedAt || 0) > base) n++; }));
+    return { exportedAt: ex, importedAt: im, unbacked: n };
+  }
+  function backupStatusText() {
+    const s = backupState();
+    return `上次備份（匯出）：${fmtTime(s.exportedAt)}${s.importedAt ? `・上次匯入：${fmtTime(s.importedAt)}` : ''}・未備份 ${s.unbacked} 筆（筆記＋畫線）`;
+  }
+  function recentItems(limit) {
+    const items = [];
+    Object.entries(U.highlights).forEach(([k, v]) => v.forEach((h) => items.push({ k, t: h.updatedAt || 0, kind: 'hl', h })));
+    Object.entries(U.notes).forEach(([k, v]) => items.push({ k, t: U.noteAt[k] || 0, kind: 'note', text: v }));
+    return items.sort((a, b) => b.t - a.t).slice(0, limit);
+  }
+  function homeHTML() {
+    const last = (U.lastRead && U.lastRead.k) || U.hist[0] || '';
+    const [llid, lart] = last.split(':');
+    const impN = Object.values(U.flags).filter((f) => f.imp).length;
+    const weakN = Object.values(U.flags).filter((f) => f.weak).length;
+    const hlN = Object.values(U.highlights).reduce((n, v) => n + v.length, 0);
+    const bs = backupState();
+    let html = '<div class="sec-h">續讀與複習</div><div class="list">';
+    html += (llid && S.lawMap.has(llid))
+      ? `<button class="row" data-go="law/${llid}/${lart}"><div class="main"><div class="nm">▶ 續讀 ${esc(artLabel(llid, lart))}</div><div class="sub">${esc(lawName(llid))}${U.lastRead && U.lastRead.t ? '・' + fmtTime(U.lastRead.t) : ''}</div></div><span class="chev">›</span></button>`
+      : '<div class="row"><div class="main"><div class="nm">▶ 續讀</div><div class="sub">尚無閱讀紀錄，點下方法規開始</div></div></div>';
+    html += '</div><div class="home-grid">'
+      + `<button class="home-card" data-go="marks/imp"><span class="home-num">${impN}</span><span>★ 重要</span></button>`
+      + `<button class="home-card" data-go="marks/weak"><span class="home-num">${weakN}</span><span>不熟</span></button>`
+      + `<button class="home-card" data-go="marks/hl"><span class="home-num">${hlN}</span><span>🖍 五色複習</span></button>`
+      + `<button class="home-card" data-go="more"><span class="home-num">${bs.unbacked}</span><span>未備份筆數</span></button>`
+      + '</div>';
+    html += `<div class="hint" style="padding-top:2px">${esc(backupStatusText())}</div>`;
+    const rec = recentItems(3);
+    if (rec.length) {
+      html += '<div class="sec-h">最近畫線／筆記</div><div class="list">' + rec.map((it) => {
+        const [lid, art] = it.k.split(':');
+        if (!S.lawMap.has(lid)) return '';
+        if (it.kind === 'hl') {
+          const meta = hlColors().find((c) => c.id === it.h.color) || {};
+          return `<button class="row" data-go="law/${lid}/${art}/hl:${esc(it.h.id)}"><div class="main"><div class="nm">${esc(artLabel(lid, art))} <span class="hl-chip" style="background:${meta.bg || ''}">${esc(hlLabel(it.h.color))}</span></div><div class="sub">${esc(it.h.text)}</div></div><span class="chev">›</span></button>`;
+        }
+        return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))} <span class="hl-chip">✎ 筆記</span></div><div class="sub">${esc(it.text)}</div></div><span class="chev">›</span></button>`;
+      }).join('') + '</div>';
+    }
+    return html;
+  }
   function showLaws() {
     setTitle(U.set.all ? '考用・全部法規' : '考用小六法');
     const sort = U.set.lawSort;
-    let html = `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button><button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button><button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
+    let html = homeHTML();
+    html += `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button><button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button><button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
     const recent = U.hist.slice(0, 3);
     if (recent.length && sort === 'cat') {
       html += `<div class="sec-h">最近閱讀</div><div class="list">${recent.map((k) => { const [lid, art] = k.split(':'); return S.lawMap.has(lid) ? `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div></div><span class="chev">›</span></button>` : ''; }).join('')}</div>`;
@@ -374,10 +439,14 @@
     if (art) {
       const el = document.getElementById('a-' + art);
       if (el) {
-        if (q) { const a = findArt(lid, art); if (a) el.outerHTML = artHTML(lid, a, q); }
+        if (q && !q.startsWith('hl:')) { const a = findArt(lid, art); if (a) el.outerHTML = artHTML(lid, a, q); }
         const el2 = document.getElementById('a-' + art);
         if (!el2) return;
-        requestAnimationFrame(() => { el2.scrollIntoView({ block: 'start' }); el2.classList.remove('flash'); void el2.offsetWidth; el2.classList.add('flash'); });
+        requestAnimationFrame(() => {
+          const mk = q && q.startsWith('hl:') ? el2.querySelector(`mark.hl[data-hl-id="${CSS.escape(q.slice(3))}"]`) : null;
+          (mk || el2).scrollIntoView({ block: mk ? 'center' : 'start' });
+          el2.classList.remove('flash'); void el2.offsetWidth; el2.classList.add('flash');
+        });
         pushHist(artKey(lid, art));
       } else { toast(`${lawName(lid)}沒有第 ${art.replace('-', '之')} 條`); restoreScroll(); }
     } else restoreScroll();
@@ -386,7 +455,7 @@
     const d = data || (curLaw && curLaw.id === lid ? curLaw.data : null);
     return d ? (d.items || []).find((x) => x.t === 'A' && x.id === art) : null;
   }
-  function pushHist(k) { U.hist = [k, ...U.hist.filter((x) => x !== k)].slice(0, 50); save(); }
+  function pushHist(k) { U.hist = [k, ...U.hist.filter((x) => x !== k)].slice(0, 50); U.lastRead = { k, t: Date.now() }; save(); }
 
   // 條文內的操作
   view.addEventListener('click', (e) => {
@@ -1111,7 +1180,7 @@
   }
 
   // ---------------- 書籤／筆記／歷史 ----------------
-  function showMarks(f) {
+  function showMarks(f, sub) {
     setTitle('書籤與筆記');
     const hlCount = Object.values(U.highlights).reduce((n, v) => n + v.length, 0);
     const impN = Object.values(U.flags).filter((f) => f.imp).length;
@@ -1127,10 +1196,30 @@
       keys = Object.entries(U.notes);
       html += keys.length ? `<div class="list">${keys.map(([k, v]) => row(k, v)).join('')}</div>` : '<div class="empty">條文下方「✎ 筆記」可寫筆記</div>';
     } else if (f === 'hl') {
-      const items = [];
-      Object.entries(U.highlights).forEach(([k, v]) => v.forEach((h) => items.push([k, h])));
-      items.sort((x, y) => (y[1].updatedAt || 0) - (x[1].updatedAt || 0));
-      html += items.length ? `<div class="list">${items.map(([k, h]) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; const meta = hlColors().find((c) => c.id === h.color) || HL_EXTRA.find((c) => c.id === h.color) || {}; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))} <span class="hl-chip" style="background:${meta.bg || ''}">${esc(hlLabel(h.color))}</span></div><div class="sub">${esc(h.text)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>` : '<div class="empty">在條文中選取字句，即可畫螢光筆重點</div>';
+      // 五色複習清單：依顏色篩選、依法規分組，點入跳回條文並定位該畫線
+      const cols = hlColors();
+      const all = [];
+      Object.entries(U.highlights).forEach(([k, v]) => v.forEach((h) => all.push([k, h])));
+      const cntOf = (id) => all.filter(([, h]) => h.color === id).length;
+      html += `<div class="seg"><button data-go="marks/hl" class="${!sub ? 'on' : ''}">全部 ${all.length}</button>${cols.map((c) => `<button data-go="marks/hl/${c.id}" class="${sub === c.id ? 'on' : ''}" style="background:${sub === c.id ? '' : c.bg}">${esc(c.label)} ${cntOf(c.id)}</button>`).join('')}</div>`;
+      const items = all.filter(([, h]) => !sub || h.color === sub);
+      items.sort((x, y) => {
+        const [lx, ax] = x[0].split(':'), [ly, ay] = y[0].split(':');
+        return lawName(lx).localeCompare(lawName(ly), 'zh-Hant') || artSortKey(ax) - artSortKey(ay) || (x[1].start || 0) - (y[1].start || 0);
+      });
+      if (!items.length) {
+        html += '<div class="empty">在條文中選取字句，即可畫螢光筆重點</div>';
+      } else {
+        let curLid = '';
+        items.forEach(([k, h]) => {
+          const [lid, art] = k.split(':');
+          if (!S.lawMap.has(lid)) return;
+          if (lid !== curLid) { if (curLid) html += '</div>'; curLid = lid; html += `<div class="sec-h">${esc(lawName(lid))}（${items.filter(([kk]) => kk.split(':')[0] === lid).length}）</div><div class="list">`; }
+          const meta = cols.find((c) => c.id === h.color) || HL_EXTRA.find((c) => c.id === h.color) || {};
+          html += `<button class="row" data-go="law/${lid}/${art}/hl:${esc(h.id)}"><div class="main"><div class="nm">${esc(artLabel(lid, art))} <span class="hl-chip" style="background:${meta.bg || ''}">${esc(hlLabel(h.color))}</span></div><div class="sub">${esc(h.text)}</div></div><span class="chev">›</span></button>`;
+        });
+        if (curLid) html += '</div>';
+      }
     } else if (f === 'imp' || f === 'weak') {
       keys = Object.entries(U.flags).filter(([, v]) => v[f]).sort((x, y) => x[0].localeCompare(y[0]));
       html += keys.length ? `<div class="list">${keys.map(([k]) => row(k, (U.notes[k] || '') + ((U.photos[k] || []).length ? ` 📷${U.photos[k].length}` : ''))).join('')}</div>` : `<div class="empty">條文下方「${f === 'imp' ? '★ 重要' : '不熟'}」可標記，彙整於此</div>`;
@@ -1180,10 +1269,14 @@
     const blob = new Blob([JSON.stringify(snap)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `六法全書_筆記備份_${stamp}.json`;
+    a.href = url; a.download = `考用小六法_筆記備份_${stamp}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 500);
     const photoN = Object.keys(snap.photosData).length;
+    U.backup = U.backup || {};
+    U.backup.exportedAt = Date.now();
+    saveNow();
+    if (curHash === 'more') { const y = window.scrollY; showMore(); window.scrollTo(0, y); }
     toast(`已匯出備份（畫線 ${Object.values(U.highlights).reduce((n, v) => n + v.length, 0)}、筆記 ${Object.keys(U.notes).length}、照片 ${photoN}）`);
   }
   function mergeByIdList(cur, inc) {
@@ -1236,6 +1329,8 @@
     for (const [id, dataUrl] of Object.entries(raw.photosData || {})) {
       if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) { await photoPut(id, dataUrl); photoN++; }
     }
+    U.backup = U.backup || {};
+    U.backup.importedAt = Date.now(); // 匯入時間以本機為準；不倒退 exportedAt
     saveNow();
     return { hlN, noteN, photoN };
   }
@@ -1263,10 +1358,11 @@
       </div>
       <div class="sec-h">同步備份（筆記・畫線・照片・標記・自訂條文）</div>
       <div class="hint">靜態站無雲端帳號同步：匯出備份 JSON 存到 iCloud Drive，另一裝置（手機/桌機版）匯入即同步；匯入採合併，不覆蓋既有資料。照片以壓縮圖一併帶出。</div>
+      <div class="list"><div class="set-row"><span>備份狀態</span><span class="sub" id="backupStatus">${esc(backupStatusText())}</span></div></div>
       <button class="btn" id="btnExport">匯出備份 JSON</button>
       <label class="btn sec note-file-btn" style="display:flex;align-items:center;justify-content:center">匯入備份（合併）<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <div class="sec-h">條文星級</div>
-      <div class="hint">★–★★★ 為 AI 依考題掛載、判解、問題意識與裁決訊號評級，目前涵蓋核心 14 部法律（憲法、民法、刑法、民訴、刑訴、行政程序、行政訴訟、公司法與勞動法群等）4,650 條；其餘法規未評級、不顯示星。方法見交接手冊。</div>
+      <div class="hint">★–★★★ 為 AI 依考題掛載、判解、問題意識與裁決訊號評級${S.stars ? `，目前涵蓋 ${Object.keys(S.stars).length} 部法律 ${Object.values(S.stars).reduce((n, v) => n + Object.keys(v).length, 0).toLocaleString()} 條` : ''}；其餘法規未評級、不顯示星。方法見交接手冊。</div>
       <div class="sec-h">離線下載（下載後無網路也能用）</div>
       <div class="list" id="offList">
         ${offRow('laws', '國考法典條文', '約 5 MB')}
@@ -1278,7 +1374,7 @@
       <div class="sec-h">安裝到主畫面</div>
       <div class="hint">iPhone：Safari 開啟本頁 → 分享 → 加入主畫面。<br>Android：Chrome 選單 → 安裝應用程式／加到主畫面。</div>
       <div class="sec-h">關於</div>
-      <div class="hint">考用可筆記小六法 ${BUILD}・資料更新 ${esc(S.updateDate)}<br>與六法全書主程式共用同一份法規資料，主程式更新資料後，手機版會自動跟著更新（離線副本每 12 小時檢查一次）。<br>本機的書籤、筆記、畫線、作答紀錄只存在這支手機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
+      <div class="hint">考用可筆記小六法 ${BUILD}・資料更新 ${esc(S.updateDate)}${S.desktopBuild ? `・資料來源：大六法 ${esc(S.desktopBuild)}` : ''}<br>維護原則：先維護大六法（完整版），小六法共用大六法同一份資料自動跟進，不另複製資料（離線副本每 12 小時檢查一次）。<br>本機的書籤、筆記、畫線、作答紀錄只存在這支手機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
     view.querySelectorAll('[data-set]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.set; let v = b.dataset.v;
