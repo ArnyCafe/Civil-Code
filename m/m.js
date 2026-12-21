@@ -1,5 +1,5 @@
 /* ==========================================================================
-   六法全書・手機版（國考法典）
+   考用可筆記小六法
    - 與主程式共用 ../data/（同一份資料、同一次維護），本程式不另產生任何資料檔
    - 法典範圍：律師考試曾引用的法規＋六法核心法典（與主程式「墨水屏簡化版」同一算法，
      資料更新時自動跟著變）；設定中可切換為全部法規
@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm5';
+  const BUILD = 'm6';
   const D = '../data/';
   const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   const LS = 'sixlaws_mobile_v1';
@@ -189,7 +189,7 @@
     if (tab === 'ir') return showIr();
     return showLaws();
   }
-  function setTitle(t) { $('#ttl').textContent = t; document.title = t + '｜六法手機版'; const home = !location.hash || /^#?laws/.test(decodeURIComponent(location.hash.slice(1)) || 'laws'); $('#brand').hidden = !home; $('#ttl').hidden = home; }
+  function setTitle(t) { $('#ttl').textContent = t; document.title = (t === '考用小六法' || t === '考用・全部法規') ? '考用可筆記小六法' : t + '｜考用小六法'; const home = !location.hash || /^#?laws/.test(decodeURIComponent(location.hash.slice(1)) || 'laws'); $('#brand').hidden = !home; $('#ttl').hidden = home; }
   function restoreScroll() { const y = scrollMem.get(curHash); window.scrollTo(0, y || 0); }
 
   // ---------------- 法典清單 ----------------
@@ -200,7 +200,7 @@
   }
   function fmtDate(d) { d = String(d); return d.length === 8 ? `${+d.slice(0, 4) - 1911}.${d.slice(4, 6)}.${d.slice(6)}` : d; }
   function showLaws() {
-    setTitle(U.set.all ? '六法・全部法規' : '六法・國考法典');
+    setTitle(U.set.all ? '考用・全部法規' : '考用小六法');
     const sort = U.set.lawSort;
     let html = `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button><button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button><button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
     const recent = U.hist.slice(0, 3);
@@ -1278,7 +1278,7 @@
       <div class="sec-h">安裝到主畫面</div>
       <div class="hint">iPhone：Safari 開啟本頁 → 分享 → 加入主畫面。<br>Android：Chrome 選單 → 安裝應用程式／加到主畫面。</div>
       <div class="sec-h">關於</div>
-      <div class="hint">六法全書・手機版 ${BUILD}・資料更新 ${esc(S.updateDate)}<br>與六法全書主程式共用同一份法規資料，主程式更新資料後，手機版會自動跟著更新（離線副本每 12 小時檢查一次）。<br>手機版的書籤、筆記、畫線、作答紀錄只存在本機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
+      <div class="hint">考用可筆記小六法 ${BUILD}・資料更新 ${esc(S.updateDate)}<br>與六法全書主程式共用同一份法規資料，主程式更新資料後，手機版會自動跟著更新（離線副本每 12 小時檢查一次）。<br>本機的書籤、筆記、畫線、作答紀錄只存在這支手機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
     view.querySelectorAll('[data-set]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.set; let v = b.dataset.v;
@@ -1368,7 +1368,7 @@
     }
   }
   async function clearOffline() {
-    if (!confirm('清除手機版的離線資料？（書籤與筆記不會刪除）')) return;
+    if (!confirm('清除考用小六法的離線資料？（書籤與筆記不會刪除）')) return;
     await new Promise((res) => { const r = indexedDB.open('sixlaws-m', 1); r.onsuccess = () => { const tx = r.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = res; tx.onerror = res; }; r.onerror = res; });
     toast('已清除'); offStatus();
   }
