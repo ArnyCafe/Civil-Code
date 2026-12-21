@@ -2,6 +2,7 @@
  * entry: [type 0函釋/1判決/2解釋/3大法庭, yearCE, date, no, title, lawIdx, art, panel, text] */
 (function () {
   const CHUNKS = 11;
+  const DB = window.__DATA_BASE__ || './data/'; // 手機版 m/ 設為 '../data/'
   let cache = null;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -14,11 +15,11 @@
   }
   async function loadChunk(i) {
     try {
-      const r = await fetch(`./data/ir-search-${i}.json`);
+      const r = await fetch(`${DB}ir-search-${i}.json`);
       if (!r.ok) throw new Error(String(r.status));
       return await r.json();
     } catch (_) {
-      await loadScript(`./data/ir-search-${i}.js`);
+      await loadScript(`${DB}ir-search-${i}.js`);
       return (window.__IR_SEARCH__ || {})[i] || { e: [] };
     }
   }
@@ -98,7 +99,7 @@
         const d = await window.SixLawsInterp.load(law);
         const doc = Object.values((d && d.docs) || {}).find((x) => nn(x.no) === no) ||
           Object.values((d && d.docs) || {}).find((x) => nn(x.subject).startsWith(nn(e[4]).slice(0, 20)));
-        if (doc) return [doc.unit, doc.no, doc.date].filter(Boolean).join('　') + '\n' + (doc.subject ? '【主旨】' + doc.subject + '\n' : '') + (doc.body || '');
+        if (doc) { const J = window.SixLawsInterp.joinPara || ((x) => x); return [doc.unit, doc.no, doc.date].filter(Boolean).join('　') + '\n' + (doc.subject ? '【主旨】' + J(doc.subject) + '\n' : '') + J(doc.body || ''); }
       } else if (e[7] === 'book' && window.SixLawsBook) {
         const d = await window.SixLawsBook.loadLaw(law);
         const fk = ((d && d[e[6]]) || {}).fk || [];
@@ -194,5 +195,5 @@
     ['irType', 'irCat'].forEach((id) => $(id) && $(id).addEventListener('change', () => { if (last) run(); }));
     window.__irSearchRun = run;
   }
-  window.SixLawsIrSearch = { init, load, search, parseYear };
+  window.SixLawsIrSearch = { init, load, search, parseYear, fullText, lawCat, fixNo };
 })();

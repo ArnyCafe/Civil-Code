@@ -4,6 +4,7 @@
  * 掛載（v133）：每則掛第一實體法一處（多為工會法第35條／團體協約法第6條）＋主要程序法一處（勞資爭議處理法）。
  */
 (function () {
+  const DB = window.__DATA_BASE__ || './data/'; // 手機版 m/ 設為 '../data/'
   let list = null, loading = null, byKey = null;
   const fullCache = {};
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,11 +21,11 @@
     if (loading) return loading;
     loading = (async () => {
       try {
-        const r = await fetch('./data/uflb.json');
+        const r = await fetch(DB + 'uflb.json');
         if (!r.ok) throw new Error(String(r.status));
         list = await r.json();
       } catch (_) {
-        try { await loadScript('./data/uflb.js'); list = window.__UFLB__ || []; } catch (__) { list = []; }
+        try { await loadScript(DB + 'uflb.js'); list = window.__UFLB__ || []; } catch (__) { list = []; }
       }
       byKey = new Map();
       for (const e of list) for (const a of e.arts || []) {
@@ -39,7 +40,7 @@
   function countFor(key) { return forKey(key).length; }
   async function fullText(e) {
     const y = String(e.y);
-    if (!fullCache[y]) fullCache[y] = fetch(`./data/uflb/${y}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    if (!fullCache[y]) fullCache[y] = fetch(`${DB}uflb/${y}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .catch(() => { delete fullCache[y]; return null; });
     const d = await fullCache[y];
     return d ? d[e.k] || null : null;

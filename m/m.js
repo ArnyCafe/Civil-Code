@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm1';
+  const BUILD = 'm2';
   const D = '../data/';
   const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   const LS = 'sixlaws_mobile_v1';
@@ -62,6 +62,7 @@
     }
     // 背景載入問題意識與大法庭（小檔）
     getJSON('issues.json').then((d) => { S.issues = d || {}; }).catch(() => { S.issues = {}; });
+    if (window.SixLawsUflb) SixLawsUflb.load().then(() => { S.uflbReady = true; if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); } }).catch(() => {});
     getJSON('grand.json').then((g) => {
       const by = {};
       (g || []).forEach((r) => (r.arts || []).forEach((k) => { (by[k] = by[k] || []).push(r); }));
@@ -151,9 +152,10 @@
     if (tab === 'paper') return showPaper(a, +b || 1);
     if (tab === 'marks') return showMarks(a || 'mark');
     if (tab === 'more') return showMore();
+    if (tab === 'ir') return showIr();
     return showLaws();
   }
-  function setTitle(t) { $('#ttl').textContent = t; document.title = t + '｜六法手機版'; }
+  function setTitle(t) { $('#ttl').textContent = t; document.title = t + '｜六法手機版'; const home = !location.hash || /^#?laws/.test(decodeURIComponent(location.hash.slice(1)) || 'laws'); $('#brand').hidden = !home; $('#ttl').hidden = home; }
   function restoreScroll() { const y = scrollMem.get(curHash); window.scrollTo(0, y || 0); }
 
   // ---------------- 法典清單 ----------------
@@ -217,6 +219,8 @@
     const iss = S.issues && S.issues[k];
     if (iss && iss.length) b.push(`<button data-act="iss">💡 問題 ${iss.length}</button>`);
     const ex = S.refs[k];
+    const uc = window.SixLawsUflb ? SixLawsUflb.countFor(k) : 0;
+    if (uc) b.push(`<button data-act="uf">⚖ 裁決 ${uc}</button>`);
     if (ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
     b.push(`<button data-act="note">✎ 筆記</button>`);
     return b.join('');
@@ -306,6 +310,7 @@
     else if (act === 'iss') openIssues(lid, a);
     else if (act === 'exam') openArtExams(lid, a);
     else if (act === 'note') openNote(lid, a, el);
+    else if (act === 'uf') openUflb(lid, a);
   }
 
   // ---------------- 底部面板 ----------------
@@ -766,6 +771,120 @@
 
   // ---------------- 其他 ----------------
   let toastT = 0;
+
+  // ---------------- m2：⚖ 不當勞動行為裁決（共用 ../js/uflb.js） ----------------
+  const UF_RES = { 成立: 'uf-yes', 駁回: 'uf-no', 不受理: 'uf-na' };
+  function openUflb(lid, a) {
+    const list = (window.SixLawsUflb ? SixLawsUflb.forKey(artKey(lid, a.id)) : []).slice()
+      .sort((x, y) => String(y.date || y.y).localeCompare(String(x.date || x.y)));
+    const n = { 成立: 0, 駁回: 0, 不受理: 0 };
+    list.forEach((e) => { if (e.res in n) n[e.res]++; });
+    const html = `<div class="hint">共 ${list.length} 則（成立 ${n.成立}・駁回 ${n.駁回}・不受理 ${n.不受理}），新到舊。點案號開原始 PDF。</div>` + list.map((e) => `<div class="ri" data-uf="${esc(e.k)}"><div class="rh"><span class="badge UF">裁決</span><a class="rno" href="${esc(e.url || e.drive || '#')}" target="_blank" rel="noopener">${esc(e.no)}</a><span class="rd">${esc(e.date || e.y + '年')}</span>${e.res ? `<span class="uf-res ${UF_RES[e.res] || ''}">${esc(e.res)}</span>` : ''}</div>
+      <div class="uf-meta">${esc([e.app, e.resp].filter(Boolean).join(' ／ '))}${e.type ? '｜' + esc(e.type) : ''}</div>
+      <div class="rb clamp">${e.gist ? `<span class="rs">裁決要旨</span>${esc(e.gist)}\n` : ''}${e.main ? `<span class="rs">主文</span>${esc(e.main)}` : ''}</div>
+      <div class="irh-act"><button class="pill" style="font-size:13px;padding:4px 12px" data-uf-full="${esc(e.k)}">全文 ▾</button>${e.ocr ? ' <span class="pill">掃描檔 OCR</span>' : ''}</div><div class="uf-full" hidden></div></div>`).join('');
+    openSheet(`⚖ ${artLabel(lid, a.id)} 不當勞動行為裁決`, html || '<div class="empty">本條無裁決</div>');
+    $('#sheetBody').onclick = (e) => { const b = e.target.closest('.rb.clamp'); if (b) b.classList.remove('clamp'); };
+  }
+
+  // ---------------- m2：🏛 函釋・判決・裁決查詢（共用 ../js/ir-search.js 索引與全文） ----------------
+  window.SixLawsApp = window.SixLawsApp || { catalog: () => S.catalog };
+  const CJK = '\\u3000-\\u303f\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef';
+  const RE_SP = new RegExp(`(?<=[${CJK}])[ \\t\\u00a0]+(?=[${CJK}])`, 'g');
+  const RE_ITEM = /^(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十\d]+[)）]|\d+[.、．]|主旨|說明|辦法|附件|備註|參考法條|【)/;
+  function joinPara(t) { // 與主程式 js/interp.js 相同：函釋全文接成段落
+    const s = String(t == null ? '' : t).replace(/\r/g, '').replace(/\s*:::\s*$/, '');
+    const out = [];
+    for (const l of s.split('\n').map((x) => x.replace(/^[ \t\u3000]+|[ \t\u3000]+$/g, '')).filter(Boolean)) {
+      if (out.length && !RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) out[out.length - 1] += l; else out.push(l);
+    }
+    return out.join('\n').replace(RE_SP, '').replace(/[ \t]+(?=[，。、；：」）？！])/g, '')
+      .replace(/([。；：])[ \t]*((?:[一二三四五六七八九十]+、)|(?:[（(][一二三四五六七八九十]+[)）]))/g, '$1\n$2').replace(/[ \t]{2,}/g, ' ');
+  }
+  window.SixLawsInterp = window.SixLawsInterp || {
+    joinPara,
+    load: async (lid) => {
+      const d = (await getJSON(`interp/${lid}.json`).catch(() => null)) || { docs: {} };
+      if (d.shards) {
+        d.docs = d.docs || {};
+        const parts = await Promise.all(Array.from({ length: d.shards }, (_, i) => getJSON(`interp/${lid}-${i}.json`).catch(() => null)));
+        parts.forEach((p) => { if (p && p.docs) Object.assign(d.docs, p.docs); });
+      }
+      return d;
+    }
+  };
+  window.SixLawsBook = window.SixLawsBook || { loadLaw: (lid) => getJSON(`book/${lid}.json`) };
+  window.SixLawsStudy = window.SixLawsStudy || { loadRulings: (lid) => getJSON(`rulings/${lid}.json`), loadGrand: () => getJSON('grand.json') };
+  const IR_TAG = ['🏛 函釋', '⚖️ 判決', '📜 釋字', '🏛️ 大法庭', '⚖ 裁決'];
+  const IR = { kw: '', y1: '', y2: '', type: 'all', cat: '', res: null, shown: 0 };
+  function showIr() {
+    setTitle('函釋・判決・裁決查詢');
+    const cats = [];
+    S.catalog.forEach((l) => { if (l.category && !cats.includes(l.category)) cats.push(l.category); });
+    view.innerHTML = `<div class="irf">
+      <input id="irY1" inputmode="numeric" placeholder="起年（民國或西元）" value="${esc(IR.y1)}">
+      <input id="irY2" inputmode="numeric" placeholder="訖年" value="${esc(IR.y2)}">
+      <select id="irCat"><option value="">全部科別</option>${cats.map((c) => `<option${IR.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '釋字・憲判'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <input id="irKw" class="full" type="search" enterkeyhint="search" placeholder="關鍵字（空白分隔，可空白）" value="${esc(IR.kw)}">
+      <button id="irGo">查詢</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、釋字、大法庭與不當勞動行為裁決；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引（約 25 MB），之後可離線。</div></div>`;
+    $('#irGo').onclick = runIr;
+    ['irKw', 'irY1', 'irY2'].forEach((id) => { $('#' + id).onkeydown = (e) => { if (e.key === 'Enter') { e.target.blur(); runIr(); } }; });
+    ['irCat', 'irTy'].forEach((id) => { $('#' + id).onchange = () => { if (IR.res) runIr(); }; });
+    if (IR.res) drawIr(true);
+  }
+  async function runIr() {
+    IR.kw = $('#irKw').value.trim(); IR.y1 = $('#irY1').value.trim(); IR.y2 = $('#irY2').value.trim(); IR.type = $('#irTy').value; IR.cat = $('#irCat').value;
+    const out = $('#irOut'); out.innerHTML = '<div class="loading">載入索引中…</div>';
+    try {
+      const X = window.SixLawsIrSearch;
+      const data = await X.load();
+      const y1 = X.parseYear(IR.y1), y2 = X.parseYear(IR.y2) || y1;
+      IR.data = data;
+      IR.res = X.search(data, { kw: IR.kw, y1, y2, type: IR.type, cat: IR.cat });
+      IR.shown = 0;
+      drawIr();
+    } catch (e) { out.innerHTML = `<div class="empty">無法載入查詢索引（${esc(e.message)}）。</div>`; }
+  }
+  function irHit(e, i) {
+    const X = window.SixLawsIrSearch, law = IR.data.laws[e[5]] || ['', ''];
+    const cat = X.lawCat(law[0]);
+    return `<div class="irh" data-iri="${i}"><div class="hd" data-irgo="${i}"><span class="tg">${IR_TAG[e[0]] || '判決'}</span><span>${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span><span class="no">${esc(X.fixNo(e[3]))}</span><span class="lw">${esc(law[1])}${e[6] ? ' 第' + esc(String(e[6]).replace('-', '條之')) + (String(e[6]).includes('-') ? '' : '條') : ''}${cat ? '・' + esc(cat) : ''}</span></div>
+      <div class="tx">${esc(e[8] && e[8].length > e[4].length ? e[8] : e[4])}</div>
+      <div class="act"><button data-irfull="${i}">全文 ▾</button><button data-irgo="${i}">前往條文 ›</button></div><div class="irft"></div></div>`;
+  }
+  function drawIr(keep) {
+    const out = $('#irOut'); if (!out) return;
+    if (!keep) IR.shown = 0;
+    const n = Math.max(IR.shown, 50);
+    IR.shown = Math.min(n, IR.res.length);
+    out.innerHTML = `<div class="hint">共 ${IR.res.length} 筆${IR.res.length > IR.shown ? `，顯示前 ${IR.shown} 筆` : ''}。</div>` + IR.res.slice(0, IR.shown).map(irHit).join('') +
+      (IR.res.length > IR.shown ? `<button class="btn sec" id="irMore">再顯示 ${Math.min(50, IR.res.length - IR.shown)} 筆</button>` : '');
+    const more = $('#irMore'); if (more) more.onclick = () => { IR.shown += 50; drawIr(true); };
+    out.onclick = async (ev) => {
+      const f = ev.target.closest('[data-irfull]');
+      if (f) {
+        const box = f.closest('.irh').querySelector('.irft');
+        if (box.dataset.on) { box.innerHTML = ''; delete box.dataset.on; f.textContent = '全文 ▾'; return; }
+        box.dataset.on = '1'; f.textContent = '收合 ▴'; box.innerHTML = '<span class="ir-loading">載入中…</span>';
+        const e = IR.res[+f.dataset.irfull], law = (IR.data.laws[e[5]] || [''])[0];
+        const t = await window.SixLawsIrSearch.fullText(e, law);
+        box.innerHTML = `<div class="ir-fulltext">${esc(t || (e[8] || e[4]) + '\n（無法載入全文，顯示摘要）')}</div>`;
+        return;
+      }
+      const g = ev.target.closest('[data-irgo]');
+      if (g) {
+        const e = IR.res[+g.dataset.irgo], lid = (IR.data.laws[e[5]] || [''])[0];
+        if (!S.lawMap.has(lid)) { toast('此法規未收錄於手機版'); return; }
+        go(`law/${lid}${e[6] ? '/' + e[6] : ''}`);
+        if (e[6] && (e[7] === 'uflb' || e[7] === 'rulings')) setTimeout(async () => {
+          const d = curLaw && curLaw.id === lid ? curLaw.data : await loadLaw(lid); const a = findArt(lid, e[6], d);
+          if (a) (e[7] === 'uflb' ? openUflb : openRulings)(lid, a);
+        }, 600);
+      }
+    };
+  }
+  $('#btnIr').onclick = () => go('ir');
   function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

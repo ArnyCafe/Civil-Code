@@ -142,6 +142,25 @@
   // 函釋釘選（本機）：釘選者排最前
   const PIN_KEY = 'sixlaws_ipPins';
   function pins() { try { return new Set(JSON.parse(localStorage.getItem(PIN_KEY) || '[]')); } catch (_) { return new Set(); } }
+
+  // v135 函釋全文接成段落：去除勞動部原檔換行留下的字間空白與硬換行，條次（一、（一）、1.）另起一段
+  const CJK = '\\u3000-\\u303f\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef';
+  const RE_SP = new RegExp(`(?<=[${CJK}])[ \\t\\u00a0]+(?=[${CJK}])`, 'g');
+  const RE_ITEM = /^(?:[一二三四五六七八九十]+、|[（(][一二三四五六七八九十\d]+[)）]|\d+[.、．]|主旨|說明|辦法|附件|備註|參考法條|【)/;
+  function joinPara(t) {
+    const s = String(t == null ? '' : t).replace(/\r/g, '').replace(/\s*:::\s*$/, '');
+    const lines = s.split('\n').map((l) => l.replace(/^[ \t\u3000]+|[ \t\u3000]+$/g, '')).filter(Boolean);
+    const out = [];
+    for (const l of lines) {
+      if (out.length && !RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) out[out.length - 1] += l;
+      else out.push(l);
+    }
+    return out.join('\n')
+      .replace(RE_SP, '')
+      .replace(/[ \t]+(?=[，。、；：」）？！])/g, '')
+      .replace(/([。；：])[ \t]*((?:[一二三四五六七八九十]+、)|(?:[（(][一二三四五六七八九十]+[)）]))/g, '$1\n$2')
+      .replace(/[ \t]{2,}/g, ' ');
+  }
   function savePins(set) { try { localStorage.setItem(PIN_KEY, JSON.stringify([...set])); } catch (_) {} }
 
   function panelHTML(lid, artId) {
@@ -153,12 +172,12 @@
     const items = ids.slice().sort((a, b) => (pinned.has(b) - pinned.has(a)) || String((d.docs[a]||{}).date||'').localeCompare(String((d.docs[b]||{}).date||''))).map((id) => {
       const x = d.docs[id] || {};
       const obs = isObsolete(x);
-      const body = esc(x.body || '（無內容，請按原文連結）').replace(/\n/g, '<br>');
+      const body = esc(x.body ? joinPara(x.body) : '（無內容，請按原文連結）').replace(/\n/g, '<br>');
       const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
       const pin = pinned.has(id);
       return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-hay="${hay}">
         <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
-          <div class="ip-subj">${esc(x.subject || '')}</div></summary>
+          <div class="ip-subj">${esc(joinPara(x.subject || ''))}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
       </details>`;
@@ -241,7 +260,7 @@
       <table class="sc-table"><thead><tr><th>行業／工作者</th><th>結果</th><th>生效</th><th>依據</th></tr></thead><tbody>${sec.rows.map((r) => {
         const doc = r.doc && d.docs[r.doc];
         const basis = doc
-          ? `<details><summary>${esc(r.no)}${r.date ? `<br><span class="ip-date">${esc(r.date)}</span>` : ''}</summary><div class="ip-subj">${esc(doc.subject || '')}</div><div class="ip-body">${esc(String(doc.body || '').replace(/\s*:::[\s\S]*$/, '')).replace(/\n/g, '<br>')}</div>${doc.src ? `<a href="${esc(doc.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</details>`
+          ? `<details><summary>${esc(r.no)}${r.date ? `<br><span class="ip-date">${esc(r.date)}</span>` : ''}</summary><div class="ip-subj">${esc(joinPara(doc.subject || ''))}</div><div class="ip-body">${esc(joinPara(String(doc.body || '').replace(/\s*:::[\s\S]*$/, ''))).replace(/\n/g, '<br>')}</div>${doc.src ? `<a href="${esc(doc.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</details>`
           : esc(r.no || '');
         return `<tr><td>${esc(r.who)}${r.memo ? `<div class="sc-memo">${esc(r.memo)}</div>` : ''}</td><td>${badge(r.st)}</td><td class="sc-eff">${esc(r.eff || '')}</td><td class="sc-basis">${basis}</td></tr>`;
       }).join('')}</tbody></table>`).join('');
@@ -309,5 +328,5 @@
     return out;
   }
 
-  window.SixLawsInterp = { load, issuesFor, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
+  window.SixLawsInterp = { joinPara, load, issuesFor, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
 })();

@@ -4,10 +4,10 @@
  *  - m/ 內的程式：先連網，失敗才用離線副本
  *  - ../data/、../icons/：先用離線副本；超過 12 小時以條件請求（ETag）檢查是否更新，資料流量極小
  */
-const VER = 'm1';
+const VER = 'm2';
 const DB = 'sixlaws-m';
 const ST = 'files';
-const SHELL = ['./', './index.html', './m.css', './m.js', './manifest.json', '../icons/icon-192.png', '../icons/icon.svg'];
+const SHELL = ['./', './index.html', './m.css', './m.js', './manifest.json', '../icons/icon-192.png', '../icons/icon.svg', '../js/uflb.js', '../js/ir-search.js', '../fonts/brand-shufa.woff2', '../fonts/brand-fangsong.woff2'];
 const STALE_MS = 12 * 3600 * 1000;
 
 function db() {
@@ -83,6 +83,14 @@ self.addEventListener('fetch', (e) => {
         const rec = await get(key) || (url.pathname === scope ? await get(new URL('./index.html', self.registration.scope).href) : null);
         return rec ? toResp(rec) : Response.error();
       }
+    })());
+    return;
+  }
+  if (/\/(js|fonts)\//.test(url.pathname)) {
+    // 主程式共用的程式與字型（../js/uflb.js、../js/ir-search.js、../fonts/）：先連網，離線用副本
+    e.respondWith((async () => {
+      try { const r = await fetch(req, { cache: 'no-cache' }); if (r.ok) e.waitUntil(store(key, r.clone())); return r; }
+      catch (_) { const rec = await get(key); return rec ? toResp(rec) : Response.error(); }
     })());
     return;
   }

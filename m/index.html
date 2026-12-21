@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-build" content="m1">
+  <meta name="app-build" content="m2（2026-12-21 10:32 更新）">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1e3a5f">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,9 @@
 <body>
   <header class="top" id="top">
     <button class="tb" id="btnBack" aria-label="返回" hidden>‹</button>
+    <div class="brand" id="brand" title="六法全書｜終身使用・考試執業"><span class="bs">六法</span><span class="bm"><span>終身使用</span><span>考試執業</span></span><span class="bs">全書</span></div>
     <div class="ttl" id="ttl">六法・國考</div>
+    <button class="tb" id="btnIr" aria-label="函釋判決查詢" title="函釋・判決・裁決查詢">🏛</button>
     <button class="tb" id="btnToc" aria-label="目錄" hidden>☰</button>
     <button class="tb" id="btnJump" aria-label="跳條">#</button>
   </header>
@@ -42,6 +44,9 @@
 
   <div class="toast" id="toast"></div>
 
+  <script>window.__DATA_BASE__ = '../data/';</script>
+  <script src="../js/uflb.js"></script>
+  <script src="../js/ir-search.js"></script>
   <script src="./m.js"></script>
 </body>
 </html>

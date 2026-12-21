@@ -180,3 +180,31 @@ textarea.note { width: 100%; min-height: 120px; border-radius: 10px; border: 1px
 .loading { padding: 40px; text-align: center; color: var(--mute); }
 .fab { position: fixed; right: 14px; bottom: calc(var(--tabs) + var(--sab) + 14px); width: 46px; height: 46px; border-radius: 50%; background: var(--pri); color: #fff; font-size: 20px; box-shadow: 0 3px 10px rgba(0,0,0,.25); z-index: 15; }
 html[data-theme="dark"] .fab { color: #111; }
+
+/* ---- m2：標題、查詢、裁決 ---- */
+@font-face { font-family: "Brand Shufa"; src: url("../fonts/brand-shufa.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Brand Fangsong"; src: url("../fonts/brand-fangsong.woff2") format("woff2"); font-display: swap; }
+.brand { flex: 1; display: flex; align-items: center; gap: 5px; padding: 0 8px; white-space: nowrap; }
+.brand[hidden], .ttl[hidden] { display: none; }
+.brand .bs { font-family: "Brand Shufa", "Kaiti TC", "BiauKai", serif; font-size: 23px; line-height: 1; }
+.brand .bm { display: flex; flex-direction: column; justify-content: center; font-family: "Brand Fangsong", "STFangsong", "FangSong", serif; font-size: 10px; line-height: 1.15; letter-spacing: .08em; }
+.irf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; }
+.irf input, .irf select { height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); padding: 0 10px; min-width: 0; }
+.irf .full { grid-column: 1 / -1; }
+.irf button { grid-column: 1 / -1; height: 44px; border-radius: 10px; background: var(--pri); color: #fff; font-weight: 700; }
+html[data-theme="dark"] .irf button { color: #111; }
+.irh { background: var(--card); margin: 8px 10px; border-radius: 12px; padding: 10px 12px; border: 1px solid var(--line); }
+.irh .hd { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13px; }
+.irh .tg { font-weight: 700; color: var(--pri); }
+.irh .no { font-weight: 700; }
+.irh .lw { color: var(--mute); }
+.irh .tx { margin-top: 4px; font-size: calc(var(--fs) - 2px); }
+.irh .act { margin-top: 6px; display: flex; gap: 8px; }
+.irh .act button { font-size: 13px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); }
+.ir-fulltext { white-space: pre-wrap; font-size: calc(var(--fs) - 2px); line-height: 1.7; margin-top: 6px; }
+.uf-full .ir-fulltext { max-height: 60vh; overflow: auto; }
+.badge.UF { background: #0f766e; color: #fff; }
+.uf-res { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 8px; border: 1px solid currentColor; }
+.uf-yes { color: #b91c1c; } .uf-no { color: var(--mute); } .uf-na { color: #a16207; }
+.uf-meta { font-size: 12.5px; color: var(--mute); margin: 2px 0; }
+.ir-loading { color: var(--mute); font-size: 13px; }
