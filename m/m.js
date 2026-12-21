@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm3';
+  const BUILD = 'm4';
   const D = '../data/';
   const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   const LS = 'sixlaws_mobile_v1';
@@ -19,10 +19,41 @@
   const view = $('#view');
 
   // ---------------- 使用者資料 ----------------
-  const U = Object.assign({ marks: {}, notes: {}, hist: [], ans: {}, wrong: {}, set: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  const U = Object.assign({ marks: {}, notes: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
+  // 螢光筆五色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點，
+  // 第五色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
+  // 畫線資料與桌機版同格式：highlights{ "lawId:artId": [{id,start,end,text,color,note,updatedAt}] }，
+  // start/end 為條文原文（a.c）字元位置，color 為桌機色票 id，日後可與桌機互通合併。
+  U.set.hlCustom = Object.assign({ color: 'purple', label: '自訂' }, U.set.hlCustom || {});
+  const HL_FIXED = [
+    { id: 'orange', name: '橙', label: '定義', bg: 'rgba(255,186,118,.55)' },
+    { id: 'green', name: '綠', label: '爭點', bg: 'rgba(144,224,160,.5)' },
+    { id: 'pink', name: '粉紅', label: '實務見解', bg: 'rgba(255,168,189,.55)' },
+    { id: 'yellow', name: '黃', label: '重點', bg: 'rgba(255,224,82,.55)' }
+  ];
+  const HL_EXTRA = [
+    { id: 'red', name: '紅', bg: 'rgba(255,122,110,.5)' },
+    { id: 'purple', name: '紫', bg: 'rgba(196,160,255,.52)' },
+    { id: 'blue', name: '藍', bg: 'rgba(142,202,255,.52)' },
+    { id: 'cyan', name: '青', bg: 'rgba(110,222,218,.5)' },
+    { id: 'lime', name: '黃綠', bg: 'rgba(205,235,107,.55)' },
+    { id: 'gray', name: '灰', bg: 'rgba(180,186,196,.52)' }
+  ];
+  function hlColors() {
+    const c = HL_EXTRA.find((x) => x.id === U.set.hlCustom.color) || HL_EXTRA[1];
+    return [...HL_FIXED, { ...c, label: U.set.hlCustom.label || '自訂', custom: true }];
+  }
+  function hlLabel(colorId) {
+    const c = hlColors().find((x) => x.id === colorId);
+    if (c) return c.label;
+    const e = HL_EXTRA.find((x) => x.id === colorId);
+    return e ? e.name : colorId;
+  }
   let saveT = 0;
-  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify(U)); } catch (_) { toast('儲存空間不足'); } }, 200); }
+  function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 200); }
+  function saveNow() { clearTimeout(saveT); try { localStorage.setItem(LS, JSON.stringify(U)); } catch (_) { toast('儲存空間不足'); } }
   function applySet() {
     const h = document.documentElement;
     h.dataset.theme = U.set.theme;
@@ -144,6 +175,7 @@
     $('#btnBack').hidden = !(tab === 'law' || tab === 'paper');
     $('#btnToc').hidden = tab !== 'law';
     if (sheetOpen) hideSheet();
+    hideHlBar();
     if (tab !== 'law') view.dataset.law = '';
     if (tab !== 'paper') { if (paperH) { view.removeEventListener('click', paperH); paperH = null; } if (swipeOff) swipeOff(); }
     if (tab === 'law') return showLaw(a, b, c);
@@ -197,18 +229,52 @@
   // ---------------- 法規條文 ----------------
   let curLaw = null; // {id, data}
   function artKey(lid, art) { return `${lid}:${art}`; }
-  function renderContent(a) {
+  // 本條畫線（驗證位置：原文已改版時以 text 唯一出現處重新定位，找不到或多處出現就不畫，避免畫錯位置）
+  function hlRanges(lid, a) {
     const c = a.c || '';
-    let out = '', pos = 0;
-    const rs = (a.r || []).slice().sort((x, y) => x[0] - y[0]);
-    for (const [s, e, l, t] of rs) {
-      if (s < pos) continue;
-      out += esc(c.slice(pos, s));
-      out += `<a class="xr" data-xr="${esc(l)}:${esc(t)}">${esc(c.slice(s, e))}</a>`;
-      pos = e;
+    const list = (lid && U.highlights[artKey(lid, a.id)]) || [];
+    const out = [];
+    for (const h of list) {
+      let s = h.start, e = h.end;
+      if (c.slice(s, e) !== h.text) {
+        const i = h.text ? c.indexOf(h.text) : -1;
+        if (i < 0 || c.indexOf(h.text, i + 1) >= 0) continue;
+        s = i; e = i + h.text.length;
+      }
+      if (e > s) out.push({ ...h, _s: s, _e: e });
     }
-    out += esc(c.slice(pos));
-    return out.split('\n').map((p) => `<p>${p}</p>`).join('');
+    return out;
+  }
+  function renderContent(a, lid) {
+    const c = a.c || '';
+    const refs = (a.r || []).filter((r) => r[1] > r[0]);
+    const hls = hlRanges(lid, a);
+    let cursor = 0;
+    return c.split('\n').map((pText) => {
+      const pStart = cursor, pEnd = pStart + pText.length;
+      cursor = pEnd + 1; // '\n'
+      const pts = new Set([pStart, pEnd]);
+      const pRefs = refs.filter((r) => r[1] > pStart && r[0] < pEnd)
+        .map((r) => [Math.max(pStart, r[0]), Math.min(pEnd, r[1]), r[2], r[3]]);
+      pRefs.forEach((r) => { pts.add(r[0]); pts.add(r[1]); });
+      const pHls = hls.filter((h) => h._e > pStart && h._s < pEnd)
+        .map((h) => ({ ...h, _s: Math.max(pStart, h._s), _e: Math.min(pEnd, h._e) }));
+      pHls.forEach((h) => { pts.add(h._s); pts.add(h._e); });
+      const sorted = [...pts].sort((x, y) => x - y);
+      let seg = '';
+      for (let i = 0; i < sorted.length - 1; i++) {
+        const s = sorted[i], e = sorted[i + 1];
+        if (s >= e) continue;
+        let chunk = esc(c.slice(s, e));
+        const ref = pRefs.find((r) => r[0] <= s && r[1] >= e);
+        if (ref) chunk = `<a class="xr" data-xr="${esc(ref[2])}:${esc(ref[3])}">${chunk}</a>`;
+        let hl = null;
+        for (const h of pHls) if (h._s <= s && h._e >= e && (!hl || (h.updatedAt || 0) >= (hl.updatedAt || 0))) hl = h;
+        if (hl) chunk = `<mark class="hl hl-${esc(hl.color)}" data-hl-id="${esc(hl.id)}" title="${esc(hlLabel(hl.color))}">${chunk}</mark>`;
+        seg += chunk;
+      }
+      return `<p>${seg}</p>`;
+    }).join('');
   }
   function artBtns(lid, a) {
     const k = artKey(lid, a.id);
@@ -227,7 +293,7 @@
   }
   function artHTML(lid, a, q) {
     const k = artKey(lid, a.id);
-    let content = renderContent(a);
+    let content = renderContent(a, lid);
     if (q) content = markText(content, q);
     const note = U.notes[k];
     return `<article class="art${a.d ? ' del' : ''}" id="a-${esc(a.id)}" data-art="${esc(a.id)}">
@@ -288,6 +354,11 @@
     if (sort) { U.set.lawSort = sort.dataset.sort; save(); scrollMem.delete(curHash); showLaws(); return; }
     const xr = e.target.closest('[data-xr]');
     if (xr) { const [l, t] = xr.dataset.xr.split(':'); previewArt(l, t); return; }
+    const mk = e.target.closest('mark.hl[data-hl-id]');
+    if (mk && curLaw && window.getSelection().isCollapsed) {
+      const artEl0 = mk.closest('[data-art]');
+      if (artEl0) { openHlEdit(curLaw.id, artEl0.dataset.art, mk.dataset.hlId); return; }
+    }
     const act = e.target.closest('[data-act]');
     const artEl = e.target.closest('[data-art]');
     if (act && artEl && curLaw) {
@@ -312,6 +383,110 @@
     else if (act === 'note') openNote(lid, a, el);
     else if (act === 'uf') openUflb(lid, a);
   }
+
+  // ---------------- 螢光筆重點（選字畫線） ----------------
+  let pendingSel = null; // {lid, art, start, end, text}
+  let editingHl = null;  // {lid, art, id}
+  const hlBar = () => $('#hlBar');
+  function hideHlBar() { const b = hlBar(); if (b) b.hidden = true; pendingSel = null; editingHl = null; }
+  function showHlBar(edit) {
+    const b = hlBar(); if (!b) return;
+    const cur = edit ? ((U.highlights[artKey(edit.lid, edit.art)] || []).find((h) => h.id === edit.id) || {}).color : null;
+    b.innerHTML = `<span class="hlbar-t">🖍</span>` + hlColors().map((c) =>
+      `<button data-hl-color="${c.id}" class="${c.id === cur ? 'on' : ''}" aria-label="${esc(c.name)}色：${esc(c.label)}"><i style="background:${c.bg}"></i>${esc(c.label)}</button>`).join('') +
+      (edit ? '<button data-hl-del="1" class="hlbar-del">取消畫線</button>' : '') +
+      '<button data-hl-close="1" class="hlbar-x" aria-label="關閉">✕</button>';
+    b.hidden = false;
+  }
+  function rerenderArt(lid, art) {
+    const el = document.getElementById('a-' + art);
+    const a = findArt(lid, art);
+    if (el && a && curLaw && curLaw.id === lid) el.outerHTML = artHTML(lid, a);
+  }
+  function commitHl(colorId) {
+    const meta = hlColors().find((c) => c.id === colorId);
+    if (!meta) return;
+    if (editingHl) {
+      const { lid, art, id } = editingHl;
+      const h = (U.highlights[artKey(lid, art)] || []).find((x) => x.id === id);
+      if (h) { h.color = colorId; h.updatedAt = Date.now(); saveNow(); rerenderArt(lid, art); toast(`已改為「${meta.label}」`); }
+    } else if (pendingSel) {
+      const { lid, art, start, end, text } = pendingSel;
+      const k = artKey(lid, art);
+      if (!U.highlights[k]) U.highlights[k] = [];
+      const same = U.highlights[k].find((h) => h.start === start && h.end === end);
+      if (same) { same.color = colorId; same.updatedAt = Date.now(); }
+      else {
+        U.highlights[k].push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start, end, text, color: colorId, note: '', updatedAt: Date.now() });
+        U.highlights[k].sort((x, y) => x.start - y.start);
+      }
+      saveNow(); rerenderArt(lid, art); toast(`已畫上「${meta.label}」`);
+    }
+    window.getSelection().removeAllRanges();
+    hideHlBar();
+  }
+  function openHlEdit(lid, art, id) {
+    pendingSel = null;
+    editingHl = { lid, art, id };
+    showHlBar(editingHl);
+  }
+  function selOffsets(ac, range) {
+    let base = 0, start = -1, end = -1;
+    for (const p of ac.querySelectorAll(':scope > p')) {
+      const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      let node, off = base;
+      while ((node = walker.nextNode())) {
+        if (node === range.startContainer) start = off + range.startOffset;
+        if (node === range.endContainer) end = off + range.endOffset;
+        off += node.nodeValue.length;
+      }
+      base += p.textContent.length + 1; // '\n'
+    }
+    if (start < 0 || end < 0 || start === end) return null;
+    return start < end ? { start, end } : { start: end, end: start };
+  }
+  let selT = 0;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(selT);
+    selT = setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { if (!editingHl) hideHlBar(); return; }
+      const range = sel.getRangeAt(0);
+      const sEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+      const eEl = range.endContainer.nodeType === 3 ? range.endContainer.parentElement : range.endContainer;
+      const artEl = sEl && sEl.closest('#view .art[data-art]');
+      if (!artEl || !eEl || eEl.closest('#view .art[data-art]') !== artEl || !curLaw) { hideHlBar(); return; }
+      const ac = artEl.querySelector('.ac');
+      if (!ac || !ac.contains(range.startContainer) || !ac.contains(range.endContainer)) { hideHlBar(); return; }
+      const a = findArt(curLaw.id, artEl.dataset.art);
+      const off = a && selOffsets(ac, range);
+      if (!off) { hideHlBar(); return; }
+      let { start, end } = off;
+      const c = a.c || '';
+      while (start < end && /\s/.test(c[start])) start++;
+      while (end > start && /\s/.test(c[end - 1])) end--;
+      if (start >= end) { hideHlBar(); return; }
+      editingHl = null;
+      pendingSel = { lid: curLaw.id, art: a.id, start, end, text: c.slice(start, end) };
+      showHlBar(null);
+    }, 250);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('#hlBar button');
+    if (b) e.preventDefault(); // 保住選取範圍（iOS 點工具列不取消選字）
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('#hlBar button');
+    if (!b) return;
+    if (b.dataset.hlColor) commitHl(b.dataset.hlColor);
+    else if (b.dataset.hlDel && editingHl) {
+      const { lid, art, id } = editingHl;
+      const k = artKey(lid, art);
+      U.highlights[k] = (U.highlights[k] || []).filter((h) => h.id !== id);
+      if (!U.highlights[k].length) delete U.highlights[k];
+      saveNow(); rerenderArt(lid, art); hideHlBar(); toast('已取消畫線');
+    } else if (b.dataset.hlClose) { window.getSelection().removeAllRanges(); hideHlBar(); }
+  });
 
   // ---------------- 底部面板 ----------------
   const sheet = $('#sheet'), mask = $('#mask');
@@ -404,7 +579,7 @@
       const d = await loadLaw(lid);
       const a = findArt(lid, art, d);
       if (!a) { $('#sheetBody').innerHTML = '<div class="empty">找不到此條</div>'; return; }
-      $('#sheetBody').innerHTML = `<div class="pad"><div class="ah"><span class="ano">${esc(d.name)} ${esc(a.no)}</span></div><div class="ati" style="display:block">${esc(a.ti || '')}</div><div class="ac">${renderContent(a)}</div></div><button class="btn" data-goto="law/${lid}/${a.id}">前往本條</button>`;
+      $('#sheetBody').innerHTML = `<div class="pad"><div class="ah"><span class="ano">${esc(d.name)} ${esc(a.no)}</span></div><div class="ati" style="display:block">${esc(a.ti || '')}</div><div class="ac">${renderContent(a, lid)}</div></div><button class="btn" data-goto="law/${lid}/${a.id}">前往本條</button>`;
       $('#sheetBody').onclick = (e) => {
         const g = e.target.closest('[data-goto]'); if (g) { go(g.dataset.goto); return; }
         const x = e.target.closest('[data-xr]'); if (x) { const [l, t] = x.dataset.xr.split(':'); previewArt(l, t); }
@@ -662,7 +837,8 @@
   // ---------------- 書籤／筆記／歷史 ----------------
   function showMarks(f) {
     setTitle('書籤與筆記');
-    const tabs = [['mark', `★ 書籤 ${Object.keys(U.marks).length}`], ['note', `✎ 筆記 ${Object.keys(U.notes).length}`], ['hist', '最近閱讀']];
+    const hlCount = Object.values(U.highlights).reduce((n, v) => n + v.length, 0);
+    const tabs = [['mark', `★ 書籤 ${Object.keys(U.marks).length}`], ['note', `✎ 筆記 ${Object.keys(U.notes).length}`], ['hl', `🖍 畫線 ${hlCount}`], ['hist', '最近閱讀']];
     let html = `<div class="seg">${tabs.map(([k, t]) => `<button data-go="marks/${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const row = (k, sub) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(sub || '')}</div></div><span class="chev">›</span></button>`; };
     let keys;
@@ -672,6 +848,11 @@
     } else if (f === 'note') {
       keys = Object.entries(U.notes);
       html += keys.length ? `<div class="list">${keys.map(([k, v]) => row(k, v)).join('')}</div>` : '<div class="empty">條文下方「✎ 筆記」可寫筆記</div>';
+    } else if (f === 'hl') {
+      const items = [];
+      Object.entries(U.highlights).forEach(([k, v]) => v.forEach((h) => items.push([k, h])));
+      items.sort((x, y) => (y[1].updatedAt || 0) - (x[1].updatedAt || 0));
+      html += items.length ? `<div class="list">${items.map(([k, h]) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; const meta = hlColors().find((c) => c.id === h.color) || HL_EXTRA.find((c) => c.id === h.color) || {}; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))} <span class="hl-chip" style="background:${meta.bg || ''}">${esc(hlLabel(h.color))}</span></div><div class="sub">${esc(h.text)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>` : '<div class="empty">在條文中選取字句，即可畫螢光筆重點</div>';
     } else {
       html += U.hist.length ? `<div class="list">${U.hist.map((k) => row(k, '')).join('')}</div><button class="btn sec" id="clrHist">清除閱讀紀錄</button>` : '<div class="empty">尚無閱讀紀錄</div>';
     }
@@ -693,6 +874,14 @@
         <div class="set-row"><span>隱藏已廢止判例</span>${seg('hideAb', [[true, '隱藏'], [false, '顯示']])}</div>
         <div class="set-row"><span>法規範圍</span>${seg('all', [[false, `國考 ${Array.from(S.cnt.keys()).filter((id) => S.lawMap.has(id)).length} 部`], [true, `全部 ${S.catalog.length} 部`]])}</div>
       </div>
+      <div class="sec-h">🖍 螢光筆重點（條文中選取字句即可畫線，點已畫線處可改色或取消）</div>
+      <div class="list">
+        ${HL_FIXED.map((c) => `<div class="set-row"><span><span class="hl-chip" style="background:${c.bg}">${esc(c.label)}</span></span><span class="sub">${esc(c.name)}色</span></div>`).join('')}
+        <div class="set-row hl-custom-row"><span>第五色（自訂）</span>
+          <span class="hl-swatches">${HL_EXTRA.map((c) => `<button data-hl-custom="${c.id}" class="${U.set.hlCustom.color === c.id ? 'on' : ''}" style="background:${c.bg}" aria-label="${esc(c.name)}色" title="${esc(c.name)}色"></button>`).join('')}</span>
+          <input id="hlCustomLabel" type="text" maxlength="8" value="${esc(U.set.hlCustom.label)}" placeholder="意義" aria-label="第五色意義">
+        </div>
+      </div>
       <div class="sec-h">離線下載（下載後無網路也能用）</div>
       <div class="list" id="offList">
         ${offRow('laws', '國考法典條文', '約 5 MB')}
@@ -704,7 +893,7 @@
       <div class="sec-h">安裝到主畫面</div>
       <div class="hint">iPhone：Safari 開啟本頁 → 分享 → 加入主畫面。<br>Android：Chrome 選單 → 安裝應用程式／加到主畫面。</div>
       <div class="sec-h">關於</div>
-      <div class="hint">六法全書・手機版 ${BUILD}・資料更新 ${esc(S.updateDate)}<br>與六法全書主程式共用同一份法規資料，主程式更新資料後，手機版會自動跟著更新（離線副本每 12 小時檢查一次）。<br>手機版的書籤、筆記、作答紀錄只存在本機，與主程式筆記分開。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
+      <div class="hint">六法全書・手機版 ${BUILD}・資料更新 ${esc(S.updateDate)}<br>與六法全書主程式共用同一份法規資料，主程式更新資料後，手機版會自動跟著更新（離線副本每 12 小時檢查一次）。<br>手機版的書籤、筆記、畫線、作答紀錄只存在本機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
     view.querySelectorAll('[data-set]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.set; let v = b.dataset.v;
@@ -715,6 +904,25 @@
         showMore();
       };
     });
+    view.querySelectorAll('[data-hl-custom]').forEach((b) => {
+      b.onclick = () => {
+        const old = U.set.hlCustom.color, neu = b.dataset.hlCustom;
+        if (old !== neu) {
+          // 第五色改色：已畫的第五色重點跟著換色（資料仍為桌機色票 id）
+          Object.values(U.highlights).forEach((v) => v.forEach((h) => { if (h.color === old) h.color = neu; }));
+          U.set.hlCustom.color = neu;
+        }
+        saveNow();
+        const y = window.scrollY; showMore(); window.scrollTo(0, y);
+        toast('第五色已設定');
+      };
+    });
+    const hlInp = $('#hlCustomLabel');
+    if (hlInp) hlInp.onchange = () => {
+      U.set.hlCustom.label = hlInp.value.trim() || '自訂';
+      hlInp.value = U.set.hlCustom.label;
+      saveNow(); toast(`第五色意義：${U.set.hlCustom.label}`);
+    };
     view.querySelectorAll('[data-off]').forEach((b) => { b.onclick = () => download(b.dataset.off, b); });
     $('#btnClearOff').onclick = clearOffline;
     offStatus();
