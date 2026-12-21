@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm14';
+  const BUILD = 'm15';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';

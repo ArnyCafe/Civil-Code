@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-22 06:09",
+ "updatedAt": "2026-12-22 06:18",
  "sources": [
   {
    "id": "mol",
@@ -373,6 +373,22 @@
      "url": "https://www.lawbank.com.tw/news/NewsContent.aspx?NID=216076.00",
      "summary": "",
      "labor": true
+    }
+   ]
+  },
+  {
+   "id": "udn",
+   "name": "聯合新聞網（用戶提供）",
+   "fetchedAt": "2026-12-22 06:18",
+   "error": "",
+   "items": [
+    {
+     "title": "美光勞資爭議延燒…員工群組涉恐嚇、外洩個資 中檢4波約談11人交保",
+     "date": "2026-12-09",
+     "url": "https://udn.com/news/story/7321/9930687",
+     "summary": "聯合新聞網（用戶提供）｜聯合報記者陳宏睿。美光績效獎金／分潤勞資爭議：台中工會10月21日簽協議、桃園工會持續抗爭；台中地檢署偵辦員工群組涉恐嚇、妨害名譽與個資法，4波約談11人，以5萬至25萬元交保。檢方強調尊重組織工會與團體協商。",
+     "labor": true,
+     "manual": true
     }
    ]
   }
