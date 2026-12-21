@@ -677,8 +677,8 @@
   }
 
   // ---- 墨水屏簡化版：只列國家考試命題涉及的法律＋六法核心法典 ----
-  const INTERP_LAWS = new Set(['labor_std','osha','gender_work','emp_serv','labor_ins','emp_ins','labor_pen','labor_union','coll_agree','labor_disp','labor_occ_ins','bully_complaint','mol_fl054051','mol_fl015045','gender_work_rules','civil_safety_health','welfare_fund','copyright']);
-  const EINK_CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
+  const INTERP_LAWS = new Set((window.SixLawsShared || {}).INTERP_LAWS || []);
+  const EINK_CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 共用定義見 js/core-laws.js，小六法同讀一份
   function isEink() { return (Storage.getSettings().theme || 'paper') === 'eink'; }
   async function ensureEinkLaws() {
     if (app.einkSet && app.einkSet.size) return app.einkSet;
