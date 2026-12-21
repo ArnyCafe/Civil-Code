@@ -1,5 +1,5 @@
 /* ==========================================================================
-   考用可筆記小六法
+   考用（筆記）小六法
    - 與主程式共用 ../data/（同一份資料、同一次維護），本程式不另產生任何資料檔
    - 法典範圍：律師考試曾引用的法規＋六法核心法典（與主程式「墨水屏簡化版」同一算法，
      資料更新時自動跟著變）；設定中可切換為全部法規
@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm11';
+  const BUILD = 'm12';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -172,12 +172,12 @@
   function route() {
     if (!S.catalog.length) return;
     if (curHash) scrollMem.set(curHash, window.scrollY);
-    const h = decodeURIComponent(location.hash.slice(1)) || 'laws';
+    let h = decodeURIComponent(location.hash.slice(1));
+    if (!h) { h = defaultHash(); history.replaceState(null, '', '#' + h); }
     curHash = h;
     const [tab, a, b, c] = h.split('/');
     document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === (tab === 'law' ? 'laws' : tab === 'paper' || tab === 'exam' ? 'search' : tab === 'marks' ? 'review' : tab === 'more' ? 'home' : tab)));
-    $('#btnBack').hidden = !(tab === 'law' || tab === 'paper');
-    $('#btnToc').hidden = tab !== 'law';
+    $('#btnBack').hidden = tab !== 'paper';
     if (sheetOpen) hideSheet();
     hideHlBar();
     if (tab !== 'law') view.dataset.law = '';
@@ -191,9 +191,16 @@
     if (tab === 'ir') return showIr();
     if (tab === 'home') return showHome();
     if (tab === 'review') return showMarks('hl', '');
-    return showLaws();
+    if (tab === 'laws') { const dh = defaultHash(); history.replaceState(null, '', '#' + dh); curHash = dh; const p = dh.split('/'); showLaw(p[1], p[2]); setTimeout(openLawPicker, 350); return; }
+    return showLaw('civil', '1');
   }
-  function setTitle(t) { $('#ttl').textContent = t; document.title = (t === '考用小六法' || t === '考用・全部法規') ? '考用可筆記小六法' : t + '｜考用小六法'; const home = !location.hash || /^#?laws/.test(decodeURIComponent(location.hash.slice(1)) || 'laws'); $('#brand').hidden = !home; $('#ttl').hidden = home; }
+  function defaultHash() {
+    const last = (U.lastRead && U.lastRead.k) || U.hist[0] || '';
+    const [lid, art] = last.split(':');
+    if (lid && S.lawMap.has(lid)) return `law/${lid}${art ? '/' + art : ''}`;
+    return 'law/civil/1';
+  }
+  function setTitle(t) { $('#ttl').textContent = t; document.title = (t === '考用小六法' || t === '考用・全部法規') ? '考用（筆記）小六法' : t + '｜考用（筆記）小六法'; }
   function restoreScroll() { const y = scrollMem.get(curHash); window.scrollTo(0, y || 0); }
 
   // ---------------- 法典清單 ----------------
@@ -271,10 +278,9 @@
       + '<button class="row" data-go="more"><div class="main"><div class="nm">⚙︎ 設定與備份</div></div><span class="chev">›</span></button></div>';
     restoreScroll();
   }
-  function showLaws() {
-    setTitle(U.set.all ? '考用・全部法規' : '考用小六法');
+  function lawListHTML() {
     const sort = U.set.lawSort;
-    let html = homeHTML();
+    let html = '';
     html += `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button><button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button><button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
     const recent = U.hist.slice(0, 3);
     if (recent.length && sort === 'cat') {
@@ -296,10 +302,10 @@
       const rest = S.set.filter((id) => !used.has(id));
       if (rest.length) html += `<div class="sec-h">其他（${rest.length}）</div><div class="list">${rest.map(lawRow).join('')}</div>`;
     }
-    html += `<div class="hint">共 ${S.set.length} 部${U.set.all ? '' : '（國家考試曾引用之法規＋核心六法）'}・資料更新 ${esc(S.updateDate)}<br>完整功能（筆記、手繪、心智圖等）請用 <a href="../">六法全書主程式</a>。</div>`;
-    view.innerHTML = html;
-    restoreScroll();
+    html += `<div class="hint">共 ${S.set.length} 部${U.set.all ? '' : '（國家考試曾引用之法規＋核心六法）'}・資料更新 ${esc(S.updateDate)}</div>`;
+    return html;
   }
+  function showLaws() { openLawPicker(); }
 
   // ---------------- 法規條文 ----------------
   let curLaw = null; // {id, data}
@@ -416,7 +422,7 @@
 
   async function showLaw(lid, art, q) {
     if (!S.lawMap.has(lid)) { go('laws', true); return; }
-    setTitle(lawName(lid));
+    setTitle(art ? artLabel(lid, art) : lawName(lid));
     if (!curLaw || curLaw.id !== lid || view.dataset.law !== lid) {
       view.innerHTML = '<div class="loading">載入條文…</div>';
       try { if (!curLaw || curLaw.id !== lid) curLaw = { id: lid, data: await loadLaw(lid) }; } catch (e) { view.innerHTML = `<div class="empty">無法載入（${esc(e.message)}）。離線時只能閱讀已下載的法規。</div>`; return; }
@@ -444,6 +450,7 @@
       hydratePhotos(view);
       const bn = $('#btnCustomNew'); if (bn) bn.onclick = () => openCustomNew(lid, null);
       addArtBar();
+      trackCurrentArt(lid);
     }
     if (art) {
       const el = document.getElementById('a-' + art);
@@ -474,18 +481,123 @@
       el.scrollIntoView({ block: 'start' });
     });
   }
+  let artObs = null;
+  function trackCurrentArt(lid) {
+    if (artObs) artObs.disconnect();
+    if (!('IntersectionObserver' in window)) return;
+    let cur = '';
+    artObs = new IntersectionObserver((es) => {
+      for (const e of es) {
+        if (e.isIntersecting && e.boundingClientRect.top < innerHeight * 0.45) {
+          const art = e.target.dataset.art;
+          if (art && art !== cur) { cur = art; $('#ttl').textContent = artLabel(lid, art); pushHist(artKey(lid, art)); }
+        }
+      }
+    }, { rootMargin: '-8% 0px -55% 0px' });
+    view.querySelectorAll('.art[data-art]').forEach((el) => artObs.observe(el));
+  }
   function findArt(lid, art, data) {
     const d = data || (curLaw && curLaw.id === lid ? curLaw.data : null);
     return d ? (d.items || []).find((x) => x.t === 'A' && x.id === art) : null;
   }
   function pushHist(k) { U.hist = [k, ...U.hist.filter((x) => x !== k)].slice(0, 50); U.lastRead = { k, t: Date.now() }; save(); }
 
+  // ---------------- 選法視窗（m12：按法規名開啟，可語音挑法） ----------------
+  const BRAND3 = '<span class="brand3"><span class="bs">考用</span><span class="bm">筆記</span><span class="bs">小六法</span></span>';
+  function openLawPicker() {
+    const srOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    openSheet('選法規', `<div class="pick-search"><input id="pickIn" type="search" placeholder="搜尋法規，或輸入「民法184」" autocomplete="off" enterkeyhint="search"><button id="btnVoice" class="voice-btn" aria-label="語音挑法律" title="用說的挑法律">🎙</button></div>
+      <div class="hint pick-hint" id="pickHint">${srOk ? '點 🎙 說「民法一百八十四條」「工會法三十五」即可跳轉。' : '此瀏覽器不支援語音辨識，請用文字搜尋（iPhone Safari 需允許麥克風）。'}</div>
+      ${curLaw ? '<div class="seg"><button id="btnPickToc">☰ 本法目錄・跳條</button></div>' : ''}
+      <div id="pickList">${lawListHTML()}</div>`);
+    $('#sheet').classList.add('picker');
+    $('#sheetTitle').innerHTML = BRAND3 + ' <span class="pick-ttl">選法規</span>';
+    bindPickList();
+    const inp = $('#pickIn');
+    inp.oninput = () => filterPick(inp.value.trim());
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { const r = parseRef(inp.value.trim(), curLaw && curLaw.id); if (r) { go(`law/${r.lid}${r.art ? '/' + r.art : ''}`); } } };
+    const bt = $('#btnPickToc'); if (bt) bt.onclick = () => openToc();
+    $('#btnVoice').onclick = startVoicePick;
+  }
+  function bindPickList() {
+    const pl = $('#pickList'); if (!pl) return;
+    pl.onclick = (e) => {
+      const sort = e.target.closest('[data-sort]');
+      if (sort) { U.set.lawSort = sort.dataset.sort; save(); pl.innerHTML = lawListHTML(); const q = $('#pickIn'); if (q && q.value.trim()) filterPick(q.value.trim()); return; }
+      const g = e.target.closest('[data-go]');
+      if (g) { go(g.dataset.go); }
+    };
+  }
+  function filterPick(q) {
+    const pl = $('#pickList'); if (!pl) return;
+    if (!q) { pl.innerHTML = lawListHTML(); return; }
+    const r = parseRef(q, curLaw && curLaw.id);
+    let h = '';
+    if (r) h += `<div class="list"><button class="row" data-go="law/${r.lid}${r.art ? '/' + r.art : ''}"><div class="main"><div class="nm">→ ${esc(lawName(r.lid))}${r.art ? ' 第 ' + esc(r.art.replace('-', '之')) + ' 條' : ''}</div></div><span class="chev">›</span></button></div>`;
+    const hits = S.set.filter((id) => { const l = S.lawMap.get(id); return l.name.includes(q) || (l.shorts || []).some((x) => x.includes(q)); });
+    h += hits.length ? `<div class="sec-h">法規（${hits.length}）</div><div class="list">${hits.map(lawRow).join('')}</div>` : '<div class="empty">找不到符合的法規</div>';
+    pl.innerHTML = h;
+  }
+  // 語音挑法：容錯同音字與口語前綴，比對法規簡稱＋條號
+  const VOICE_FIX = [['明法', '民法'], ['冥法', '民法'], ['型法', '刑法'], ['行法', '刑法'], ['公會法', '工會法'], ['勞機法', '勞基法'], ['勞動基準法', '勞基法'], ['現法', '憲法'], ['憲訴法', '憲法訴訟法'], ['民訴法', '民事訴訟法'], ['刑訴法', '刑事訴訟法'], ['勞爭法', '勞資爭議處理法'], ['團協法', '團體協約法'], ['職安法', '職業安全衛生法'], ['性平法', '性別平等工作法'], ['就服法', '就業服務法'], ['勞保條例', '勞工保險條例'], ['勞退條例', '勞工退休金條例']];
+  function voiceParse(text) {
+    let s = String(text || '').replace(/[\s，。、！？,.!?「」『』]/g, '');
+    s = s.replace(/^(請|幫我|我要|我想|打開|開啟|跳到|去|看|查)+/, '');
+    for (const [a, b] of VOICE_FIX) s = s.split(a).join(b);
+    const r = parseRef(s, curLaw && curLaw.id);
+    if (r) return r;
+    // 法規名在句中、條號在後（如「看工會法第三十五條」已去前綴；「工會法的三十五條」）
+    for (const [nm, id] of shorts) {
+      const i = s.indexOf(nm);
+      if (i >= 0) { const rest = s.slice(i + nm.length).replace(/^的/, ''); const rr = parseRef(nm + rest, id); if (rr) return rr; return { lid: id, art: null }; }
+    }
+    return null;
+  }
+  function handleVoiceText(text) {
+    const r = voiceParse(text);
+    if (r && S.lawMap.has(r.lid)) { go(`law/${r.lid}${r.art ? '/' + r.art : ''}`); toast(`🎙 ${lawName(r.lid)}${r.art ? ' §' + r.art.replace('-', '之') : ''}`); return r; }
+    const inp = $('#pickIn'), hint = $('#pickHint');
+    if (inp) { inp.value = text || ''; filterPick(String(text || '').trim()); }
+    if (hint) hint.textContent = `聽到「${text}」，找不到對應法規，請再說一次或用文字搜尋。`;
+    toast('語音未辨識出法規');
+    return null;
+  }
+  function startVoicePick() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const hint = $('#pickHint');
+    if (!SR) { if (hint) hint.textContent = '此瀏覽器不支援語音辨識，請用文字搜尋。'; toast('不支援語音辨識'); return; }
+    const rec = new SR();
+    rec.lang = 'zh-TW'; rec.interimResults = false; rec.maxAlternatives = 3;
+    if (hint) hint.textContent = '🎙 聆聽中，請說法規名與條號…';
+    rec.onresult = (e) => {
+      const alts = [...e.results[0]].map((x) => x.transcript);
+      for (const t of alts) { if (voiceParse(t)) { handleVoiceText(t); return; } }
+      handleVoiceText(alts[0] || '');
+    };
+    rec.onerror = (e) => { if (hint) hint.textContent = e.error === 'not-allowed' ? '麥克風未授權：請在瀏覽器設定允許麥克風，或用文字搜尋。' : '語音辨識失敗（' + e.error + '），請再試或用文字搜尋。'; };
+    try { rec.start(); } catch (_) { if (hint) hint.textContent = '語音辨識無法啟動，請用文字搜尋。'; }
+  }
+  window.SixLawsMobile = { openLawPicker, voiceParse, handleVoiceText };
+
+  // 捲動時收起上下列，法條最大空間；上滑或停頓再現
+  (() => {
+    let lastY = 0, idleT = 0;
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY, dy = y - lastY; lastY = y;
+      clearTimeout(idleT);
+      idleT = setTimeout(() => document.body.classList.remove('chrome-hidden'), 1400);
+      if (sheetOpen || noteMode) { document.body.classList.remove('chrome-hidden'); return; }
+      if (y < 60 || dy < -6) document.body.classList.remove('chrome-hidden');
+      else if (dy > 8 && y > 140) document.body.classList.add('chrome-hidden');
+    }, { passive: true });
+  })();
+
   // 條文內的操作
   view.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]');
     if (g) { go(g.dataset.go); return; }
     const sort = e.target.closest('[data-sort]');
-    if (sort) { U.set.lawSort = sort.dataset.sort; save(); scrollMem.delete(curHash); showLaws(); return; }
+    if (sort) { U.set.lawSort = sort.dataset.sort; save(); const pl = $('#pickList'); if (pl) { pl.innerHTML = lawListHTML(); bindPickList(); } return; }
     const xr = e.target.closest('[data-xr]');
     if (xr) { const [l, t] = xr.dataset.xr.split(':'); previewArt(l, t); return; }
     const mk = e.target.closest('mark.hl[data-hl-id]');
@@ -739,7 +851,7 @@
     sheet.classList.add('on'); mask.classList.add('on');
     if (!sheetOpen) { history.pushState({ sheet: 1 }, '', location.hash); sheetOpen = true; }
   }
-  function hideSheet() { sheet.classList.remove('on'); mask.classList.remove('on'); sheetOpen = false; }
+  function hideSheet() { sheet.classList.remove('on'); sheet.classList.remove('picker'); mask.classList.remove('on'); sheetOpen = false; }
   function closeSheet() {
     if (!sheetOpen) return;
     hideSheet();
@@ -978,7 +1090,7 @@
   }
 
   // 目錄
-  $('#btnToc').onclick = () => {
+  function openToc() {
     if (!curLaw) return;
     const d = curLaw.data;
     const chs = (d.items || []).map((it, i) => (it.t === 'C' ? `<button class="row" data-toc="${i}" style="padding-left:${16 + Math.min(3, Math.round((it.i || 0) / 3)) * 14}px"><div class="main"><div class="nm" style="font-size:15px;font-weight:${it.i ? 400 : 700}">${esc(it.x)}</div></div></button>` : '')).join('');
@@ -990,8 +1102,8 @@
     $('#tocJump').onkeydown = (e) => { if (e.key === 'Enter') { const r = parseRef(e.target.value, curLaw.id); if (r && r.art) { go(`law/${r.lid}/${r.art}`); } else toast('條號格式不正確'); } };
   };
 
-  // 跳條
-  $('#btnJump').onclick = () => {
+  // 跳條（選法視窗搜尋已涵蓋，保留函數供目錄/備用）
+  function openJump() {
     openSheet('跳到條文', `<div class="pad"><input id="jumpIn" type="text" placeholder="民184、刑法271、民訴277-1、184（本法）" autocomplete="off" style="width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:17px"></div><div class="hint">可輸入簡稱＋條號；在法規頁面內只輸入條號即跳到本法該條。</div><div id="jumpSug"></div>`);
     const inp = $('#jumpIn');
     setTimeout(() => inp.focus(), 250);
@@ -1017,9 +1129,10 @@
   $('#tabs').onclick = (e) => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
     const t = b.dataset.tab;
-    if (t === 'laws' && curHash.startsWith('law/')) { go('laws'); return; }
+    if (t === 'laws') { openLawPicker(); return; }
     go(t);
   };
+  $('#btnLawPick').onclick = () => openLawPicker();
 
   // ---------------- 搜尋 ----------------
   let sIndex = null, sQuery = '';
@@ -1321,7 +1434,7 @@
     const blob = new Blob([JSON.stringify(snap)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `考用小六法_筆記備份_${stamp}.json`;
+    a.href = url; a.download = `考用（筆記）小六法_筆記備份_${stamp}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 500);
     const photoN = Object.keys(snap.photosData).length;
@@ -1426,7 +1539,7 @@
       <div class="sec-h">安裝到主畫面</div>
       <div class="hint">iPhone：Safari 開啟本頁 → 分享 → 加入主畫面。<br>Android：Chrome 選單 → 安裝應用程式／加到主畫面。</div>
       <div class="sec-h">關於</div>
-      <div class="hint">考用可筆記小六法 ${BUILD}・資料更新 ${esc(S.updateDate)}${S.desktopBuild ? `・資料來源：大六法 ${esc(S.desktopBuild)}` : ''}<br>維護原則：先維護大六法（完整版），小六法共用大六法同一份資料自動跟進，不另複製資料（離線副本每 12 小時檢查一次）。<br>本機的書籤、筆記、畫線、作答紀錄只存在這支手機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
+      <div class="hint"><span class="brand3 brand3-dark"><span class="bs">考用</span><span class="bm">筆記</span><span class="bs">小六法</span></span> ${BUILD}・資料更新 ${esc(S.updateDate)}${S.desktopBuild ? `・資料來源：大六法 ${esc(S.desktopBuild)}` : ''}<br>維護原則：先維護大六法（完整版），小六法共用大六法同一份資料自動跟進，不另複製資料（離線副本每 12 小時檢查一次）。<br>本機的書籤、筆記、畫線、作答紀錄只存在這支手機，與主程式筆記分開（畫線資料格式與主程式相同）。<br><a href="../">開啟六法全書主程式（完整版）</a></div>`;
     view.querySelectorAll('[data-set]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.set; let v = b.dataset.v;
@@ -1516,7 +1629,7 @@
     }
   }
   async function clearOffline() {
-    if (!confirm('清除考用小六法的離線資料？（書籤與筆記不會刪除）')) return;
+    if (!confirm('清除考用（筆記）小六法的離線資料？（書籤與筆記不會刪除）')) return;
     await new Promise((res) => { const r = indexedDB.open('sixlaws-m', 1); r.onsuccess = () => { const tx = r.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = res; tx.onerror = res; }; r.onerror = res; });
     toast('已清除'); offStatus();
   }

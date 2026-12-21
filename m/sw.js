@@ -1,10 +1,10 @@
-/* 考用可筆記小六法 Service Worker
+/* 考用（筆記）小六法 Service Worker
  * 範圍只有 m/，不影響主程式的 sw.js。
  * 離線資料存在 IndexedDB（不用 Cache Storage，以免主程式改版時清除快取而被一併刪掉）。
  *  - m/ 內的程式：先連網，失敗才用離線副本
  *  - ../data/、../icons/：先用離線副本；超過 12 小時以條件請求（ETag）檢查是否更新，資料流量極小
  */
-const VER = 'm11';
+const VER = 'm12';
 const DB = 'sixlaws-m';
 const ST = 'files';
 const SHELL = ['./', './index.html', './m.css', './m.js', './manifest.json', './icon.svg', '../js/palette.js', '../js/core-laws.js', '../js/labor-laws.js', '../js/edition-switch.js', '../js/uflb.js', '../js/ir-search.js', '../fonts/brand-shufa.woff2', '../fonts/brand-fangsong.woff2'];
