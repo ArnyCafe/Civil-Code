@@ -1035,8 +1035,10 @@
   function syncLocationHash(lawId, artId, mode) {
     const hash = `#${lawId}${artId ? ':' + artId : ''}`;
     if (location.hash === hash) return;
-    if (mode === 'push') history.pushState(null, '', hash);
-    else if (mode === 'replace') history.replaceState(null, '', hash);
+    // 帶 pathname：勞動六法有 <base href="../">，只給 hash 會被解析到根目錄
+    const url = location.pathname + hash;
+    if (mode === 'push') history.pushState(null, '', url);
+    else if (mode === 'replace') history.replaceState(null, '', url);
   }
 
   async function openLaw(lawId, targetArtId = null, targetIdx = null, opts = {}) {

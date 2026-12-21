@@ -4,10 +4,10 @@
  *  - m/ 內的程式：先連網，失敗才用離線副本
  *  - ../data/、../icons/：先用離線副本；超過 12 小時以條件請求（ETag）檢查是否更新，資料流量極小
  */
-const VER = 'm8';
+const VER = 'm9';
 const DB = 'sixlaws-m';
 const ST = 'files';
-const SHELL = ['./', './index.html', './m.css', './m.js', './manifest.json', './icon.svg', '../js/palette.js', '../js/core-laws.js', '../js/uflb.js', '../js/ir-search.js', '../fonts/brand-shufa.woff2', '../fonts/brand-fangsong.woff2'];
+const SHELL = ['./', './index.html', './m.css', './m.js', './manifest.json', './icon.svg', '../js/palette.js', '../js/core-laws.js', '../js/labor-laws.js', '../js/edition-switch.js', '../js/uflb.js', '../js/ir-search.js', '../fonts/brand-shufa.woff2', '../fonts/brand-fangsong.woff2'];
 const STALE_MS = 12 * 3600 * 1000;
 
 function db() {
