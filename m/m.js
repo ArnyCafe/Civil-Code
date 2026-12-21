@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm4';
+  const BUILD = 'm5';
   const D = '../data/';
   const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   const LS = 'sixlaws_mobile_v1';
@@ -19,8 +19,9 @@
   const view = $('#view');
 
   // ---------------- 使用者資料 ----------------
-  const U = Object.assign({ marks: {}, notes: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
+  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
   // 螢光筆五色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點，
   // 第五色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
@@ -93,6 +94,7 @@
     }
     // 背景載入問題意識與大法庭（小檔）
     getJSON('issues.json').then((d) => { S.issues = d || {}; }).catch(() => { S.issues = {}; });
+    getJSON('stars.json').then((d) => { S.stars = d || {}; if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); } }).catch(() => { S.stars = {}; });
     if (window.SixLawsUflb) SixLawsUflb.load().then(() => { S.uflbReady = true; if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); } }).catch(() => {});
     getJSON('grand.json').then((g) => {
       const by = {};
@@ -229,6 +231,7 @@
   // ---------------- 法規條文 ----------------
   let curLaw = null; // {id, data}
   function artKey(lid, art) { return `${lid}:${art}`; }
+  function artSortKey(id) { const m = String(id).match(/^(\d+)(?:-(\d+))?/); return m ? (+m[1]) + ((+m[2] || 0) / 100) : 1e9; }
   // 本條畫線（驗證位置：原文已改版時以 text 唯一出現處重新定位，找不到或多處出現就不畫，避免畫錯位置）
   function hlRanges(lid, a) {
     const c = a.c || '';
@@ -288,19 +291,47 @@
     const uc = window.SixLawsUflb ? SixLawsUflb.countFor(k) : 0;
     if (uc) b.push(`<button data-act="uf">⚖ 裁決 ${uc}</button>`);
     if (ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
-    b.push(`<button data-act="note">✎ 筆記</button>`);
+    b.push(`<button data-act="note">✎ 筆記${(U.photos[k] || []).length ? ' 📷' + U.photos[k].length : ''}</button>`);
+    const fl = U.flags[k] || {};
+    b.push(`<button data-act="imp" class="${fl.imp ? 'on' : ''}">★ 重要</button>`);
+    b.push(`<button data-act="weak" class="${fl.weak ? 'on' : ''}">不熟</button>`);
+    b.push(`<button data-act="custom">✎ 新法${U.customArts[k] ? '・對照' : ''}</button>`);
+    if ((S.lawMap.get(lid) || {}).hasHistory) b.push(`<button data-act="hist">沿革・理由</button>`);
+    b.push(U.hidden[k] ? `<button data-act="unhide">還原顯示</button>` : `<button data-act="hide">隱藏</button>`);
     return b.join('');
+  }
+  function starsHTML(lid, art) {
+    const n = S.stars && S.stars[lid] && S.stars[lid][art];
+    return n ? `<span class="stars" title="AI 依考題／判解／問題意識訊號評級（核心法典）">${'★'.repeat(n)}<span class="stars-off">${'★'.repeat(3 - n)}</span></span>` : '';
   }
   function artHTML(lid, a, q) {
     const k = artKey(lid, a.id);
     let content = renderContent(a, lid);
     if (q) content = markText(content, q);
     const note = U.notes[k];
-    return `<article class="art${a.d ? ' del' : ''}" id="a-${esc(a.id)}" data-art="${esc(a.id)}">
-      <div class="ah"><span class="ano">${esc(a.no)}</span><span class="ati">${esc(a.ti && a.ti !== a.c ? a.ti : '')}</span><button class="amark${U.marks[k] ? ' on' : ''}" data-act="mark" aria-label="書籤">${U.marks[k] ? '★' : '☆'}</button></div>
+    const fl = U.flags[k] || {};
+    const cu = U.customArts[k];
+    const photos = U.photos[k] || [];
+    return `<article class="art${a.d ? ' del' : ''}${U.hidden[k] ? ' is-hidden' : ''}" id="a-${esc(a.id)}" data-art="${esc(a.id)}">
+      <div class="ah"><span class="ano">${esc(a.no)}</span>${starsHTML(lid, a.id)}<span class="ati">${esc(a.ti && a.ti !== a.c ? a.ti : '')}</span>${fl.imp ? '<span class="pill flag-imp">重要</span>' : ''}${fl.weak ? '<span class="pill flag-weak">不熟</span>' : ''}${U.hidden[k] ? '<span class="pill">已隱藏</span>' : ''}<button class="amark${U.marks[k] ? ' on' : ''}" data-act="mark" aria-label="書籤">${U.marks[k] ? '★' : '☆'}</button></div>
       <div class="ac">${content}</div>
+      ${cu ? `<div class="acustom"><div class="acustom-h">✎ 新法（自訂）${cu.reason ? '・附修法理由' : ''}</div><div class="acustom-c">${esc(cu.text)}</div></div>` : ''}
       ${note ? `<div class="anote">${esc(note)}</div>` : ''}
+      ${photos.length ? `<div class="aphotos">${photos.map((ph) => `<img data-photo="${esc(ph.id)}" alt="筆記照片">`).join('')}</div>` : ''}
       <div class="ab">${a.d ? '' : artBtns(lid, a)}</div>
+    </article>`;
+  }
+  function customNewHTML(lid, cn) {
+    const k = artKey(lid, cn.id);
+    const fl = U.flags[k] || {};
+    const photos = U.photos[k] || [];
+    return `<article class="art custom-new" id="a-${esc(cn.id)}" data-art="${esc(cn.id)}" data-custom-new="1">
+      <div class="ah"><span class="ano">${esc(cn.no || ('第 ' + cn.id.replace('-', '之') + ' 條'))}</span><span class="pill flag-new">自訂新法</span><span class="ati">${esc(cn.ti || '')}</span>${fl.imp ? '<span class="pill flag-imp">重要</span>' : ''}${fl.weak ? '<span class="pill flag-weak">不熟</span>' : ''}</div>
+      <div class="ac">${esc(cn.text).split('\n').map((x) => `<p>${x}</p>`).join('')}</div>
+      ${cn.reason ? `<div class="acustom"><div class="acustom-h">修法理由（自訂）</div><div class="acustom-c">${esc(cn.reason)}</div></div>` : ''}
+      ${U.notes[k] ? `<div class="anote">${esc(U.notes[k])}</div>` : ''}
+      ${photos.length ? `<div class="aphotos">${photos.map((ph) => `<img data-photo="${esc(ph.id)}" alt="筆記照片">`).join('')}</div>` : ''}
+      <div class="ab"><button data-act="note">✎ 筆記</button><button data-act="imp" class="${fl.imp ? 'on' : ''}">★ 重要</button><button data-act="weak" class="${fl.weak ? 'on' : ''}">不熟</button><button data-act="custom">✎ 編輯・對照</button></div>
     </article>`;
   }
   function markText(html, q) {
@@ -320,14 +351,25 @@
       if (!S.issues || !S.grandBy) await Promise.race([new Promise((r) => setTimeout(r, 1500)), (async () => { while (!S.issues || !S.grandBy) await new Promise((r) => setTimeout(r, 60)); })()]);
       const d = curLaw.data, l = S.lawMap.get(lid);
       const items = d.items || [];
-      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}</div>`;
+      const hiddenN = Object.keys(U.hidden).filter((k) => k.startsWith(lid + ':')).length;
+      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}${hiddenN ? `・已隱藏 ${hiddenN} 條（書籤頁可還原）` : ''} <button class="pill" id="btnCustomNew" style="font-size:13px;padding:3px 10px">＋ 自訂新條文</button></div>`;
       const parts = [];
+      const news = (U.customNew[lid] || []).slice().sort((x, y) => artSortKey(x.id) - artSortKey(y.id));
+      let ni = 0;
+      const pushNewsBefore = (key) => { while (ni < news.length && artSortKey(news[ni].id) < key) parts.push(customNewHTML(lid, news[ni++])); };
       items.forEach((it, i) => {
         if (it.t === 'C') { const lv = Math.min(3, Math.round((it.i || 0) / 3)); parts.push(`<div class="chap l${lv}" id="c-${i}">${esc(it.x)}</div>`); }
-        else if (it.t === 'A') parts.push(artHTML(lid, it));
+        else if (it.t === 'A') {
+          pushNewsBefore(artSortKey(it.id));
+          if (U.hidden[artKey(lid, it.id)] && art !== it.id) return; // 隱藏條文不顯示（直接跳該條時顯示，可還原）
+          parts.push(artHTML(lid, it));
+        }
       });
+      pushNewsBefore(Infinity);
       view.innerHTML = html + parts.join('') + '<div class="hint">— 本法完 —</div>';
       view.dataset.law = lid;
+      hydratePhotos(view);
+      const bn = $('#btnCustomNew'); if (bn) bn.onclick = () => openCustomNew(lid, null);
     }
     if (art) {
       const el = document.getElementById('a-' + art);
@@ -362,7 +404,9 @@
     const act = e.target.closest('[data-act]');
     const artEl = e.target.closest('[data-art]');
     if (act && artEl && curLaw) {
-      const lid = curLaw.id, art = artEl.dataset.art, a = findArt(lid, art);
+      const lid = curLaw.id, art = artEl.dataset.art;
+      let a = findArt(lid, art);
+      if (!a && artEl.dataset.customNew) { const cn = (U.customNew[lid] || []).find((x) => x.id === art); if (cn) a = { id: cn.id, no: cn.no, ti: cn.ti, c: cn.text }; }
       if (a) artAction(act.dataset.act, lid, a, artEl);
     }
   });
@@ -382,6 +426,89 @@
     else if (act === 'exam') openArtExams(lid, a);
     else if (act === 'note') openNote(lid, a, el);
     else if (act === 'uf') openUflb(lid, a);
+    else if (act === 'imp' || act === 'weak') {
+      const fl = U.flags[k] = U.flags[k] || {};
+      fl[act] = !fl[act]; fl.updatedAt = Date.now();
+      if (!fl.imp && !fl.weak) delete U.flags[k];
+      saveNow();
+      if (el && el.isConnected) { el.outerHTML = el.dataset.customNew ? customNewHTML(lid, (U.customNew[lid] || []).find((x) => x.id === a.id)) : artHTML(lid, a); hydratePhotos(view); }
+      toast(fl[act] ? (act === 'imp' ? '已標記重要' : '已標記不熟') : '已取消標記');
+    } else if (act === 'hide') {
+      if (!U.notes[k] && !(U.photos[k] || []).length && !confirm('建議先寫筆記再隱藏此條。仍要隱藏嗎？（書籤頁可還原）')) return;
+      U.hidden[k] = { t: Date.now() };
+      saveNow();
+      if (el && el.isConnected) el.remove();
+      toast('已隱藏此條（書籤頁「隱藏」可還原）');
+    } else if (act === 'unhide') {
+      delete U.hidden[k]; saveNow();
+      if (el && el.isConnected) { el.outerHTML = artHTML(lid, a); hydratePhotos(view); }
+      toast('已還原顯示');
+    } else if (act === 'custom') {
+      if (el && el.dataset.customNew) openCustomNew(lid, (U.customNew[lid] || []).find((x) => x.id === a.id));
+      else openCustom(lid, a, el);
+    } else if (act === 'hist') openHistory(lid, a);
+  }
+
+  // ---------------- 筆記照片（IndexedDB 存壓縮後 dataURL） ----------------
+  function photoDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('sixlaws-m-photos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function photoPut(id, dataUrl) {
+    const db = await photoDB();
+    return new Promise((res, rej) => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(dataUrl, id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  }
+  async function photoGet(id) {
+    try {
+      const db = await photoDB();
+      return await new Promise((res) => { const q = db.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+    } catch (_) { return null; }
+  }
+  async function photoDel(id) {
+    try {
+      const db = await photoDB();
+      await new Promise((res) => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').delete(id); tx.oncomplete = res; tx.onerror = res; });
+    } catch (_) {}
+  }
+  function hydratePhotos(root) {
+    (root || document).querySelectorAll('img[data-photo]:not([src])').forEach(async (img) => {
+      const d = await photoGet(img.dataset.photo);
+      if (d) img.src = d; else img.alt = '照片遺失';
+    });
+  }
+  function compressImage(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const max = 1280, scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        res(cv.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('圖片讀取失敗')); };
+      img.src = url;
+    });
+  }
+  async function addPhotos(k, files) {
+    let n = 0;
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      const dataUrl = await compressImage(f);
+      const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      await photoPut(id, dataUrl);
+      (U.photos[k] = U.photos[k] || []).push({ id, updatedAt: Date.now() });
+      n++;
+    }
+    if (n) saveNow();
+    return n;
   }
 
   // ---------------- 螢光筆重點（選字畫線） ----------------
@@ -560,16 +687,165 @@
   }
   function openNote(lid, a, el) {
     const k = artKey(lid, a.id);
-    openSheet(`✎ ${artLabel(lid, a.id)} 筆記`, `<div class="pad"><textarea class="note" id="noteTa" placeholder="寫下這條的重點、記憶法…">${esc(U.notes[k] || '')}</textarea></div><button class="btn" id="noteSave">儲存</button>${U.notes[k] ? '<button class="btn sec" id="noteDel">刪除筆記</button>' : ''}`);
+    const draw = () => {
+      const photos = U.photos[k] || [];
+      openSheet(`✎ ${artLabel(lid, a.id)} 筆記`, `
+        <div class="pad"><textarea class="note" id="noteTa" placeholder="寫下這條的重點、記憶法…">${esc(U.notes[k] || '')}</textarea></div>
+        <div class="pad">
+          <div class="note-photos">${photos.map((ph, i) => `<figure><img data-photo="${esc(ph.id)}" alt="筆記照片"><figcaption><button data-ph-up="${i}" ${i === 0 ? 'disabled' : ''}>↑ 前移</button><button data-ph-del="${esc(ph.id)}">刪除照片</button></figcaption></figure>`).join('') || '<div class="hint" style="padding:0">尚無照片，可拍照或選圖置入筆記（多張，依序顯示）。</div>'}</div>
+          <div class="note-photo-btns">
+            <label class="btn sec note-file-btn">📷 拍照<input type="file" id="noteCam" accept="image/*" capture="environment" hidden></label>
+            <label class="btn sec note-file-btn">🖼 選圖<input type="file" id="notePick" accept="image/*" multiple hidden></label>
+          </div>
+        </div>
+        <button class="btn" id="noteSave">儲存筆記</button>${U.notes[k] ? '<button class="btn sec" id="noteDel">刪除筆記文字</button>' : ''}`);
+      hydratePhotos($('#sheetBody'));
+      const onFiles = async (input) => {
+        if (!input.files.length) return;
+        try {
+          const draft = $('#noteTa').value;
+          const n = await addPhotos(k, [...input.files]);
+          toast(n ? `已加入 ${n} 張照片` : '沒有可加入的圖片');
+          draw();
+          $('#noteTa').value = draft;
+        } catch (e) { toast(e.message); }
+      };
+      $('#noteCam').onchange = (e) => onFiles(e.target);
+      $('#notePick').onchange = (e) => onFiles(e.target);
+      $('#sheetBody').onclick = async (e) => {
+        const up = e.target.closest('[data-ph-up]');
+        if (up) {
+          const i = +up.dataset.phUp, arr = U.photos[k];
+          if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; saveNow(); const draft = $('#noteTa').value; draw(); $('#noteTa').value = draft; }
+          return;
+        }
+        const del = e.target.closest('[data-ph-del]');
+        if (del) {
+          U.photos[k] = (U.photos[k] || []).filter((ph) => ph.id !== del.dataset.phDel);
+          if (!U.photos[k].length) delete U.photos[k];
+          await photoDel(del.dataset.phDel);
+          saveNow();
+          const draft = $('#noteTa').value; draw(); $('#noteTa').value = draft;
+          toast('已刪除照片');
+          return;
+        }
+        if (e.target.id === 'noteSave' || e.target.id === 'noteDel') {
+          const v = e.target.id === 'noteDel' ? '' : $('#noteTa').value.trim();
+          if (v) { U.notes[k] = v; U.noteAt[k] = Date.now(); } else { delete U.notes[k]; delete U.noteAt[k]; }
+          saveNow();
+          if (el && el.isConnected) {
+            el.outerHTML = el.dataset.customNew ? customNewHTML(lid, (U.customNew[lid] || []).find((x) => x.id === a.id)) : artHTML(lid, a);
+            hydratePhotos(view);
+          }
+          closeSheet(); toast(v ? '已儲存筆記' : '已刪除筆記文字');
+        }
+      };
+    };
+    draw();
+  }
+  // ---------------- 自訂新法／修法理由對照 ----------------
+  function diffHTML(oldText, newText) {
+    const A = String(oldText || '').split('\n'), B = String(newText || '').split('\n');
+    const dp = Array.from({ length: A.length + 1 }, () => new Array(B.length + 1).fill(0));
+    for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--)
+      dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    let i = 0, j = 0, out = '';
+    while (i < A.length && j < B.length) {
+      if (A[i] === B[j]) { out += `<div class="diff-line">${esc(A[i])}</div>`; i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out += `<div class="diff-line diff-del">− ${esc(A[i])}</div>`; i++; }
+      else { out += `<div class="diff-line diff-add">＋ ${esc(B[j])}</div>`; j++; }
+    }
+    while (i < A.length) out += `<div class="diff-line diff-del">− ${esc(A[i++])}</div>`;
+    while (j < B.length) out += `<div class="diff-line diff-add">＋ ${esc(B[j++])}</div>`;
+    return out;
+  }
+  function openCustom(lid, a, el) {
+    const k = artKey(lid, a.id);
+    const cu = U.customArts[k] || { text: '', reason: '' };
+    openSheet(`✎ ${artLabel(lid, a.id)} 新法（自訂）`, `
+      <div class="pad">
+        <div class="sec-h" style="padding-left:0">舊法（現行條文，保留不刪）</div>
+        <div class="cmp-box">${esc(a.c || '')}</div>
+        ${cu.text ? `<div class="sec-h" style="padding-left:0">新舊對照（＋新增／−刪除）</div><div class="cmp-box">${diffHTML(a.c, cu.text)}</div>
+        ${cu.reason ? `<div class="sec-h" style="padding-left:0">修法理由（自訂）</div><div class="cmp-box">${esc(cu.reason)}</div>` : ''}` : ''}
+        <div class="sec-h" style="padding-left:0">新法條文（自訂）</div>
+        <textarea class="note" id="cuText" placeholder="輸入修訂後條文…">${esc(cu.text)}</textarea>
+        <div class="sec-h" style="padding-left:0">修法理由</div>
+        <textarea class="note" id="cuReason" placeholder="輸入修法理由…">${esc(cu.reason || '')}</textarea>
+      </div>
+      <button class="btn" id="cuSave">儲存新法</button>${U.customArts[k] ? '<button class="btn sec" id="cuDel">刪除自訂新法</button>' : ''}`);
     $('#sheetBody').onclick = (e) => {
-      if (e.target.id === 'noteSave' || e.target.id === 'noteDel') {
-        const v = e.target.id === 'noteDel' ? '' : $('#noteTa').value.trim();
-        if (v) U.notes[k] = v; else delete U.notes[k];
-        save();
-        if (el && el.isConnected) el.outerHTML = artHTML(lid, a);
-        closeSheet(); toast(v ? '已儲存筆記' : '已刪除筆記');
+      if (e.target.id === 'cuSave') {
+        const text = $('#cuText').value.trim();
+        if (!text) { toast('新法條文不可空白'); return; }
+        U.customArts[k] = { text, reason: $('#cuReason').value.trim(), updatedAt: Date.now() };
+        saveNow();
+        if (el && el.isConnected) { el.outerHTML = artHTML(lid, a); hydratePhotos(view); }
+        closeSheet(); toast('已儲存自訂新法，舊法保留對照');
+      } else if (e.target.id === 'cuDel') {
+        delete U.customArts[k]; saveNow();
+        if (el && el.isConnected) { el.outerHTML = artHTML(lid, a); hydratePhotos(view); }
+        closeSheet(); toast('已刪除自訂新法');
       }
     };
+  }
+  function openCustomNew(lid, cn) {
+    const isNew = !cn;
+    cn = cn || { id: '', no: '', ti: '', text: '', reason: '' };
+    openSheet(`✎ ${lawName(lid)}${isNew ? '新增自訂條文' : '自訂條文・對照'}`, `
+      <div class="pad">
+        ${isNew ? '<div class="hint" style="padding:0 0 8px">新增官方條文沒有的新條（例如 184-2），會依條號插入本法閱讀清單，標示「自訂新法」，不覆寫官方資料。</div>' : `<div class="sec-h" style="padding-left:0">對照</div><div class="cmp-box">官方現行法無此條；以下為自訂新法條文。${cn.reason ? '\n修法理由：' + esc(cn.reason) : ''}</div>`}
+        <div class="sec-h" style="padding-left:0">條號（如 184-2）</div>
+        <input id="cnId" type="text" inputmode="numeric" value="${esc(cn.id)}" ${isNew ? '' : 'disabled'} style="width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px">
+        <div class="sec-h" style="padding-left:0">題旨</div>
+        <input id="cnTi" type="text" value="${esc(cn.ti || '')}" style="width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px">
+        <div class="sec-h" style="padding-left:0">條文</div>
+        <textarea class="note" id="cnText" placeholder="輸入條文…">${esc(cn.text)}</textarea>
+        <div class="sec-h" style="padding-left:0">修法理由</div>
+        <textarea class="note" id="cnReason" placeholder="輸入修法理由…">${esc(cn.reason || '')}</textarea>
+      </div>
+      <button class="btn" id="cnSave">儲存</button>${isNew ? '' : '<button class="btn sec" id="cnDel">刪除此自訂條文</button>'}`);
+    $('#sheetBody').onclick = (e) => {
+      if (e.target.id === 'cnSave') {
+        const id = $('#cnId').value.trim().replace('之', '-');
+        const text = $('#cnText').value.trim();
+        if (!/^\d+(-\d+)?$/.test(id)) { toast('條號格式如 184 或 184-2'); return; }
+        if (!text) { toast('條文不可空白'); return; }
+        if (isNew && findArt(lid, id)) { toast('官方已有此條，請在該條用「✎ 新法」修訂'); return; }
+        const arr = U.customNew[lid] = U.customNew[lid] || [];
+        if (isNew && arr.some((x) => x.id === id)) { toast('已有同號自訂條文'); return; }
+        const item = { id, no: `第 ${id.replace('-', '之')} 條`, ti: $('#cnTi').value.trim(), text, reason: $('#cnReason').value.trim(), updatedAt: Date.now() };
+        const ix = arr.findIndex((x) => x.id === id);
+        if (ix >= 0) arr[ix] = item; else arr.push(item);
+        saveNow();
+        closeSheet();
+        view.dataset.law = ''; go(`law/${lid}/${id}`, true);
+        toast('已儲存自訂條文');
+      } else if (e.target.id === 'cnDel') {
+        U.customNew[lid] = (U.customNew[lid] || []).filter((x) => x.id !== cn.id);
+        if (!U.customNew[lid].length) delete U.customNew[lid];
+        saveNow(); closeSheet();
+        view.dataset.law = ''; route();
+        toast('已刪除自訂條文');
+      }
+    };
+  }
+  async function openHistory(lid, a) {
+    openSheet(`沿革・理由 ${artLabel(lid, a.id)}`, '<div class="loading">載入修法沿革…</div>');
+    let hist = null;
+    try { hist = await getJSON(`history/${lid}.json`); } catch (_) {}
+    const list = (hist && hist[a.id]) || [];
+    const cu = U.customArts[artKey(lid, a.id)];
+    let html = `<div class="pad"><div class="sec-h" style="padding-left:0">現行條文</div><div class="cmp-box">${esc(a.c || '')}</div>`;
+    if (cu) html += `<div class="sec-h" style="padding-left:0">自訂新法對照（＋新增／−刪除）</div><div class="cmp-box">${diffHTML(a.c, cu.text)}</div>${cu.reason ? `<div class="sec-h" style="padding-left:0">自訂修法理由</div><div class="cmp-box">${esc(cu.reason)}</div>` : ''}`;
+    if (!list.length) html += '<div class="empty">本條無修法沿革／理由資料</div>';
+    else html += list.map((v) => `
+      <div class="sec-h" style="padding-left:0">${esc(v.d || '')} ${esc(v.a || '')}</div>
+      ${v.r ? `<div class="cmp-box cmp-reason"><b>修法理由</b>\n${esc(v.r)}</div>` : '<div class="hint" style="padding:4px 0">（此版無理由資料）</div>'}
+      <div class="cmp-box"><b>該版條文</b>\n${esc(v.c || '')}</div>`).join('');
+    html += '</div>';
+    $('#sheetBody').innerHTML = html;
+    $('#sheetBody').onclick = null;
   }
   // 引用條文預覽
   async function previewArt(lid, art) {
@@ -838,7 +1114,9 @@
   function showMarks(f) {
     setTitle('書籤與筆記');
     const hlCount = Object.values(U.highlights).reduce((n, v) => n + v.length, 0);
-    const tabs = [['mark', `★ 書籤 ${Object.keys(U.marks).length}`], ['note', `✎ 筆記 ${Object.keys(U.notes).length}`], ['hl', `🖍 畫線 ${hlCount}`], ['hist', '最近閱讀']];
+    const impN = Object.values(U.flags).filter((f) => f.imp).length;
+    const weakN = Object.values(U.flags).filter((f) => f.weak).length;
+    const tabs = [['mark', `★ 書籤 ${Object.keys(U.marks).length}`], ['note', `✎ 筆記 ${Object.keys(U.notes).length}`], ['hl', `🖍 畫線 ${hlCount}`], ['imp', `★ 重要 ${impN}`], ['weak', `不熟 ${weakN}`], ['hidden', `隱藏 ${Object.keys(U.hidden).length}`], ['hist', '最近閱讀']];
     let html = `<div class="seg">${tabs.map(([k, t]) => `<button data-go="marks/${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const row = (k, sub) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(sub || '')}</div></div><span class="chev">›</span></button>`; };
     let keys;
@@ -853,12 +1131,113 @@
       Object.entries(U.highlights).forEach(([k, v]) => v.forEach((h) => items.push([k, h])));
       items.sort((x, y) => (y[1].updatedAt || 0) - (x[1].updatedAt || 0));
       html += items.length ? `<div class="list">${items.map(([k, h]) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; const meta = hlColors().find((c) => c.id === h.color) || HL_EXTRA.find((c) => c.id === h.color) || {}; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))} <span class="hl-chip" style="background:${meta.bg || ''}">${esc(hlLabel(h.color))}</span></div><div class="sub">${esc(h.text)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>` : '<div class="empty">在條文中選取字句，即可畫螢光筆重點</div>';
+    } else if (f === 'imp' || f === 'weak') {
+      keys = Object.entries(U.flags).filter(([, v]) => v[f]).sort((x, y) => x[0].localeCompare(y[0]));
+      html += keys.length ? `<div class="list">${keys.map(([k]) => row(k, (U.notes[k] || '') + ((U.photos[k] || []).length ? ` 📷${U.photos[k].length}` : ''))).join('')}</div>` : `<div class="empty">條文下方「${f === 'imp' ? '★ 重要' : '不熟'}」可標記，彙整於此</div>`;
+    } else if (f === 'hidden') {
+      keys = Object.entries(U.hidden).sort((x, y) => y[1].t - x[1].t);
+      html += keys.length ? `<div class="list">${keys.map(([k]) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; return `<div class="row"><button class="main" data-go="law/${lid}/${art}" style="text-align:left"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(U.notes[k] || '（無筆記）')}</div></button><button class="pill" style="font-size:14px;padding:6px 14px" data-unhide="${esc(k)}">還原顯示</button></div>`; }).join('')}</div>` : '<div class="empty">尚無隱藏條文（條文下方「隱藏」，建議先寫筆記）</div>';
     } else {
       html += U.hist.length ? `<div class="list">${U.hist.map((k) => row(k, '')).join('')}</div><button class="btn sec" id="clrHist">清除閱讀紀錄</button>` : '<div class="empty">尚無閱讀紀錄</div>';
     }
     view.innerHTML = html;
     const c = $('#clrHist'); if (c) c.onclick = () => { U.hist = []; save(); showMarks('hist'); };
+    view.querySelectorAll('[data-unhide]').forEach((b) => {
+      b.onclick = () => { delete U.hidden[b.dataset.unhide]; saveNow(); toast('已還原顯示'); showMarks('hidden'); };
+    });
     restoreScroll();
+  }
+
+  // ---------------- 同步備份（匯出／匯入 JSON，與桌機版同格式） ----------------
+  // 靜態站無後端：備份檔存 iCloud Drive 等雲端硬碟，另一裝置匯入即同步；
+  // 匯入採合併（較新者勝、聯集保留），不覆蓋遺失。格式與桌機版 exportJSON 相同，
+  // 另附 mobile 欄位完整保存手機版資料（標記/隱藏/自訂條文/照片等）。
+  async function buildBackup() {
+    const photosData = {};
+    for (const list of Object.values(U.photos)) for (const ph of list) {
+      const d = await photoGet(ph.id);
+      if (d) photosData[ph.id] = d;
+    }
+    const notes = {}, bookmarks = {};
+    Object.entries(U.notes).forEach(([k, v]) => { notes[k] = { content: v, updatedAt: U.noteAt[k] || Date.now() }; });
+    Object.entries(U.marks).forEach(([k, v]) => { bookmarks[k] = { updatedAt: v.t || Date.now() }; });
+    const colorLabels = { orange: '定義', green: '爭點', pink: '實務見解', yellow: '重點' };
+    colorLabels[U.set.hlCustom.color] = U.set.hlCustom.label;
+    return {
+      version: 1, updatedAt: Date.now(),
+      highlights: U.highlights, notes, bookmarks,
+      customLinks: [], customTitles: {}, stickies: {}, attachments: {}, userIssues: {},
+      rulingMarks: {}, userTerms: {}, examMarks: {}, mastered: {}, tombstones: {},
+      settings: { colorLabels },
+      mobile: JSON.parse(JSON.stringify(U)),
+      photosData
+    };
+  }
+  async function exportBackup() {
+    const snap = await buildBackup();
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const blob = new Blob([JSON.stringify(snap)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `六法全書_筆記備份_${stamp}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+    const photoN = Object.keys(snap.photosData).length;
+    toast(`已匯出備份（畫線 ${Object.values(U.highlights).reduce((n, v) => n + v.length, 0)}、筆記 ${Object.keys(U.notes).length}、照片 ${photoN}）`);
+  }
+  function mergeByIdList(cur, inc) {
+    const byId = new Map((cur || []).map((x) => [x.id, x]));
+    for (const x of inc || []) {
+      const ex = byId.get(x.id);
+      if (!ex || (x.updatedAt || 0) > (ex.updatedAt || 0)) byId.set(x.id, x);
+    }
+    return [...byId.values()];
+  }
+  async function importBackup(file) {
+    const raw = JSON.parse(await file.text());
+    const inc = raw.mobile || null;
+    let hlN = 0, noteN = 0;
+    // 畫線：桌機/手機共通欄位，依 id 合併
+    for (const [k, list] of Object.entries(raw.highlights || {})) {
+      const before = (U.highlights[k] || []).length;
+      U.highlights[k] = mergeByIdList(U.highlights[k], list).sort((x, y) => x.start - y.start);
+      hlN += Math.max(0, U.highlights[k].length - before);
+      if (!U.highlights[k].length) delete U.highlights[k];
+    }
+    // 筆記：桌機格式 {content,updatedAt} 或手機 mobile.notes
+    const incNotes = {};
+    Object.entries(raw.notes || {}).forEach(([k, v]) => { incNotes[k] = typeof v === 'string' ? { content: v, updatedAt: 0 } : v; });
+    if (inc) Object.entries(inc.notes || {}).forEach(([k, v]) => { incNotes[k] = { content: v, updatedAt: (inc.noteAt || {})[k] || 0 }; });
+    for (const [k, v] of Object.entries(incNotes)) {
+      if (!v.content) continue;
+      if (!U.notes[k] || (v.updatedAt || 0) > (U.noteAt[k] || 0)) { U.notes[k] = v.content; U.noteAt[k] = v.updatedAt || Date.now(); noteN++; }
+    }
+    if (inc) {
+      for (const [k, v] of Object.entries(inc.marks || {})) if (!U.marks[k]) U.marks[k] = v;
+      for (const bucket of ['flags', 'hidden', 'customArts']) {
+        for (const [k, v] of Object.entries(inc[bucket] || {})) {
+          const ex = U[bucket][k];
+          const t = (x) => (x && (x.updatedAt || x.t)) || 0;
+          if (!ex || t(v) > t(ex)) U[bucket][k] = v;
+        }
+      }
+      for (const [lid, list] of Object.entries(inc.customNew || {})) {
+        U.customNew[lid] = mergeByIdList(U.customNew[lid], list);
+      }
+      for (const [k, list] of Object.entries(inc.photos || {})) {
+        U.photos[k] = mergeByIdList(U.photos[k], list);
+      }
+      if (inc.set && inc.set.hlCustom) U.set.hlCustom = inc.set.hlCustom;
+      for (const [k, v] of Object.entries(inc.ans || {})) if (!(k in U.ans)) U.ans[k] = v;
+      for (const [k, v] of Object.entries(inc.wrong || {})) if (!(k in U.wrong)) U.wrong[k] = v;
+    }
+    let photoN = 0;
+    for (const [id, dataUrl] of Object.entries(raw.photosData || {})) {
+      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) { await photoPut(id, dataUrl); photoN++; }
+    }
+    saveNow();
+    return { hlN, noteN, photoN };
   }
 
   // ---------------- 設定與離線 ----------------
@@ -882,6 +1261,12 @@
           <input id="hlCustomLabel" type="text" maxlength="8" value="${esc(U.set.hlCustom.label)}" placeholder="意義" aria-label="第五色意義">
         </div>
       </div>
+      <div class="sec-h">同步備份（筆記・畫線・照片・標記・自訂條文）</div>
+      <div class="hint">靜態站無雲端帳號同步：匯出備份 JSON 存到 iCloud Drive，另一裝置（手機/桌機版）匯入即同步；匯入採合併，不覆蓋既有資料。照片以壓縮圖一併帶出。</div>
+      <button class="btn" id="btnExport">匯出備份 JSON</button>
+      <label class="btn sec note-file-btn" style="display:flex;align-items:center;justify-content:center">匯入備份（合併）<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+      <div class="sec-h">條文星級</div>
+      <div class="hint">★–★★★ 為 AI 依考題掛載、判解、問題意識與裁決訊號評級，目前涵蓋核心 14 部法律（憲法、民法、刑法、民訴、刑訴、行政程序、行政訴訟、公司法與勞動法群等）4,650 條；其餘法規未評級、不顯示星。方法見交接手冊。</div>
       <div class="sec-h">離線下載（下載後無網路也能用）</div>
       <div class="list" id="offList">
         ${offRow('laws', '國考法典條文', '約 5 MB')}
@@ -922,6 +1307,17 @@
       U.set.hlCustom.label = hlInp.value.trim() || '自訂';
       hlInp.value = U.set.hlCustom.label;
       saveNow(); toast(`第五色意義：${U.set.hlCustom.label}`);
+    };
+    const be = $('#btnExport'); if (be) be.onclick = () => exportBackup().catch((e) => toast('匯出失敗：' + e.message));
+    const imp = $('#importFile');
+    if (imp) imp.onchange = async () => {
+      if (!imp.files.length) return;
+      try {
+        const r = await importBackup(imp.files[0]);
+        toast(`匯入合併完成：新增畫線 ${r.hlN}、筆記 ${r.noteN}、照片 ${r.photoN}`);
+        view.dataset.law = '';
+        showMore();
+      } catch (e) { toast('匯入失敗：' + e.message); }
     };
     view.querySelectorAll('[data-off]').forEach((b) => { b.onclick = () => download(b.dataset.off, b); });
     $('#btnClearOff').onclick = clearOffline;
