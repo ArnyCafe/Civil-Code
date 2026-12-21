@@ -4,6 +4,7 @@
 用法：python3 tools/fetch_news.py
 抓取失敗的來源保留舊資料並在 sources 註記 error，不空白假裝最新。
 精選判決 data/featured.json 由用戶提供後人工加入，本工具不更動。
+news.json 中 manual=true 的項目（如法源新聞用戶提供全文）重抓時保留並置前，同標題自動抓取項目去重。
 """
 import json, re, sys, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
@@ -144,6 +145,12 @@ def main():
             prev = old.get(sid, {'items': [], 'fetchedAt': ''})
             sources.append({'id': sid, 'name': name, 'fetchedAt': prev.get('fetchedAt', ''), 'error': str(e)[:200], 'items': prev.get('items', [])})
             print(sid, 'ERROR', e, 'kept', len(prev.get('items', [])), file=sys.stderr)
+    manual = {}
+    for sid, prev in old.items():
+        manual[sid] = [i for i in prev.get('items', []) if i.get('manual')]
+    manual_titles = {i['title'] for v in manual.values() for i in v}
+    for src in sources:
+        src['items'] = manual.get(src['id'], []) + [i for i in src['items'] if i['title'] not in manual_titles and not i.get('manual')]
     data = {'updatedAt': now, 'sources': sources,
             'featuredNote': '精選判決由用戶提供後加入 data/featured.json（title/caseNo/gist/url），目前留空。'}
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')

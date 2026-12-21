@@ -25,10 +25,16 @@
       html += '<div class="news-src">' + esc(s.name) + '（' + items.length + '）</div>';
       if (s.error) html += '<div class="news-err">⚠ ' + esc(s.error) + '</div>';
       if (!items.length) html += '<div class="news-err">目前無' + (IS_LABOR ? '勞動相關' : '') + '項目。</div>';
-      html += items.map(function (i) {
-        return '<a class="news-item" href="' + esc(i.url) + '" target="_blank" rel="noopener">' +
-          '<span class="news-date">' + esc(i.date || '—') + '</span><span class="news-title">' + esc(i.title) + '</span>' +
-          (i.summary ? '<span class="news-sum">' + esc(i.summary) + '</span>' : '') + '</a>';
+      html += items.slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).map(function (i) {
+        var head = '<span class="news-date">' + esc(i.date || '—') + '</span><span class="news-title">' + esc(i.title) +
+          (i.summary ? '<span class="news-sum">' + esc(i.summary) + '</span>' : '') + '</span>';
+        if (i.content) {
+          return '<div class="news-item news-item-full">' + head +
+            '<details class="news-details"' + (i._open ? ' open' : '') + '><summary>展開總說明與修正條文全文</summary>' +
+            '<pre class="news-content">' + esc(i.content) + '</pre></details>' +
+            (i.url ? '<a class="news-link" href="' + esc(i.url) + '" target="_blank" rel="noopener">原始公告連結 ↗</a>' : '') + '</div>';
+        }
+        return '<a class="news-item" href="' + esc(i.url) + '" target="_blank" rel="noopener">' + head + '</a>';
       }).join('');
     });
     var f = (featured && featured.items) || [];
@@ -39,8 +45,9 @@
     }).join('') : '<div class="news-err">尚無精選判決；提供判決（標題、案號、要旨、連結）後加入 data/featured.json 即顯示。</div>';
     return html;
   }
-  function open(daily) {
+  function open(daily, lawId) {
     load().then(function (res) {
+      if (lawId && res[0]) (res[0].sources || []).forEach(function (s) { (s.items || []).forEach(function (i) { i._open = !!(i.lawIds && i.lawIds.indexOf(lawId) >= 0); }); });
       var old = document.getElementById('newsModal'); if (old) old.remove();
       var wrap = document.createElement('div');
       wrap.id = 'newsModal'; wrap.className = 'news-backdrop';
@@ -69,7 +76,30 @@
       syncToggle();
     };
   }
+  function lawBanner() {
+    var lawId = decodeURIComponent((location.hash || '').replace(/^#/, '').split(':')[0]);
+    if (!lawId) return;
+    load().then(function (res) {
+      var hit = null;
+      if (res[0]) (res[0].sources || []).forEach(function (s) { (s.items || []).forEach(function (i) { if (i.draft && i.lawIds && i.lawIds.indexOf(lawId) >= 0) hit = i; }); });
+      var old = document.getElementById('draftBanner'); if (old) old.remove();
+      if (!hit) return;
+      var host = document.getElementById('readingContainer') || document.getElementById('mainPane');
+      if (!host || document.getElementById('draftBanner')) return;
+      var b = document.createElement('button');
+      b.id = 'draftBanner'; b.className = 'draft-banner'; b.type = 'button';
+      b.textContent = '⚠ 本法有修正草案預告（' + (hit.date || '') + '，尚未發布施行）— 點此看總說明與修正條文';
+      b.onclick = function () { open(false, lawId); };
+      host.insertBefore(b, host.firstChild);
+    });
+  }
   document.addEventListener('DOMContentLoaded', function () {
+    lawBanner();
+    window.addEventListener('hashchange', function () { setTimeout(lawBanner, 600); });
+    var rc = document.getElementById('readingContainer');
+    if (rc && window.MutationObserver) new MutationObserver(function () {
+      if (!document.getElementById('draftBanner')) lawBanner();
+    }).observe(rc, { childList: true });
     var btn = document.getElementById('btnNews');
     if (btn) btn.addEventListener('click', function () { open(false); });
     syncToggle();
