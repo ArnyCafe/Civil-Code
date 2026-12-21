@@ -88,7 +88,7 @@
       if (!host || document.getElementById('draftBanner')) return;
       var b = document.createElement('button');
       b.id = 'draftBanner'; b.className = 'draft-banner'; b.type = 'button';
-      b.textContent = '⚠ 本法有修正草案預告（' + (hit.date || '') + '，尚未發布施行）— 點此看總說明與修正條文';
+      b.textContent = hit.bannerText || ('⚠ 本法有修正草案預告（' + (hit.date || '') + '，尚未發布施行）— 點此看總說明與修正條文');
       b.onclick = function () { open(false, lawId); };
       host.insertBefore(b, host.firstChild);
     });
