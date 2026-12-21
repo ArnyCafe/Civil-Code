@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm9';
+  const BUILD = 'm10';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -23,8 +23,8 @@
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
   for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
-  // 螢光筆五色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點，
-  // 第五色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
+  // 螢光筆六色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類，
+  // 另有一色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
   // 畫線資料與桌機版同格式：highlights{ "lawId:artId": [{id,start,end,text,color,note,updatedAt}] }，
   // start/end 為條文原文（a.c）字元位置，color 為桌機色票 id，日後可與桌機互通合併。
   U.set.hlCustom = Object.assign({ color: 'purple', label: '自訂' }, U.set.hlCustom || {});
@@ -36,7 +36,8 @@
     { ...palOf('orange'), name: '橙', label: '定義' },
     { ...palOf('green'), name: '綠', label: '爭點' },
     { ...palOf('pink'), name: '粉紅', label: '實務見解' },
-    { ...palOf('yellow'), name: '黃', label: '重點' }
+    { ...palOf('yellow'), name: '黃', label: '重點' },
+    { ...palOf('grassorange'), name: '草橘黃', label: '分類' }
   ];
   const HL_EXTRA = ['red', 'purple', 'blue', 'cyan', 'lime', 'gray'].map((id) => ({ ...palOf(id) }));
   function hlColors() {
@@ -242,7 +243,7 @@
     html += '</div><div class="home-grid">'
       + `<button class="home-card" data-go="marks/imp"><span class="home-num">${impN}</span><span>★ 重要</span></button>`
       + `<button class="home-card" data-go="marks/weak"><span class="home-num">${weakN}</span><span>不熟</span></button>`
-      + `<button class="home-card" data-go="marks/hl"><span class="home-num">${hlN}</span><span>🖍 五色複習</span></button>`
+      + `<button class="home-card" data-go="marks/hl"><span class="home-num">${hlN}</span><span>🖍 六色複習</span></button>`
       + `<button class="home-card" data-go="more"><span class="home-num">${bs.unbacked}</span><span>未備份筆數</span></button>`
       + '</div>';
     html += `<div class="hint" style="padding-top:2px">${esc(backupStatusText())}</div>`;
@@ -432,6 +433,7 @@
       view.dataset.law = lid;
       hydratePhotos(view);
       const bn = $('#btnCustomNew'); if (bn) bn.onclick = () => openCustomNew(lid, null);
+      addArtBar();
     }
     if (art) {
       const el = document.getElementById('a-' + art);
@@ -447,6 +449,20 @@
         pushHist(artKey(lid, art));
       } else { toast(`${lawName(lid)}沒有第 ${art.replace('-', '之')} 條`); restoreScroll(); }
     } else restoreScroll();
+  }
+  function addArtBar() {
+    const arts = [...view.querySelectorAll('.art')];
+    if (arts.length < 8) return;
+    const bar = document.createElement('div');
+    bar.className = 'artbar';
+    bar.innerHTML = `<span class="artbar-lbl">${esc(arts[0].dataset.art)}</span><input type="range" min="0" max="${arts.length - 1}" step="1" value="0" aria-label="快速拉到條號"><span class="artbar-lbl">${esc(arts[arts.length - 1].dataset.art)}</span>`;
+    view.appendChild(bar);
+    const range = bar.querySelector('input'), lbls = bar.querySelectorAll('.artbar-lbl');
+    range.addEventListener('input', () => {
+      const el = arts[+range.value];
+      lbls[0].textContent = el.dataset.art;
+      el.scrollIntoView({ block: 'start' });
+    });
   }
   function findArt(lid, art, data) {
     const d = data || (curLaw && curLaw.id === lid ? curLaw.data : null);
@@ -1247,7 +1263,7 @@
     const notes = {}, bookmarks = {};
     Object.entries(U.notes).forEach(([k, v]) => { notes[k] = { content: v, updatedAt: U.noteAt[k] || Date.now() }; });
     Object.entries(U.marks).forEach(([k, v]) => { bookmarks[k] = { updatedAt: v.t || Date.now() }; });
-    const colorLabels = { orange: '定義', green: '爭點', pink: '實務見解', yellow: '重點' };
+    const colorLabels = { orange: '定義', green: '爭點', pink: '實務見解', yellow: '重點', grassorange: '分類' };
     colorLabels[U.set.hlCustom.color] = U.set.hlCustom.label;
     return {
       version: 1, updatedAt: Date.now(),
@@ -1348,9 +1364,9 @@
       <div class="sec-h">🖍 螢光筆重點（條文中選取字句即可畫線，點已畫線處可改色或取消）</div>
       <div class="list">
         ${HL_FIXED.map((c) => `<div class="set-row"><span><span class="hl-chip" style="background:${c.bg}">${esc(c.label)}</span></span><span class="sub">${esc(c.name)}色</span></div>`).join('')}
-        <div class="set-row hl-custom-row"><span>第五色（自訂）</span>
+        <div class="set-row hl-custom-row"><span>自訂色</span>
           <span class="hl-swatches">${HL_EXTRA.map((c) => `<button data-hl-custom="${c.id}" class="${U.set.hlCustom.color === c.id ? 'on' : ''}" style="background:${c.bg}" aria-label="${esc(c.name)}色" title="${esc(c.name)}色"></button>`).join('')}</span>
-          <input id="hlCustomLabel" type="text" maxlength="8" value="${esc(U.set.hlCustom.label)}" placeholder="意義" aria-label="第五色意義">
+          <input id="hlCustomLabel" type="text" maxlength="8" value="${esc(U.set.hlCustom.label)}" placeholder="意義" aria-label="自訂色意義">
         </div>
       </div>
       <div class="sec-h">同步備份（筆記・畫線・照片・標記・自訂條文）</div>
@@ -1392,14 +1408,14 @@
         }
         saveNow();
         const y = window.scrollY; showMore(); window.scrollTo(0, y);
-        toast('第五色已設定');
+        toast('自訂色已設定');
       };
     });
     const hlInp = $('#hlCustomLabel');
     if (hlInp) hlInp.onchange = () => {
       U.set.hlCustom.label = hlInp.value.trim() || '自訂';
       hlInp.value = U.set.hlCustom.label;
-      saveNow(); toast(`第五色意義：${U.set.hlCustom.label}`);
+      saveNow(); toast(`自訂色意義：${U.set.hlCustom.label}`);
     };
     const be = $('#btnExport'); if (be) be.onclick = () => exportBackup().catch((e) => toast('匯出失敗：' + e.message));
     const imp = $('#importFile');
@@ -1524,8 +1540,14 @@
       <select id="irCat"><option value="">全部科別</option>${cats.map((c) => `<option${IR.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '釋字・憲判'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決'], ['5', '考題']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <input id="irKw" class="full" type="search" enterkeyhint="search" placeholder="關鍵字（空白分隔，可空白）" value="${esc(IR.kw)}">
-      <button id="irGo">查詢</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、釋字、大法庭、不當勞動行為裁決與考題；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
+      <button id="irGo">查詢</button></div>
+      <div class="ir-presets"><span>判解：</span><button data-irpreset="2">釋字・憲判</button><button data-irpreset="3">大法庭</button><button data-irpreset="judge2012">判決（2012年後）</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、釋字、大法庭、不當勞動行為裁決與考題；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
     $('#irGo').onclick = runIr;
+    view.querySelectorAll('[data-irpreset]').forEach((b) => { b.onclick = () => {
+      if (b.dataset.irpreset === 'judge2012') { $('#irTy').value = '1'; $('#irY1').value = '2012'; $('#irY2').value = '9999'; }
+      else { $('#irTy').value = b.dataset.irpreset; $('#irY1').value = ''; $('#irY2').value = ''; }
+      runIr();
+    }; });
     ['irKw', 'irY1', 'irY2'].forEach((id) => { $('#' + id).onkeydown = (e) => { if (e.key === 'Enter') { e.target.blur(); runIr(); } }; });
     ['irCat', 'irTy'].forEach((id) => { $('#' + id).onchange = () => { if (IR.res) runIr(); }; });
     if (IR.res) drawIr(true);

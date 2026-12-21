@@ -1,6 +1,6 @@
 /* 考用可筆記小六法：只為手機設計（單欄、底部分頁、底部面板） */
 :root {
-  --bg: #f6f4ef; --card: #fff; --fg: #1d232b; --mute: #6b7480; --line: #e3dfd6;
+  --bg: #f3ead8; --card: #fbf6ea; --fg: #2e2a24; --mute: #7a6f5f; --line: #ddd0b8;
   --pri: #8f2a20; --pri2: #b23a2e; --acc: #b5532a; --hl: #fff2a8; --ok: #2e7d4f; --ng: #c0392b;
   --fs: 17px; --top: 48px; --tabs: 56px;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
@@ -15,9 +15,10 @@ html[data-theme="sepia"] {
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
+@font-face { font-family: "Swei Spring"; font-display: swap; src: url("https://cdn.jsdelivr.net/gh/max32002/swei-spring@1.068/WebFont/CJK%20TC/SweiSpringCJKtc-Regular.woff2") format("woff2"); }
 body {
   background: var(--bg); color: var(--fg);
-  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font: 16px/1.6 "Swei Spring", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   -webkit-text-size-adjust: 100%; overscroll-behavior-y: none;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -87,7 +88,7 @@ html[data-theme="dark"] .seg button.on { color: #111; }
 @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--acc); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .art.del { opacity: .55; }
 .ah { display: flex; align-items: baseline; gap: 8px; }
-.ano { font-weight: 700; color: var(--pri); white-space: nowrap; font-size: calc(var(--fs) - 1px); }
+.ano { font-weight: 800; color: #fff; background: #2e2a24; border: 1.5px solid var(--pri); outline: 1px solid #2e2a24; outline-offset: 1px; border-radius: 6px; padding: 1px 7px; white-space: nowrap; font-size: calc(var(--fs) - 1px); }
 .ati { flex: 1; color: var(--mute); font-size: calc(var(--fs) - 3px); }
 .amark { font-size: 18px; color: var(--mute); min-width: 32px; height: 32px; }
 .amark.on { color: var(--acc); }
@@ -291,3 +292,10 @@ html[data-theme="dark"] .ab button.on { color: #111; }
 .home-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--fg); }
 .home-card:active { background: var(--bg); }
 .home-num { font-size: 22px; font-weight: 800; color: var(--pri); line-height: 1.1; }
+
+/* 條號快速 bar（右側直式拉桿） */
+.artbar { position: fixed; right: 2px; top: 32%; height: 38%; z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.artbar-lbl { font-size: 10px; color: var(--mute); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 3px; }
+.artbar input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 22px; flex: 1; accent-color: var(--pri); }
+.ir-presets { display: flex; gap: 6px; align-items: center; padding: 8px 12px 0; font-size: 13px; color: var(--mute); flex-wrap: wrap; }
+.ir-presets button { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--fg); }

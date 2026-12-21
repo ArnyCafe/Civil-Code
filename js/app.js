@@ -720,7 +720,7 @@
       _pinCache = null;
       renderLawsListByCategory(app.laborSet);
       if (!q0) elSidebarBody.insertAdjacentHTML('afterbegin',
-        `<div class="eink-scope">勞動六法：自大六法選出勞動法相關法規 ${app.laborSet.size} 部（共收錄 ${app.catalog.length} 部），介面與資料與大六法相同。</div>` + quickSectionsHTML());
+        `<div class="eink-scope">勞動六法：勞動部主管法規與勞動相關法規 ${app.laborSet.size} 部（大六法共收錄 ${app.catalog.length} 部），勞動部函釋、不當勞動行為裁決與組織法群全收；介面與資料與大六法相同。</div>` + quickSectionsHTML());
       return;
     }
     if (isEink() && !app.einkShowAll) { _pinCache = null; renderEinkLawsList(); return; }
