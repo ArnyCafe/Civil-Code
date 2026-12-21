@@ -1,5 +1,6 @@
-/* 函釋／判決查詢：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
- * entry: [type 0函釋/1判決/2解釋/3大法庭, yearCE, date, no, title, lawIdx, art, panel, text] */
+/* 函釋／判決／考題查詢：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
+ * entry: [type 0函釋/1判決/2解釋/3大法庭/4裁決/5考題, yearCE, date, no, title, lawIdx, art, panel, text]
+ * 考題（v136）索引 data/exam-search.json，選「考題」類型時才載入，不併入「全部」，既有類型筆數不變。 */
 (function () {
   const CHUNKS = 11;
   const DB = window.__DATA_BASE__ || './data/'; // 手機版 m/ 設為 '../data/'
@@ -22,6 +23,20 @@
       await loadScript(`${DB}ir-search-${i}.js`);
       return (window.__IR_SEARCH__ || {})[i] || { e: [] };
     }
+  }
+  let examCache = null;
+  function loadExams() {
+    if (!examCache) examCache = (async () => {
+      try {
+        const r = await fetch(`${DB}exam-search.json`);
+        if (!r.ok) throw new Error(String(r.status));
+        return await r.json();
+      } catch (_) {
+        await loadScript(`${DB}exam-search.js`);
+        return window.__EXAM_SEARCH__ || { laws: [], e: [] };
+      }
+    })();
+    return examCache;
   }
   function load() {
     if (!cache) cache = Promise.all(Array.from({ length: CHUNKS }, (_, i) => loadChunk(i)))
@@ -75,7 +90,7 @@
       const law = data.laws[e[5]] || ['', ''];
       if (cat && lawCat(law[0]) !== cat) return false;
       if (words.length) {
-        const hay = (e[3] + ' ' + e[4] + ' ' + e[8] + ' ' + (e[9] || '') + ' ' + law[1]).toLowerCase();
+        const hay = (e[3] + ' ' + e[4] + ' ' + e[8] + ' ' + (e[9] || '') + ' ' + (e[12] || '') + ' ' + law[1]).toLowerCase();
         if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
@@ -86,6 +101,7 @@
   const nn = (x) => String(x || '').replace(/\s+/g, '');
   async function fullText(e, law) {
     const no = nn(e[3]);
+    if (e[0] === 5) return e[9] || null;
     try {
       if (e[7] === 'uflb' && window.SixLawsUflb) {
         await window.SixLawsUflb.load();
@@ -128,23 +144,35 @@
     let last = null, shown = 0;
     const fillCats = (data) => {
       const sel = $('irCat');
-      if (!sel || sel.dataset.filled) return;
-      const cats = [];
+      if (!sel) return;
+      const cats = [...sel.options].map((o) => o.value).filter(Boolean);
       for (const l of data.laws) { const c = lawCat(l[0]); if (c && !cats.includes(c)) cats.push(c); }
       const order = ((window.SixLawsApp && window.SixLawsApp.catalog && window.SixLawsApp.catalog()) || []).map((l) => l.category);
       cats.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const cur = sel.value;
       sel.innerHTML = '<option value="">全部科別</option>' + cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      if (cats.length) sel.dataset.filled = '1';
+      sel.value = cur;
+    };
+    const lawNameOf = (lid) => {
+      const c = ((window.SixLawsApp && window.SixLawsApp.catalog && window.SixLawsApp.catalog()) || []).find((l) => l.id === lid);
+      return c ? (c.shorts && c.shorts.find((x) => x.length >= 2)) || c.name : lid;
     };
     const hitHTML = (e, i) => {
       const law = last.data.laws[e[5]] || ['', ''];
+      const isExam = e[0] === 5;
+      const rel = isExam && e[12] ? `<div class="ir-law">相關條文：${e[12].split(',').slice(0, 8).map((r) => {
+        const [lid, art, f] = r.split(':');
+        return esc(lawNameOf(lid)) + ' §' + esc(art) + (f === 'i' ? '（推定）' : f === 'c' ? '（校訂）' : '');
+      }).join('、')}</div>` : '';
+      const summary = isExam ? (e[4] + '　' + String(e[9] || '').replace(/\n/g, ' ')).slice(0, 200)
+        : (e[8] && e[8].length > e[4].length ? e[8] : e[4]);
       return `<div class="ir-hit" data-ir-i="${i}">
-            <div class="ir-hit-head" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}" title="跳到所屬條文並開啟面板">
-            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 釋字','🏛️ 大法庭','⚖ 裁決'][e[0]] || '判決'}</span>
+            <div class="ir-hit-head" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}" title="${isExam && !e[7] ? '跳到相關條文' : '跳到所屬條文並開啟面板'}">
+            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 釋字','🏛️ 大法庭','⚖ 裁決','📝 考題'][e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
-            <span class="ir-no">${esc(fixNo(e[3]))}</span>
-            <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>
-            <div class="ir-title" data-ir-full="${i}">${esc(e[8] && e[8].length > e[4].length ? e[8] : e[4])} <button class="ir-more" data-ir-more="${i}">全文 ▾</button></div></div>`;
+            <span class="ir-no">${esc(isExam ? e[4] + ' ' + e[3] : fixNo(e[3]))}</span>
+            <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>${rel}
+            <div class="ir-title" data-ir-full="${i}">${esc(summary)} <button class="ir-more" data-ir-more="${i}">全文 ▾</button></div></div>`;
     };
     const renderMore = () => {
       const box = $('irResults');
@@ -166,7 +194,8 @@
     const run = async () => {
       const box = $('irResults');
       box.innerHTML = '<div class="empty-hint" style="padding:12px;">載入索引中…</div>';
-      const data = await load();
+      const isExam = $('irType').value === '5';
+      const data = isExam ? await loadExams() : await load();
       fillCats(data);
       const y1 = parseYear($('irYearFrom').value), y2 = parseYear($('irYearTo').value) || y1;
       const res = search(data, { kw: $('irKw').value, y1, y2, type: $('irType').value, cat: ($('irCat') || {}).value || '' });
@@ -195,5 +224,5 @@
     ['irType', 'irCat'].forEach((id) => $(id) && $(id).addEventListener('change', () => { if (last) run(); }));
     window.__irSearchRun = run;
   }
-  window.SixLawsIrSearch = { init, load, search, parseYear, fullText, lawCat, fixNo };
+  window.SixLawsIrSearch = { init, load, loadExams, search, parseYear, fullText, lawCat, fixNo };
 })();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-shell-v135';
+const CACHE_NAME = 'six-laws-shell-v136';
 // Law data lives in a version-independent cache so app updates do not
 // wipe a completed "cache all laws" download (~50 MB).
 const DATA_CACHE = 'six-laws-data';
@@ -42,6 +42,7 @@ const APP_SHELL = [
   './data/exams/index.json',
   './data/exams/refs.json',
   './data/exams/bylaw.json',
+  './data/exam-search.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'
