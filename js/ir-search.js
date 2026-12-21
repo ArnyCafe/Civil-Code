@@ -24,8 +24,30 @@
   }
   function load() {
     if (!cache) cache = Promise.all(Array.from({ length: CHUNKS }, (_, i) => loadChunk(i)))
-      .then((parts) => ({ laws: parts.reduce((a,p)=>((p.laws||[]).length>a.length?p.laws:a),[]), e: parts.flatMap((p) => p.e || []) }));
+      .then((parts) => ({ laws: parts.reduce((a,p)=>((p.laws||[]).length>a.length?p.laws:a),[]), e: parts.flatMap((p) => p.e || []) }))
+      .then(addUflb);
     return cache;
+  }
+  // v133 不當勞動行為裁決：由 data/uflb.json 轉為 type 4 條目（每則一筆，掛第一實體法；e[9] 為完整檢索文字）
+  async function addUflb(data) {
+    if (!window.SixLawsUflb) return data;
+    const lst = await window.SixLawsUflb.load();
+    const laws = data.laws.slice();
+    const idx = (lid) => {
+      let i = laws.findIndex((l) => l[0] === lid);
+      if (i < 0) {
+        const c = ((window.SixLawsApp && window.SixLawsApp.catalog && window.SixLawsApp.catalog()) || []).find((l) => l.id === lid);
+        laws.push([lid, c ? c.name : lid]); i = laws.length - 1;
+      }
+      return i;
+    };
+    const add = lst.map((u) => {
+      const [lid, art] = String((u.arts || [])[0] || '').split(':');
+      const head = [u.app, u.resp].filter(Boolean).join(' ／ ') + (u.type ? '｜' + u.type : '') + (u.res ? '｜' + u.res : '');
+      const body = u.gist || u.main || '';
+      return [4, (u.y || 0) + 1911, u.date || '', u.no, head, idx(lid), art || '', 'uflb', (head + '　' + body).slice(0, 200), head + ' ' + body + ' ' + (u.main || '')];
+    });
+    return { laws, e: data.e.concat(add) };
   }
   // 年份輸入：115 → 2026；2026 → 2026；空 → null
   function parseYear(v) {
@@ -52,7 +74,7 @@
       const law = data.laws[e[5]] || ['', ''];
       if (cat && lawCat(law[0]) !== cat) return false;
       if (words.length) {
-        const hay = (e[3] + ' ' + e[4] + ' ' + e[8] + ' ' + law[1]).toLowerCase();
+        const hay = (e[3] + ' ' + e[4] + ' ' + e[8] + ' ' + (e[9] || '') + ' ' + law[1]).toLowerCase();
         if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
@@ -64,7 +86,15 @@
   async function fullText(e, law) {
     const no = nn(e[3]);
     try {
-      if (e[7] === 'interp' && window.SixLawsInterp) {
+      if (e[7] === 'uflb' && window.SixLawsUflb) {
+        await window.SixLawsUflb.load();
+        const u = window.SixLawsUflb.find(no);
+        if (u) {
+          const t = await window.SixLawsUflb.fullText(u);
+          if (t) return t;
+          return (u.gist ? '【裁決要旨】' + u.gist + '\n' : '') + '【主文】' + (u.main || '');
+        }
+      } else if (e[7] === 'interp' && window.SixLawsInterp) {
         const d = await window.SixLawsInterp.load(law);
         const doc = Object.values((d && d.docs) || {}).find((x) => nn(x.no) === no) ||
           Object.values((d && d.docs) || {}).find((x) => nn(x.subject).startsWith(nn(e[4]).slice(0, 20)));
@@ -109,7 +139,7 @@
       const law = last.data.laws[e[5]] || ['', ''];
       return `<div class="ir-hit" data-ir-i="${i}">
             <div class="ir-hit-head" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}" title="跳到所屬條文並開啟面板">
-            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 釋字','🏛️ 大法庭'][e[0]] || '判決'}</span>
+            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 釋字','🏛️ 大法庭','⚖ 裁決'][e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(fixNo(e[3]))}</span>
             <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>

@@ -193,7 +193,7 @@
     ]);
 
     try {
-      await Promise.all([Study.loadStudyBase(), Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts(), Exams.loadRefs(), Exams.loadIndex()]);
+      await Promise.all([Study.loadStudyBase(), Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts(), Exams.loadRefs(), Exams.loadIndex(), window.SixLawsUflb ? SixLawsUflb.load() : null]);
     } catch (_) {}
 
     app.catalog = indexData.laws || [];
@@ -2096,7 +2096,7 @@
   const SIDE_VIEW_LABEL = {
     home: '本條資料', history: '舊法／理由', rulings: '釋字', grand: '大法庭',
     book: '判決', issues: '問題', exams: '考題', foreign: '比較法',
-    interp: '函釋', regs: '命令', scope: '適用範圍'
+    interp: '函釋', regs: '命令', scope: '適用範圍', uflb: '不當勞動行為裁決'
   };
 
   // 本條資料：法規名＋條號＋該條已有資料入口；點入口在側欄內顯示該項資料。
@@ -2173,6 +2173,7 @@
       { view: 'xianfa', icon: '🏛️', name: '憲法法庭', desc: '憲法法庭判決及實體裁定', n: xianfaCountOf(lawId, art, key) },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
+      ...(window.SixLawsUflb && SixLawsUflb.countFor(key) ? [{ view: 'uflb', icon: '⚖', name: '裁決', desc: '不當勞動行為裁決決定', n: SixLawsUflb.countFor(key) }] : []),
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
       { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, artId) : 0 },
       { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
@@ -3928,13 +3929,15 @@
     const chip = (panel, label, n, extra = '') => `<button class="study-chip${open === panel ? ' active' : ''}${n ? ' has' : ''}" data-study-toggle="${panel}" data-art-key="${key}">${label}${n ? ` <b>${n}</b>` : ''}${extra}</button>`;
     const fx = window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
     const bk = judgmentCountOf(lawId, art);
-    if (!rc && !xc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk) return '';
+    const uc = window.SixLawsUflb ? SixLawsUflb.countFor(key) : 0;
+    if (!rc && !xc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk && !uc) return '';
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 判決', bk) : ''}
       ${rc ? chip('rulings', '⚖️ 釋字', rc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
       ${xc ? chip('xianfa', '🏛️ 憲法法庭', xc) : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
       ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
       ${rgc ? chip('regs', '📜 命令', rgc) : ''}
@@ -3987,6 +3990,7 @@
         marks: (no) => Storage.getRulingMark(no)
       });
     }
+    if (panel === 'uflb') { if (!window.SixLawsUflb) return ''; await SixLawsUflb.load(); return SixLawsUflb.panelHTML(key); }
     if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
     if (panel === 'exams') return Exams.articlePanelHTML(key, Storage.getExamMark, lawShortName);
     if (panel === 'interp') return window.SixLawsInterp ? SixLawsInterp.panelHTML(lawId, art.id) : '';

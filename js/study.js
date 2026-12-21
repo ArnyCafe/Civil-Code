@@ -277,6 +277,7 @@
     isAbolished,
     rulingText,
     renderRulingsHTML,
-    renderIssuesHTML
+    renderIssuesHTML,
+    linkLaws
   };
 })(window);
