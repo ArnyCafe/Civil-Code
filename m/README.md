@@ -1,4 +1,4 @@
-# 考用可筆記小六法（手機版）
+# 考用（筆記）小六法（手機版）
 
 專為手機設計的獨立程式，網址：`https://arnycafe.github.io/Civil-Code/m/`
 

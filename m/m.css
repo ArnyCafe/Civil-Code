@@ -1,8 +1,8 @@
-/* 考用可筆記小六法：只為手機設計（單欄、底部分頁、底部面板） */
+/* 考用（筆記）小六法：只為手機設計（單欄、底部分頁、底部面板） */
 :root {
-  --bg: #f6f4ef; --card: #fff; --fg: #1d232b; --mute: #6b7480; --line: #e3dfd6;
+  --bg: #f3ead8; --card: #fbf6ea; --fg: #2e2a24; --mute: #7a6f5f; --line: #ddd0b8;
   --pri: #8f2a20; --pri2: #b23a2e; --acc: #b5532a; --hl: #fff2a8; --ok: #2e7d4f; --ng: #c0392b;
-  --fs: 17px; --top: 48px; --tabs: 56px;
+  --fs: 17px; --top: 38px; --tabs: 42px;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
 html[data-theme="dark"] {
@@ -15,9 +15,10 @@ html[data-theme="sepia"] {
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
+@font-face { font-family: "Swei Spring"; font-display: swap; src: url("https://cdn.jsdelivr.net/gh/max32002/swei-spring@1.068/WebFont/CJK%20TC/SweiSpringCJKtc-Regular.woff2") format("woff2"); }
 body {
   background: var(--bg); color: var(--fg);
-  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font: 16px/1.6 "Swei Spring", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   -webkit-text-size-adjust: 100%; overscroll-behavior-y: none;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -87,7 +88,7 @@ html[data-theme="dark"] .seg button.on { color: #111; }
 @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--acc); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .art.del { opacity: .55; }
 .ah { display: flex; align-items: baseline; gap: 8px; }
-.ano { font-weight: 700; color: var(--pri); white-space: nowrap; font-size: calc(var(--fs) - 1px); }
+.ano { font-weight: 800; color: #fff; background: #2e2a24; border: 1.5px solid var(--pri); outline: 1px solid #2e2a24; outline-offset: 1px; border-radius: 6px; padding: 1px 7px; white-space: nowrap; font-size: calc(var(--fs) - 1px); }
 .ati { flex: 1; color: var(--mute); font-size: calc(var(--fs) - 3px); }
 .amark { font-size: 18px; color: var(--mute); min-width: 32px; height: 32px; }
 .amark.on { color: var(--acc); }
@@ -291,3 +292,55 @@ html[data-theme="dark"] .ab button.on { color: #111; }
 .home-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--fg); }
 .home-card:active { background: var(--bg); }
 .home-num { font-size: 22px; font-weight: 800; color: var(--pri); line-height: 1.1; }
+
+/* 條號快速 bar（右側直式拉桿） */
+.artbar { position: fixed; right: 2px; top: 32%; height: 38%; z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.artbar-lbl { font-size: 10px; color: var(--mute); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 3px; }
+.artbar input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 22px; flex: 1; accent-color: var(--pri); }
+.ir-presets { display: flex; gap: 6px; align-items: center; padding: 8px 12px 0; font-size: 13px; color: var(--mute); flex-wrap: wrap; }
+.ir-presets button { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--fg); }
+
+/* 連續捲動：條號黏性標示目前條號 */
+.ah{position:sticky;top:52px;z-index:5;background:var(--bg);padding:4px 0}
+/* 選字筆記模式提示 */
+body.note-mode #view{outline:2px solid var(--pri);outline-offset:-2px}
+#btnNoteMode.on{background:var(--pri);color:#fff;border-radius:8px}
+/* 底部四分頁不遮擋 */
+#view{padding-bottom:96px}
+.tabs button{min-height:56px}
+.artbar{bottom:120px}
+
+/* ---- m12 瘦身：一打開就是法條，上下細列，法條最大空間 ---- */
+.top { padding: var(--sat) 2px 0; transition: transform .22s ease; }
+.top .tb { min-width: 34px; height: 36px; font-size: 18px; line-height: 36px; border-radius: 8px; }
+.lawpick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px 0 8px; color: #fff; text-align: left; }
+.lawpick .ttl { flex: none; padding: 0; font-size: 16px; max-width: calc(100% - 14px); }
+.lawpick .pick-chev { font-size: 11px; opacity: .85; }
+.top .edition-switch { margin: 0 2px; }
+.top .edition-switch button { font-size: 11px; padding: 3px 5px; }
+.tabs { transition: transform .22s ease; }
+.tabs button { min-height: 42px; font-size: 10px; gap: 0; }
+.tabs button span { font-size: 16px; line-height: 1.05; }
+body.chrome-hidden .top { transform: translateY(-105%); }
+body.chrome-hidden .tabs { transform: translateY(105%); }
+body.chrome-hidden .ah { top: 0; }
+#view { padding: calc(var(--top) + var(--sat) + 2px) 0 calc(var(--tabs) + var(--sab) + 8px); }
+.art { margin: 6px 6px; padding: 9px 11px 6px; border-radius: 10px; scroll-margin-top: calc(var(--top) + var(--sat) + 4px); }
+.lawhead { padding: 6px 10px 0; font-size: 12px; }
+.chap { padding: 12px 10px 4px; }
+.ah { top: calc(var(--top) + var(--sat)); padding: 3px 0; }
+.artbar { bottom: calc(var(--tabs) + var(--sab) + 8px); top: 24%; height: 46%; }
+.hlbar { bottom: calc(var(--tabs) + var(--sab) + 6px); }
+.toast { bottom: calc(var(--tabs) + var(--sab) + 10px); }
+.sheet.picker { max-height: 93vh; max-height: 93dvh; height: 93dvh; }
+.pick-search { display: flex; gap: 8px; padding: 8px 12px 2px; position: sticky; top: 0; background: var(--card); z-index: 2; }
+.pick-search input { flex: 1; min-width: 0; height: 42px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; font-size: 16px; }
+.voice-btn { flex: none; width: 48px; height: 42px; border-radius: 11px; background: var(--pri); color: #fff; font-size: 19px; }
+.pick-hint { padding: 6px 14px 2px; font-size: 13px; }
+
+/* 標題三段字型：考用（大字書法）筆記（中間小字仿宋）小六法（大字書法） */
+.brand3 { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.brand3 .bs { font-family: "Brand Shufa", "Kaiti TC", "BiauKai", serif; font-size: 21px; line-height: 1; }
+.brand3 .bm { font-family: "Brand Fangsong", "STFangsong", "FangSong", serif; font-size: 11px; letter-spacing: .12em; line-height: 1; opacity: .85; }
+.brand3-dark { color: var(--pri); vertical-align: -3px; }
+.pick-ttl { font-size: 14px; color: var(--mute); font-weight: 600; }

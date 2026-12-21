@@ -1,0 +1,374 @@
+{
+ "updatedAt": "2026-12-21 23:47",
+ "sources": [
+  {
+   "id": "mol",
+   "name": "勞動部新聞公告",
+   "fetchedAt": "2026-12-21 23:47",
+   "error": "",
+   "items": [
+    {
+     "title": "有關民間團體於12月20日在臺北車站之相關陳抗，勞動部回應",
+     "date": "2026-12-20",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102751/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "網傳「移工失聯雇主不能解除契約」？勞動部嚴正澄清：此為錯誤訊息！雇主依法可終止勞動契約",
+     "date": "2026-12-18",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102748/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "115年「行憲紀念日」及116年「中華民國開國紀念日」為法定休假日，雇主應依法給假並給薪",
+     "date": "2026-12-18",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102673/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "人本職安 企業永續-115年「國家職業安全衛生獎」表揚企業標竿與個人楷模",
+     "date": "",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102683/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "針對媒體報導「捷安特製造商解禁！卡關近15個月 台灣廠全面恢復輸美」，勞動部今（17）日說明",
+     "date": "2026-12-17",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102718/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "失聯移工七年來首度銳減6,752人 勞動部：跨部會合作展現成效",
+     "date": "",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102690/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "115年12月16日國民黨團召開「勞動部？移工部？移工有難政府管，本勞有難找誰管？」記者會，勞動部回應說明",
+     "date": "2026-12-16",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102676/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "勞動部發布「雇主運用人工智慧之勞動權益保障指引」 掌握AI的創新與效益，保障勞動者權益",
+     "date": "2026-12-15",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102661/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "厚植AI與永續人才新動能！ 國家人才發展獎盛大頒獎 20家標竿企業引領轉型",
+     "date": "2026-12-14",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102653/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "115年度企業托育補助今年申請突破千件，大幅成長!116年度育兒友善職場，企業托育再升級，明年元旦起開放線上申請，歡迎有意願申請之事業單位，請把握時間提出申請。",
+     "date": "2026-12-11",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102520/post",
+     "summary": "",
+     "labor": true
+    }
+   ]
+  },
+  {
+   "id": "lawdb",
+   "name": "全國法規資料庫法規新訊",
+   "fetchedAt": "2026-12-21 23:47",
+   "error": "",
+   "items": [
+    {
+     "title": "運動部令：修正「績優身心障礙運動選手及其有功教練獎勵辦法」部分條文",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170269&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "經濟部令：修正「地質敏感區基地地質調查及地質安全評估作業準則」第11條條文",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170270&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "運動部令：修正「運動事業或營利事業聘用績優運動選手補助辦法」第2條條文及第6條附件",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170272&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "國防部、教育部令：修正「軍事學校學生研究生學籍規則」第20條、第35條、第53條條文",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170275&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "環境部公告：訂定「氫氟碳化物檢測方法（NIEA A766.10C）」，自116年4月15日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170257&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "修正「臺中市育兒租金補貼作業要點」並自即日生效，請查照。",
+     "date": "2026-12-21",
+     "url": "https://law.taichung.gov.tw/LawContent.aspx?id=GL004221",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "金融監督管理委員會令：有關「發行人募集與發行有價證券處理準則」第8條第1項第13款之相關規定，自即日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170234&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "金融監督管理委員會令：依據「證券投資信託事業負責人與業務人員管理規則」第5條第2項規定，訂定證券投資信託事業募集之證券投資信託基金，基金經理人得負責之基金數量、額度及資格條件，自即日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170254&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "勞動部令：核釋「就業保險法」第19條之2第1項有關育兒留職停薪津貼平均月投保薪資之計算規定，自116年1月1日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170259&log=detailLog",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "勞動部令：修正「勞動部補助直轄市及縣市政府辦理職業災害勞工協助事項作業要點」第3點、第4點規定，自即日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170236&log=detailLog",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "客家委員會令：訂定「客家委員會客庄區域發展暨綠生活環境營造計畫補助作業要點」、「客家委員會客庄區域發展暨綠生活環境營造計畫督導評核要點」，自即日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170256&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "交通部航港局令：修正「交通部航港局處理違反商港法案件裁量基準」，自116年1月1日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170258&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "教育部國民及學前教育署令：修正「教育部國民及學前教育署補助辦理國民中學生涯發展教育及技藝教育相關經費作業原則」第4點、第7點規定，自116年1月1日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170271&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "衛生福利部令：修正「國民年金保險被保險人暨未參加相關社會保險之我國籍新生兒之生母生育補助要點」第3點、第4點規定，自115年1月1日生效",
+     "date": "2026-12-21",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170274&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "客家委員會公告：預告「客家委員會所管特定非公務機關資通安全管理作業辦法」修正草案(預告終止日 116-02-16)",
+     "date": "2026-12-19",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170203&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "經濟部標準檢驗局公告：預告「應施檢驗熱浸鍍鋅鋼捲等商品之相關檢驗規定」草案(預告終止日 116-02-16)",
+     "date": "2026-12-19",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170214&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "環境部公告：預告「應檢具事業廢棄物清理計畫書之事業」修正草案(預告終止日 116-02-16)",
+     "date": "2026-12-19",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170215&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "農業部公告：預告「本部審查一百十六年度老年農民福利津貼暫行條例第四條第三項第一款所定農業所得以外之個人綜合所得稅各類所得總額新臺幣五十萬元以上，以財政部財政資訊中心提供一百十四年度農業所得以外之個人綜合所得稅各類所得總額為基準」草案(預告終止日 116-01-01)",
+     "date": "2026-12-19",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170216&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "經濟部公告：預告「有限合夥名稱及業務預查審核準則」修正草案(預告終止日 116-01-01)",
+     "date": "2026-12-19",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170222&log=detailLog",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "數位發展部公告：預告「無線電頻率供應計畫」修正草案(預告終止日 116-01-01)",
+     "date": "2026-12-19",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170229&log=detailLog",
+     "summary": "",
+     "labor": false
+    }
+   ]
+  },
+  {
+   "id": "moj",
+   "name": "法務部最新消息",
+   "fetchedAt": "2026-12-21 23:47",
+   "error": "",
+   "items": [
+    {
+     "title": "執行死刑為本部權責，本部依法審慎辦理",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295943/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "針對媒體報導以本次選舉仍在押當選人之黨籍分布，指摘司法已成為執政黨之政治工具云云，與事實不符，嚴重誤導輿論，本部嚴正駁斥，以正視聽，說明如下：",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295939/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "歲末寒冬115年度馨生公益市集 新竹巨城溫暖登場",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295783/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "法務部115年表揚監所教化及保護事業有功人士團體 晉見總統府秘書長獲肯定",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295743/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "針對某平面媒體近日報導「『洋流』四大SOP險讓蔣萬安翻船 藍若不壓制2028恐滅黨」一文，指稱以查假訊息、查賄等為藉口，利用司法檢調警等工具，再透過特定媒體放風聲，打擊異己云云，與事實不符，嚴重誤導輿論，本部嚴正駁斥，以正視聽，說明如下：",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295689/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "有關媒體報導今（17）日本部鄭部長基於職責在立法院司法及法制委員會，就委員垂詢國家安全案件是否適宜由國民法官參與審理進行說明時，司法院秘書長未予尊重並插話，且指稱本部鄭部長說謊一事，與事實不符，嚴重混淆視聽，本部甚表遺憾，認應予嚴正澄清並說明如下：",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295684/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "法務部攜手台塑企業，公私協力二十載 彩虹及向陽計畫，見證柔性司法與改變的力量",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295557/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "第82屆司法節學術研討會線上報名人員參加名單公告",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/295246/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "防範食用油品異常囤貨，「物價聯合稽查小組」實地稽查，釐清異常情形，穩定國內民生物價",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/294777/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "更保嘉義分會「藝起甦筆」成果展以文學創作激發更生能量 鄭部長關懷更生個案鼓勵生命重新出發",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/294496/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "法務部辦理精進易服社會勞動業務共識營 聚焦案件管理落實處遇",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/294474/post",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "行政院通過打詐綱領3.0 法務部推動AI輔助溯源、被害人扶助及跨境追贓",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/294425/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "法務部115年人權教育活動 參訪《國家檔案館》，見證歷史真相與人權歷程",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/294168/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "法務部舉辦觀護人及心社人員專業訓練 持續精進新世代反毒策略行動綱領專業戒毒成果",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/292918/post",
+     "summary": "",
+     "labor": false
+    },
+    {
+     "title": "針對某傳媒報導及某網站貼文「法務部法律意見」文書一事，因與事實不符，嚴重誤導輿論，本部特予澄清，以正視聽，說明如下：",
+     "date": "",
+     "url": "https://www.moj.gov.tw/2204/2795/2796/292811/post",
+     "summary": "",
+     "labor": false
+    }
+   ]
+  },
+  {
+   "id": "lawbank",
+   "name": "法源法律新聞（勞動）",
+   "fetchedAt": "2026-12-21 23:47",
+   "error": "自動抓取法源清單頁連線被拒（Remote end closed）；以下為搜尋索引取得之標題/日期/連結，請用戶提供法源內容或授權方式後更新。",
+   "items": [
+    {
+     "title": "勞動部公告「外國人從事就業服務法第四十六條第一項第八款至第十款工作資格及審查標準」部分條文及第24條附表5修正草案",
+     "date": "2026-12-21",
+     "url": "https://www.lawbank.com.tw/news/NewsContent.aspx?AID=1&kw=&TY=1,19,20,21,22&sd=&ed=&total=12993&NCLID=&lsid=",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "調整律師代理扶助資力上限 勞動部修正勞資爭議扶助辦法",
+     "date": "2026-12-16",
+     "url": "https://www.lawbank.com.tw/news/NewsContent.aspx?NID=216255.00",
+     "summary": "",
+     "labor": true
+    },
+    {
+     "title": "總統令修正「就業保險法」",
+     "date": "2026-12-02",
+     "url": "https://www.lawbank.com.tw/news/NewsContent.aspx?NID=216076.00",
+     "summary": "",
+     "labor": true
+    }
+   ]
+  }
+ ],
+ "featuredNote": "精選判決由用戶提供後加入 data/featured.json（title/caseNo/gist/url），目前留空。"
+}

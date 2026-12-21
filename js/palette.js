@@ -13,6 +13,7 @@
     { id: 'cyan', name: '青', label: '定義', hex: '#7fe3e0', bg: 'rgba(110,222,218,0.48)', bd: '#00897b', ink: '#00574f', dbg: 'rgba(45,212,191,0.3)', dbd: '#2dd4bf' },
     { id: 'green', name: '綠', label: '要件', hex: '#8ce09e', bg: 'rgba(144,224,160,0.48)', bd: '#2e8b57', ink: '#1a5e38', dbg: 'rgba(74,222,128,0.28)', dbd: '#4ade80' },
     { id: 'lime', name: '黃綠', label: '效果', hex: '#cdeb6b', bg: 'rgba(205,235,107,0.55)', bd: '#7c9a12', ink: '#4b5e05', dbg: 'rgba(190,227,80,0.28)', dbd: '#bef264' },
+    { id: 'grassorange', name: '草橘黃', label: '分類', hex: '#f0b84a', bg: 'rgba(240,184,74,0.5)', bd: '#b97a12', ink: '#6d4703', dbg: 'rgba(240,184,74,0.32)', dbd: '#f0b84a' },
     { id: 'gray', name: '灰', label: '補充', hex: '#c3c7cf', bg: 'rgba(180,186,196,0.5)', bd: '#6b7280', ink: '#374151', dbg: 'rgba(156,163,175,0.3)', dbd: '#9ca3af' }
   ];
   const BY_ID = new Map(COLORS.map((c) => [c.id, c]));

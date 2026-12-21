@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v144（2026-12-21 22:20 更新）">
+  <meta name="app-build" content="v147（2026-12-22 00:10 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <base href="../">
@@ -64,6 +64,7 @@
         <span>☁️</span><span class="btn-lbl">同步</span>
       </button>
 
+      <button class="icon-btn" id="btnNews" title="近期法令新訊及法律新聞"><span>🗞</span><span class="btn-lbl">新訊</span></button>
       <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
         <span>Aa</span><span class="btn-lbl">設定</span>
       </button>
@@ -85,8 +86,7 @@
         <button class="sidebar-tab active" data-stab="laws">法典</button>
         <button class="sidebar-tab" data-stab="toc">目錄</button>
         <button class="sidebar-tab" data-stab="book" title="左欄：目前這部法全體的判決（含判例）索引；右欄：目前條文的判決">判決</button>
-        <button class="sidebar-tab" data-stab="shizi" title="左欄：目前這部法全體的釋字索引（不含判例）；右欄：目前條文的釋字">釋字</button>
-        <button class="sidebar-tab" data-stab="xianfa" title="左欄：目前這部法全體的憲法法庭判決及實體裁定索引；右欄：目前條文的憲法法庭">憲法法庭</button>
+        <button class="sidebar-tab" data-stab="shizi" title="左欄：目前這部法全體的憲釋索引（釋字＋憲法法庭判決及實體裁定，不含判例）；右欄：目前條文的憲釋">憲釋</button>
         <button class="sidebar-tab" data-stab="grand" title="左欄：目前這部法全體的大法庭索引；右欄：目前條文的大法庭">大法庭</button>
         <button class="sidebar-tab" data-stab="study">筆記</button>
         <button class="sidebar-tab" data-stab="exams" title="未選條文：左欄本法所有考題（依年份、不分科）；選條文：左欄只該條考題（依年份）；右欄：目前條文的考題">考題</button>
@@ -226,9 +226,10 @@
         <h2>閱讀設定、螢光筆與離線快取</h2>
         <button class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
+      <div class="setting-row"><div><div class="setting-label">每日法令新訊</div><div class="setting-desc">每天第一次開啟跳出「近期法令新訊及法律新聞」；關閉後不再跳出（新訊按鈕仍可看）</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
       <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 開啟圖文使用說明（功能目錄）</a>　·　<a href="docs/fanli.html">📖 凡例（符號說明・分類總覽）</a></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>條文側欄</b>＝右側本條資料、法條對照與筆記欄；<b>法條對照</b>＝在側欄對照另一條（同法或跨法規）；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>判決</b>＝判決（含判例）・裁定・決議・參照條文；<b>釋字</b>＝憲判・釋字（不含判例）；<b>大法庭</b>＝民事・刑事・行政大法庭裁定；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
+      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>條文側欄</b>＝右側本條資料、法條對照與筆記欄；<b>法條對照</b>＝在側欄對照另一條（同法或跨法規）；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>判決</b>＝判決（含判例）・裁定・決議・參照條文；<b>憲釋</b>＝釋字＋憲法法庭判決及實體裁定（不含判例）；<b>大法庭</b>＝民事・刑事・行政大法庭裁定；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
 
       <div class="setting-row">
         <div>
@@ -427,7 +428,7 @@
         <span>–</span>
         <input type="text" id="irYearTo" placeholder="訖年" inputmode="numeric" aria-label="訖年">
         <select id="irCat" aria-label="科別"><option value="">全部科別</option></select>
-        <select id="irType" aria-label="類型"><option value="all">全部</option><option value="1">判決（含判例）・決議</option><option value="2">釋字・憲判</option><option value="3">大法庭</option><option value="0">函釋</option><option value="4">不當勞動行為裁決</option><option value="5">考題</option></select>
+        <select id="irType" aria-label="類型"><option value="all">全部</option><option value="1">判決（含判例）・決議</option><option value="2">憲釋（釋字・憲判）</option><option value="3">大法庭</option><option value="0">函釋</option><option value="4">不當勞動行為裁決</option><option value="5">考題</option></select>
         <button class="toggle-pill active" id="btnIrSearchGo">查詢</button>
       </div>
       <div id="irResults" class="exam-modal-body"><div class="empty-hint" style="padding:12px;">輸入關鍵字或年份後按「查詢」。例：關鍵字「霸凌」、起年 115；查考題先選類型「考題」。</div></div>
@@ -573,6 +574,7 @@
   <script src="./js/panel-hl.js"></script>
   <script src="./js/uflb.js"></script>
   <script src="./js/ir-search.js"></script>
+  <script src="./js/news.js"></script>
   <script src="./js/app.js"></script>
   <script src="./js/tts.js"></script>
 </body>
