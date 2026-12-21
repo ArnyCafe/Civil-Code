@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm2';
+  const BUILD = 'm3';
   const D = '../data/';
   const CORE = ['const', 'const_add', 'civil', 'civ_proc', 'crim', 'crim_proc', 'admin_proc', 'admin_lit', 'admin_exec', 'admin_pen', 'state_comp', 'company', 'insurance', 'bill', 'securities', 'maritime', 'labor_std', 'land', 'non_lit', 'comp_exec', 'conflict_laws'];
   const LS = 'sixlaws_mobile_v1';
@@ -787,7 +787,7 @@
     $('#sheetBody').onclick = (e) => { const b = e.target.closest('.rb.clamp'); if (b) b.classList.remove('clamp'); };
   }
 
-  // ---------------- m2：🏛 函釋・判決・裁決查詢（共用 ../js/ir-search.js 索引與全文） ----------------
+  // ---------------- m2：🏛 函釋・判決・裁決・考題查詢（共用 ../js/ir-search.js 索引與全文） ----------------
   window.SixLawsApp = window.SixLawsApp || { catalog: () => S.catalog };
   const CJK = '\\u3000-\\u303f\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef';
   const RE_SP = new RegExp(`(?<=[${CJK}])[ \\t\\u00a0]+(?=[${CJK}])`, 'g');
@@ -815,19 +815,19 @@
   };
   window.SixLawsBook = window.SixLawsBook || { loadLaw: (lid) => getJSON(`book/${lid}.json`) };
   window.SixLawsStudy = window.SixLawsStudy || { loadRulings: (lid) => getJSON(`rulings/${lid}.json`), loadGrand: () => getJSON('grand.json') };
-  const IR_TAG = ['🏛 函釋', '⚖️ 判決', '📜 釋字', '🏛️ 大法庭', '⚖ 裁決'];
+  const IR_TAG = ['🏛 函釋', '⚖️ 判決', '📜 釋字', '🏛️ 大法庭', '⚖ 裁決', '📝 考題'];
   const IR = { kw: '', y1: '', y2: '', type: 'all', cat: '', res: null, shown: 0 };
   function showIr() {
-    setTitle('函釋・判決・裁決查詢');
+    setTitle('函釋・判決・裁決・考題查詢');
     const cats = [];
     S.catalog.forEach((l) => { if (l.category && !cats.includes(l.category)) cats.push(l.category); });
     view.innerHTML = `<div class="irf">
       <input id="irY1" inputmode="numeric" placeholder="起年（民國或西元）" value="${esc(IR.y1)}">
       <input id="irY2" inputmode="numeric" placeholder="訖年" value="${esc(IR.y2)}">
       <select id="irCat"><option value="">全部科別</option>${cats.map((c) => `<option${IR.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '釋字・憲判'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '釋字・憲判'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決'], ['5', '考題']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <input id="irKw" class="full" type="search" enterkeyhint="search" placeholder="關鍵字（空白分隔，可空白）" value="${esc(IR.kw)}">
-      <button id="irGo">查詢</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、釋字、大法庭與不當勞動行為裁決；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引（約 25 MB），之後可離線。</div></div>`;
+      <button id="irGo">查詢</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、釋字、大法庭、不當勞動行為裁決與考題；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
     $('#irGo').onclick = runIr;
     ['irKw', 'irY1', 'irY2'].forEach((id) => { $('#' + id).onkeydown = (e) => { if (e.key === 'Enter') { e.target.blur(); runIr(); } }; });
     ['irCat', 'irTy'].forEach((id) => { $('#' + id).onchange = () => { if (IR.res) runIr(); }; });
@@ -838,7 +838,7 @@
     const out = $('#irOut'); out.innerHTML = '<div class="loading">載入索引中…</div>';
     try {
       const X = window.SixLawsIrSearch;
-      const data = await X.load();
+      const data = IR.type === '5' ? await X.loadExams() : await X.load();
       const y1 = X.parseYear(IR.y1), y2 = X.parseYear(IR.y2) || y1;
       IR.data = data;
       IR.res = X.search(data, { kw: IR.kw, y1, y2, type: IR.type, cat: IR.cat });
@@ -877,9 +877,9 @@
         const e = IR.res[+g.dataset.irgo], lid = (IR.data.laws[e[5]] || [''])[0];
         if (!S.lawMap.has(lid)) { toast('此法規未收錄於手機版'); return; }
         go(`law/${lid}${e[6] ? '/' + e[6] : ''}`);
-        if (e[6] && (e[7] === 'uflb' || e[7] === 'rulings')) setTimeout(async () => {
+        if (e[6] && (e[7] === 'uflb' || e[7] === 'rulings' || e[7] === 'exams')) setTimeout(async () => {
           const d = curLaw && curLaw.id === lid ? curLaw.data : await loadLaw(lid); const a = findArt(lid, e[6], d);
-          if (a) (e[7] === 'uflb' ? openUflb : openRulings)(lid, a);
+          if (a) (e[7] === 'uflb' ? openUflb : e[7] === 'exams' ? openArtExams : openRulings)(lid, a);
         }, 600);
       }
     };
