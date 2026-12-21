@@ -1986,7 +1986,7 @@
   // 直接開啟某條的指定資料（舊法／理由／判解／考題／比較法／函釋…）
   // 左欄索引分類：判決（含判例）／釋字（不含判例）／大法庭／考題；
   // 左欄只顯示目前這部法全體的該類內容，右欄顯示目前條文的該類內容。
-  const INDEX_TAB_OF_VIEW = { book: 'book', rulings: 'shizi', xianfa: 'xianfa', grand: 'grand', exams: 'exams' };
+  const INDEX_TAB_OF_VIEW = { book: 'book', rulings: 'shizi', xianfa: 'shizi', grand: 'grand', exams: 'exams' };
   function openArticleData(key, view = 'home', opts = {}) {
     if (!key) return;
     if (INDEX_TAB_OF_VIEW[view] && !opts.noIndex) {
@@ -2183,8 +2183,7 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const entries = [
       { view: 'history', icon: '📜', name: '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '釋字', desc: '大法官解釋（不含判例）', n: shiziCountOf(lawId, art, key), extra: art.ri ? `★${art.ri}` : '' },
-      { view: 'xianfa', icon: '🏛️', name: '憲法法庭', desc: '憲法法庭判決及實體裁定', n: xianfaCountOf(lawId, art, key) },
+      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: art.ri ? `★${art.ri}` : '' },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
       ...(window.SixLawsUflb && SixLawsUflb.countFor(key) ? [{ view: 'uflb', icon: '⚖', name: '裁決', desc: '不當勞動行為裁決決定', n: SixLawsUflb.countFor(key) }] : []),
@@ -2937,7 +2936,7 @@
       btn.addEventListener('click', () => {
         app.sidebarTab = btn.dataset.stab;
         renderSidebar();
-        const viewOfTab = { book: 'book', shizi: 'rulings', xianfa: 'xianfa', grand: 'grand', exams: 'exams' };
+        const viewOfTab = { book: 'book', shizi: 'rulings', xianfa: 'rulings', grand: 'grand', exams: 'exams' };
         if (viewOfTab[app.sidebarTab]) {
           // 未選具體條文只選法律時，左欄顯示本法全體該類內容（考題依年份、不分科），右欄不硬開某一條；
           // 已選條文時，右欄顯示該條該類內容（考題只該條、依年份）。
@@ -3950,8 +3949,7 @@
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 判決', bk) : ''}
-      ${rc ? chip('rulings', '⚖️ 釋字', rc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
-      ${xc ? chip('xianfa', '🏛️ 憲法法庭', xc) : ''}
+      ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
       ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
@@ -3993,14 +3991,13 @@
           marks: (no) => Storage.getRulingMark(no)
         });
       }
-      // 釋字與憲法法庭分開：釋字只釋字，憲法法庭只憲判＋實體裁定
-      const wantTy = panel === 'xianfa' ? 'CJ' : 'C';
-      list = mine.filter((r) => r.ty === wantTy);
+      // 憲釋合併：釋字＋憲判同列（依號碼排序由 renderRulingsHTML 處理），資料/掛載不動
+      list = mine.filter((r) => r.ty === 'C' || r.ty === 'CJ');
       const seenNo = new Set(list.map((r) => r.no));
-      for (const g of Study.shiziFor(key, wantTy)) if (!seenNo.has(g.no)) list.push(g);
-      if (!list.length) return `<div class="empty-hint" style="padding:10px;">本條無${panel === 'xianfa' ? '憲法法庭判決／實體裁定' : '釋字'}。</div>`;
+      for (const ty of ['C', 'CJ']) for (const g of Study.shiziFor(key, ty)) if (!seenNo.has(g.no)) { seenNo.add(g.no); list.push(g); }
+      if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條無憲釋（釋字／憲法法庭）。</div>';
       let filter = app.rulingFilter.get(key) || 'all';
-      if (!['all', 'star', wantTy].includes(filter)) filter = 'all';
+      if (!['all', 'star', 'C', 'CJ'].includes(filter)) filter = 'all';
       return Study.renderRulingsHTML(list, {
         filter, hideAbolished: app.hideAbolished,
         marks: (no) => Storage.getRulingMark(no)
@@ -4147,7 +4144,7 @@
   // ---- Sidebar: 本法索引（左欄＝目前這部法全體的該類內容，右欄＝目前條文） ----
   // 分類：判決（含判例）／釋字（不含判例）／大法庭／考題
   const INDEX_VIEW_META = [
-    ['book', '📕 判決'], ['shizi', '⚖️ 釋字'], ['xianfa', '🏛️ 憲法法庭'], ['grand', '🏛 大法庭'], ['exams', '📝 考題']
+    ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🏛 大法庭'], ['exams', '📝 考題']
   ];
   let _indexSeq = 0;
   async function renderLawIndexSidebar() {
@@ -4163,7 +4160,7 @@
       const jobs = [Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts()];
       if (window.SixLawsBook) jobs.push(SixLawsBook.loadLaw(lawId));
       if (window.SixLawsExams) jobs.push(SixLawsExams.loadRefs(), SixLawsExams.loadBylaw(), SixLawsExams.loadIndex());
-      if (view === 'shizi' || view === 'xianfa') jobs.push(Study.loadRulingIndex());
+      if (view === 'shizi') jobs.push(Study.loadRulingIndex());
       await Promise.all(jobs);
     } catch (_) {}
     if (seq !== _indexSeq || app.sidebarTab !== view) return;
@@ -4186,10 +4183,10 @@
           <div class="grand-refs">${arts.map((k) => `<span class="mini-ref${k === curKey ? ' index-cur' : ''}" data-jump-key="${k}" data-open-study="grand">${esc(keyLabel(k))}</span>`).join('')}<a href="${esc(g.url || '#')}" target="_blank" rel="noopener" class="mini-ref ext">全文 ↗</a></div>
         </div>`;
       }).join('');
-    } else if (view === 'shizi' || view === 'xianfa') {
-      // 只顯示目前這部法的釋字／憲判，不含判例（判例在判決）、不含大法庭
+    } else if (view === 'shizi') {
+      // 憲釋合併：目前這部法的釋字＋憲判同列（釋字依號、憲判依年號接續），不含判例/大法庭
       const idx = (await Study.loadRulingIndex())
-        .filter((r) => r[2] === lawId && r[1] === (view === 'xianfa' ? 'CJ' : 'C'));
+        .filter((r) => r[2] === lawId && (r[1] === 'C' || r[1] === 'CJ'));
       const numOf = (r) => {
         const m = String(r[0]).match(/(\d+)\s*年憲判字第\s*(\d+)\s*號/);
         if (m) return 100000 + Number(m[1]) * 1000 + Number(m[2]);
@@ -4201,7 +4198,7 @@
       const shown = idx.slice(0, 600);
       listHTML = shown.map((r) => {
         const k = `${r[2]}:${r[3]}`;
-        return `<button class="study-card${k === curKey ? ' index-active' : ''}" data-jump-key="${k}" data-open-study="${view === 'xianfa' ? 'xianfa' : 'rulings'}">
+        return `<button class="study-card${k === curKey ? ' index-active' : ''}" data-jump-key="${k}" data-open-study="rulings">
           <div class="study-card-head"><span>${esc(r[0])}</span><span class="rbadge ${(Study.TYPE_META[r[1]] || {}).cls || ''}">${(Study.TYPE_META[r[1]] || {}).short || r[1]}</span></div>
           <div class="study-card-text">第 ${esc(r[3])} 條${r[4] ? '｜' + esc(r[4]) : ''}</div></button>`;
       }).join('') + (idx.length > shown.length ? `<div class="empty-hint">共 ${idx.length} 筆，先顯示前 ${shown.length} 筆；點條文晶片可在右欄看該條全部。</div>` : '');

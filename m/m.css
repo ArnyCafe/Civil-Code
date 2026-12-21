@@ -299,3 +299,13 @@ html[data-theme="dark"] .ab button.on { color: #111; }
 .artbar input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 22px; flex: 1; accent-color: var(--pri); }
 .ir-presets { display: flex; gap: 6px; align-items: center; padding: 8px 12px 0; font-size: 13px; color: var(--mute); flex-wrap: wrap; }
 .ir-presets button { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--fg); }
+
+/* 連續捲動：條號黏性標示目前條號 */
+.ah{position:sticky;top:52px;z-index:5;background:var(--bg);padding:4px 0}
+/* 選字筆記模式提示 */
+body.note-mode #view{outline:2px solid var(--pri);outline-offset:-2px}
+#btnNoteMode.on{background:var(--pri);color:#fff;border-radius:8px}
+/* 底部四分頁不遮擋 */
+#view{padding-bottom:96px}
+.tabs button{min-height:56px}
+.artbar{bottom:120px}
