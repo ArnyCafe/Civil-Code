@@ -2604,3 +2604,9 @@ mark.phl { cursor:pointer; }
 .news-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border,#ddd0b8);flex-wrap:wrap}
 .news-foot button{padding:8px 14px;border-radius:9px;border:1px solid var(--border,#cbbfa5);background:none;color:inherit;cursor:pointer;font-size:14px}
 .news-foot .news-primary{background:var(--accent,#8f2a20);color:#fff;border-color:transparent}
+.news-item-full{flex-wrap:wrap}
+.news-details{flex:1 0 100%;margin:4px 0 2px 92px}
+.news-details summary{cursor:pointer;color:var(--accent,#8f2a20);font-size:13.5px}
+.news-content{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13.5px;line-height:1.7;background:rgba(143,42,32,.04);border:1px solid var(--border,#e7dcc4);border-radius:8px;padding:10px 12px;max-height:50vh;overflow:auto}
+.news-link{flex:1 0 100%;margin-left:92px;font-size:13px;color:var(--accent,#8f2a20)}
+.draft-banner{display:block;width:calc(100% - 16px);margin:8px;padding:9px 12px;text-align:left;border:1px solid #c98a2d;background:#fdf3dd;color:#6b4a08;border-radius:9px;cursor:pointer;font-size:14px;line-height:1.5}
