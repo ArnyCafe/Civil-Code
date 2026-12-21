@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""由大六法 index.html 產生勞動六法入口 labor/index.html。
+
+勞動六法與大六法同一介面程式：入口殼只做三件事——
+<base href="../"> 指回根目錄共用 css/js/data、設定 __EDITION__='labor'
+啟用勞動篩選呈現層、換名稱/圖示/manifest。
+大六法 index.html 改版後重跑本腳本，勞動六法介面自動跟上，不要手改 labor/index.html。
+"""
+import pathlib, re, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+src = (ROOT / "index.html").read_text(encoding="utf-8")
+out = src
+
+def sub(pat, rep, s, n=1):
+    s2, k = re.subn(pat, rep, s, count=n, flags=re.S)
+    if k == 0:
+        sys.exit(f"sync_labor_shell: pattern not found: {pat}")
+    return s2
+
+# base 指回根目錄（必須在任何相對 URL 之前）
+out = sub(r'(<meta charset="UTF-8">)', r'\1\n  <base href="../">', out)
+out = sub(r'<meta name="apple-mobile-web-app-title" content="[^"]*">',
+          '<meta name="apple-mobile-web-app-title" content="勞動六法">', out)
+out = sub(r'<title>[^<]*</title>', '<title>勞動六法｜勞動法釋義全書</title>', out)
+out = sub(r'<link rel="manifest" href="[^"]*">',
+          '<link rel="manifest" href="./labor/manifest.json">', out)
+out = sub(r'<link rel="icon" type="image/svg\+xml" href="[^"]*">',
+          '<link rel="icon" type="image/svg+xml" href="./labor/icon.svg">', out)
+out = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>', '', out)
+out = sub(r'(<link rel="icon"[^>]*>)',
+          r'\1\n  <link rel="apple-touch-icon" href="./labor/icon.svg">', out)
+# 頁首品牌：勞動／個別集體・勞動程序／六法
+out = sub(r'<div class="brand" title="[^"]*">.*?</div>',
+          '<div class="brand" title="勞動六法｜個別與集體勞動法・勞動程序">'
+          '<span class="brand-shufa">勞動</span>'
+          '<span class="brand-mid"><span>個別集體</span><span>勞動程序</span></span>'
+          '<span class="brand-shufa">六法</span></div>', out)
+out = out.replace('placeholder="🌐 全法典速查：民184、釋字748、關鍵字 (⌘K)" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"',
+                  'placeholder="🌐 勞動六法速查：勞基11、工會35、關鍵字 (⌘K)" aria-label="勞動六法速查" title="搜尋勞動六法：條號速跳、法規名稱、條文主旨與全文"')
+# 版別旗標：在所有程式之前設定
+out = sub(r'(<script src="\./js/palette\.js"></script>)',
+          "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)
+out = "<!-- 由 tools/sync_labor_shell.py 自大六法 index.html 產生，勿手改；大六法改版後重跑該腳本 -->\n" + out
+
+dst = ROOT / "labor" / "index.html"
+dst.parent.mkdir(exist_ok=True)
+dst.write_text(out, encoding="utf-8")
+print(f"wrote {dst} ({len(out)} bytes)")
