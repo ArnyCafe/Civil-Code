@@ -1,0 +1,10 @@
+{
+  "name": "book-scanner",
+  "private": true,
+  "description": "手機書籍／雜誌掃描：切頁校正、離線 OCR、可搜尋 PDF",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "e2e": "node tests/e2e/run.cjs"
+  }
+}

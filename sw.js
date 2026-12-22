@@ -67,7 +67,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    const old = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE);
+    // book-scanner/ 有自己的 Service Worker 與快取，不可刪除
+    const old = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && !k.startsWith('book-scanner'));
     // Migrate previously cached law data out of old mixed caches before
     // deleting them, so upgrading never loses the offline download.
     if (old.length) {
