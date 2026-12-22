@@ -344,3 +344,15 @@ body.chrome-hidden .ah { top: 0; }
 .brand3 .bm { font-family: "Brand Fangsong", "STFangsong", "FangSong", serif; font-size: 11px; letter-spacing: .12em; line-height: 1; opacity: .85; }
 .brand3-dark { color: var(--pri); vertical-align: -3px; }
 .pick-ttl { font-size: 14px; color: var(--mute); font-weight: 600; }
+
+/* ---- 考題練習模式（m23） ---- */
+.pr-sel { max-width: 58%; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); padding: 0 8px; font-size: 15px; }
+.opt.sel { border-color: var(--pri2); background: color-mix(in srgb, var(--pri2) 14%, var(--card)); }
+.opt.sel b { background: var(--pri2); color: #fff; }
+.opt:disabled { opacity: 1; }
+.pr-verdict { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 700; }
+.pr-verdict.ok { background: color-mix(in srgb, var(--ok) 14%, var(--card)); color: var(--ok); }
+.pr-verdict.ng { background: color-mix(in srgb, var(--ng) 12%, var(--card)); color: var(--ng); }
+.pr-ref { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--pri2); border-radius: 10px; }
+.pr-timeup { color: var(--ng); font-weight: 700; }
+#prReveal:disabled { opacity: .45; }

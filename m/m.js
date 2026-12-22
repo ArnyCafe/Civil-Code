@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm21';
+  const BUILD = 'm23';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -19,15 +19,16 @@
   const view = $('#view');
 
   // ---------------- 使用者資料 ----------------
-  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {}, practice: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
-  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
+  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
   // 螢光筆六色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類，
   // 另有一色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
   // 畫線資料與桌機版同格式：highlights{ "lawId:artId": [{id,start,end,text,color,note,updatedAt}] }，
   // start/end 為條文原文（a.c）字元位置，color 為桌機色票 id，日後可與桌機互通合併。
   U.set.hlCustom = Object.assign({ color: 'purple', label: '自訂' }, U.set.hlCustom || {});
+  U.practice.cfg = Object.assign({ law: '', year: '', type: 'all', n: 10, timer: 'off' }, U.practice.cfg || {});
   // 色票共用大六法 js/palette.js（SixLawsPalette.COLORS）；小六法只在呈現層
   // 選五色並覆寫意義標籤（橙定義/綠爭點/粉紅實務見解/黃重點/第五色自訂）。
   const PAL = (window.SixLawsPalette && window.SixLawsPalette.COLORS) || [];
@@ -176,15 +177,17 @@
     if (!h) { h = defaultHash(); history.replaceState(null, '', '#' + h); }
     curHash = h;
     const [tab, a, b, c] = h.split('/');
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === (tab === 'law' ? 'laws' : tab === 'paper' || tab === 'exam' ? 'search' : tab === 'marks' ? 'review' : tab === 'more' ? 'home' : tab)));
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === (tab === 'law' ? 'laws' : tab === 'paper' || tab === 'exam' || tab === 'practice' ? 'search' : tab === 'marks' ? 'review' : tab === 'more' ? 'home' : tab)));
     $('#btnBack').hidden = tab !== 'paper';
     if (sheetOpen) hideSheet();
     hideHlBar();
     if (tab !== 'law') view.dataset.law = '';
+    if (tab !== 'practice' && typeof prTimer !== 'undefined' && prTimer) { clearInterval(prTimer); prTimer = null; }
     if (tab !== 'paper') { if (paperH) { view.removeEventListener('click', paperH); paperH = null; } if (swipeOff) swipeOff(); }
     if (tab === 'law') return showLaw(a, b, c);
     if (tab === 'search') return showSearch(a || '');
     if (tab === 'exam') return showExamList(a || 'all');
+    if (tab === 'practice') return a === 'run' ? showPracticeRun() : showPractice();
     if (tab === 'paper') return showPaper(a, +b || 1);
     if (tab === 'marks') return showMarks(a || 'mark', b || '');
     if (tab === 'more') return showMore();
@@ -273,6 +276,7 @@
   function showHome() {
     setTitle('考用小六法');
     view.innerHTML = homeHTML() + '<div class="sec-h">更多</div><div class="list">'
+      + '<button class="row" data-go="practice"><div class="main"><div class="nm">🎯 考題練習模式</div><div class="sub">遮答案作答・錯題進不熟清單・可計時</div></div><span class="chev">›</span></button>'
       + '<button class="row" data-go="exam/all"><div class="main"><div class="nm">📝 歷屆考題</div></div><span class="chev">›</span></button>'
       + '<button class="row" data-go="marks/hidden"><div class="main"><div class="nm">隱藏條文清單</div></div><span class="chev">›</span></button>'
       + '<button class="row" data-go="more"><div class="main"><div class="nm">⚙︎ 設定與備份</div></div><span class="chev">›</span></button></div>';
@@ -1231,7 +1235,7 @@
     view.innerHTML = '<div class="loading">載入考題…</div>';
     let idx; try { idx = await loadExIndex(); } catch (e) { view.innerHTML = '<div class="empty">考題尚未下載，離線時無法顯示。</div>'; return; }
     const wrongN = Object.keys(U.wrong).length;
-    let html = `<div class="seg">${[['all', '全部'], ['1', '律師一試'], ['2', '律師二試'], ...[...new Set(idx.map((m) => m.cat).filter(Boolean))].map((c) => [c, c]), ['wrong', `錯題本 ${wrongN}`]].map(([k, t]) => `<button data-ef="${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    let html = '<button class="btn" data-go="practice">🎯 考題練習模式（遮答案・判分・計時）</button>' + `<div class="seg">${[['all', '全部'], ['1', '律師一試'], ['2', '律師二試'], ...[...new Set(idx.map((m) => m.cat).filter(Boolean))].map((c) => [c, c]), ['wrong', `錯題本 ${wrongN}`]].map(([k, t]) => `<button data-ef="${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     if (f === 'wrong') {
       const keys = Object.keys(U.wrong).sort().reverse();
       html += keys.length ? `<div class="list">${keys.map((k) => { const [pid, n] = k.split('#'); const m = idx.find((x) => x.id === pid); return `<button class="row" data-go="paper/${pid}/${n}"><div class="main"><div class="nm">${m ? m.roc + '年 ' : ''}第 ${n} 題</div><div class="sub">${esc(m ? m.subject : pid)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>` : '<div class="empty">還沒有錯題。第一試作答錯誤的題目會自動收進來。</div>';
@@ -1346,6 +1350,230 @@
         const uw = e.target.closest('[data-unwrong]'); if (uw) { delete U.wrong[uw.dataset.unwrong]; save(); draw(); }
       };
     } catch (e) { $('#sheetBody').innerHTML = '<div class="empty">考題尚未下載，離線時無法顯示。</div>'; }
+  }
+
+  // ---------------- 考題練習模式（m23） ----------------
+  // 遮答案作答→揭曉判分；錯題進錯題本且相關條文標「不熟」；申論先寫要點再看參考
+  // （站內無官方申論參考答案，參考＝本題相關條文，揭曉後自評熟練度）。
+  // 出題池讀共用 data/exam-search.json 索引（法規/年份）＋ exams/index.json（題型），不另複製資料。
+  // 進度（題組、作答、申論要點、計時起訖）存 U.practice，隨備份 mobile 欄位帶出。
+  let prTimer = null, prPool = null;
+  function prSave() { U.practice.updatedAt = Date.now(); saveNow(); }
+  function prWeak(refs, on) {
+    (refs || []).forEach((r) => {
+      if (!S.lawMap.has(r.split(':')[0])) return;
+      if (on) { const fl = U.flags[r] = U.flags[r] || {}; fl.weak = true; fl.updatedAt = Date.now(); }
+    });
+  }
+  async function prLoadPool() {
+    if (prPool) return prPool;
+    const [idx, es] = await Promise.all([loadExIndex(), getJSON('exam-search.json')]);
+    const meta = new Map(idx.map((m) => [m.id, m]));
+    const laws = new Map();
+    const items = [];
+    for (const e of es.e || []) {
+      const m = meta.get(e[10]); if (!m) continue;
+      const refs = [...new Set(String(e[12] || '').split(',').filter(Boolean).map((x) => x.split(':').slice(0, 2).join(':')))];
+      refs.forEach((r) => { const lid = r.split(':')[0]; if (S.lawMap.has(lid)) laws.set(lid, (laws.get(lid) || 0) + 1); });
+      items.push({ pid: e[10], n: e[11], roc: m.roc, subj: m.subject, type: m.test === 1 ? 'choice' : 'essay', refs });
+    }
+    prPool = { items, laws: [...laws.entries()].sort((a, b) => b[1] - a[1]) };
+    return prPool;
+  }
+  function prFiltered(cfg) {
+    return prPool.items.filter((it) =>
+      (!cfg.law || it.refs.some((r) => r.split(':')[0] === cfg.law)) &&
+      (!cfg.year || it.roc === +cfg.year) &&
+      (cfg.type === 'all' || it.type === cfg.type));
+  }
+  function prSessionStats(sess) {
+    const ans = Object.values(sess.answers || {});
+    return {
+      total: sess.queue.length,
+      done: ans.filter((a) => a.revealed).length,
+      choice: ans.filter((a) => a.kind === 'choice' && a.revealed).length,
+      right: ans.filter((a) => a.kind === 'choice' && a.revealed && a.ok).length,
+      essay: ans.filter((a) => a.kind === 'essay' && a.revealed).length
+    };
+  }
+  async function showPractice() {
+    setTitle('考題練習');
+    view.innerHTML = '<div class="loading">載入出題索引…</div>';
+    try { await prLoadPool(); } catch (e) { view.innerHTML = '<div class="empty">出題索引尚未下載，離線時無法出題。</div>'; return; }
+    if (curHash !== 'practice') return;
+    const cfg = U.practice.cfg, sess = U.practice.session;
+    const years = [...new Set(prPool.items.map((i) => i.roc))].sort((a, b) => b - a);
+    const sel = (id, opts, val) => `<select id="${id}" class="pr-sel">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    let html = '<div class="sec-h">🎯 考題練習模式</div><div class="hint" style="padding-top:0">遮答案作答，揭曉後判分；答錯進錯題本，相關條文自動標「不熟」。申論題先寫要點，再看相關條文參考並自評。進度自動保存，可中途離開續作。</div>';
+    if (sess && !sess.finished) {
+      const st = prSessionStats(sess);
+      html += `<div class="list"><div class="row"><div class="main"><div class="nm">進行中的練習</div><div class="sub">第 ${Math.min(sess.i + 1, st.total)}/${st.total} 題・已揭曉 ${st.done}・選擇答對 ${st.right}/${st.choice}</div></div></div></div>`
+        + '<button class="btn" id="prResume">▶ 繼續練習</button><button class="btn sec" id="prDrop">放棄這一組</button>';
+    }
+    html += '<div class="sec-h">出題設定</div><div class="list">'
+      + `<div class="set-row"><span>法規</span>${sel('prLaw', [['', '全部法規'], ...prPool.laws.map(([id, n]) => [id, `${lawName(id)}（${n}）`])], cfg.law)}</div>`
+      + `<div class="set-row"><span>年份</span>${sel('prYear', [['', '全部年份'], ...years.map((y) => [y, y + ' 年'])], cfg.year)}</div>`
+      + `<div class="set-row"><span>題型</span>${sel('prType', [['all', '選擇＋申論'], ['choice', '選擇題'], ['essay', '申論題']], cfg.type)}</div>`
+      + `<div class="set-row"><span>題數</span>${sel('prN', [[5, '5 題'], [10, '10 題'], [20, '20 題'], [30, '30 題']], cfg.n)}</div>`
+      + `<div class="set-row"><span>計時</span>${sel('prTimerSel', [['off', '不計時'], ['up', '計時（正數）'], [10, '限時 10 分'], [20, '限時 20 分'], [30, '限時 30 分'], [60, '限時 60 分']], cfg.timer)}</div>`
+      + '</div><div class="hint" id="prCount"></div>'
+      + '<button class="btn" id="prStart">開始練習</button>'
+      + `<button class="btn sec" data-go="exam/wrong">錯題本（${Object.keys(U.wrong).length}）</button>`;
+    view.innerHTML = html;
+    const readCfg = () => {
+      cfg.law = $('#prLaw').value; cfg.year = $('#prYear').value; cfg.type = $('#prType').value;
+      cfg.n = +$('#prN').value; cfg.timer = $('#prTimerSel').value;
+      prSave();
+      const pool = prFiltered(cfg);
+      const c = pool.filter((i) => i.type === 'choice').length;
+      $('#prCount').textContent = `符合條件 ${pool.length} 題（選擇 ${c}・申論 ${pool.length - c}），隨機抽 ${Math.min(cfg.n, pool.length)} 題。`;
+      return pool;
+    };
+    ['prLaw', 'prYear', 'prType', 'prN', 'prTimerSel'].forEach((id) => { $('#' + id).onchange = readCfg; });
+    readCfg();
+    const rs = $('#prResume'); if (rs) rs.onclick = () => go('practice/run');
+    const dr = $('#prDrop'); if (dr) dr.onclick = () => { if (confirm('放棄進行中的練習？（已判分的錯題與不熟標記保留）')) { U.practice.session = null; prSave(); showPractice(); } };
+    $('#prStart').onclick = () => {
+      const pool = readCfg().slice();
+      if (!pool.length) { toast('沒有符合條件的題目'); return; }
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const queue = pool.slice(0, cfg.n);
+      U.practice.session = {
+        queue, i: 0, answers: {}, startedAt: Date.now(), finished: false,
+        timer: cfg.timer, deadline: /^\d+$/.test(cfg.timer) ? Date.now() + (+cfg.timer) * 60000 : 0,
+        cfg: { ...cfg }
+      };
+      prSave();
+      go('practice/run');
+    };
+    restoreScroll();
+  }
+  function prFmtMs(ms) {
+    const s = Math.max(0, Math.round(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+  async function showPracticeRun() {
+    const sess = U.practice.session;
+    if (!sess || !sess.queue.length) { go('practice', true); return; }
+    setTitle('考題練習');
+    sess.i = Math.min(Math.max(0, sess.i), sess.queue.length - 1);
+    const item = sess.queue[sess.i];
+    const k = `${item.pid}#${item.n}`;
+    view.innerHTML = '<div class="loading">載入題目…</div>';
+    let q, m;
+    try {
+      const [idx, p] = await Promise.all([loadExIndex(), loadPaper(item.pid)]);
+      m = idx.find((x) => x.id === item.pid);
+      q = (p.qs || []).find((x) => x.n === item.n);
+    } catch (e) { view.innerHTML = '<div class="empty">此題尚未下載，離線時無法顯示。</div>'; return; }
+    if (!q || curHash !== 'practice/run') return;
+    const refs = (q.refs && q.refs.length ? q.refs : item.refs).filter((r) => S.lawMap.has(r.split(':')[0]));
+    const draw = () => {
+      const a = sess.answers[k] || {};
+      const st = prSessionStats(sess);
+      const isChoice = !!(q.o && q.o.length);
+      let body = '';
+      if (isChoice) {
+        body = `<div class="opts">${q.o.map((o, i) => {
+          const L = 'ABCDE'[i];
+          let cls = '';
+          if (a.revealed) { if (q.a && q.a.includes(L)) cls = 'ok'; else if (a.pick === L) cls = 'ng'; }
+          else if (a.pick === L) cls = 'sel';
+          return `<button class="opt ${cls}" data-pr-pick="${L}" ${a.revealed ? 'disabled' : ''}><b>${L}</b><span>${esc(o)}</span></button>`;
+        }).join('')}</div>`;
+        if (!a.revealed) body += `<button class="btn" id="prReveal" ${a.pick ? '' : 'disabled'}>揭曉答案・判分</button>`;
+        else body += `<div class="pr-verdict ${a.ok ? 'ok' : 'ng'}">${a.ok ? '✅ 答對' : `❌ 答錯，答案 ${esc(q.a || '')}；已進錯題本，相關條文標「不熟」`}</div>`;
+      } else {
+        body = `<div class="sec-h" style="padding-left:0">先寫要點（自動保存）</div>
+          <textarea class="note" id="prEssay" placeholder="爭點、構成要件、涵攝、結論…" ${a.revealed ? 'readonly' : ''}>${esc(a.essay || '')}</textarea>`;
+        if (!a.revealed) body += '<button class="btn" id="prReveal">寫好了，看參考</button>';
+        else {
+          body += `<div class="pr-ref"><b>參考（相關條文）</b><div class="hint" style="padding:4px 0">站內無官方申論參考答案；請點相關條文對照自己寫的要點，再自評。</div>`
+            + (refs.length ? `<div class="q-refs">${refs.map((r) => { const [l, t] = r.split(':'); return `<button data-xr="${esc(r)}">${esc(artLabel(l, t))}</button>`; }).join('')}</div>` : '<div class="hint">本題無相關條文掛載。</div>')
+            + `</div><div class="sec-h" style="padding-left:0">自評</div><div class="seg" style="padding-left:0">
+              ${[['good', '熟練'], ['mid', '普通'], ['weak', '不熟']].map(([v, t]) => `<button data-pr-grade="${v}" class="${a.grade === v ? 'on' : ''}">${t}</button>`).join('')}</div>`
+            + (a.grade === 'weak' ? '<div class="pr-verdict ng">已進錯題本，相關條文標「不熟」</div>' : '');
+        }
+      }
+      if (a.revealed && isChoice && refs.length)
+        body += `<div class="q-refs">${refs.map((r) => { const [l, t] = r.split(':'); return `<button data-xr="${esc(r)}">${esc(artLabel(l, t))}</button>`; }).join('')}</div>`;
+      const last = sess.i >= sess.queue.length - 1;
+      view.innerHTML = `<div class="score">第 ${sess.i + 1}/${sess.queue.length} 題・已揭曉 ${st.done}・選擇答對 ${st.right}/${st.choice}${sess.timer !== 'off' ? `・<span id="prClock">--:--</span>` : ''}</div>
+        <div class="prog"><i style="width:${Math.round(st.done / st.total * 100)}%"></i></div>
+        <div class="q-card"><div class="q-meta"><span>${item.roc}年 ${esc(examLabel(m))}・${esc(item.subj)}・第 ${q.n} 題（${isChoice ? '選擇' : '申論'}）</span></div>
+        <div class="q-txt">${esc(q.q)}</div>${body}</div>
+        <div class="q-nav"><button data-pr-nav="-1" ${sess.i <= 0 ? 'disabled' : ''}>‹ 上一題</button>
+        <button data-pr-nav="0">設定・進度</button>
+        <button class="pri" data-pr-nav="1">${last ? '完成 ✓' : '下一題 ›'}</button></div>`;
+      const tick = () => {
+        const el = $('#prClock'); if (!el) return;
+        if (sess.deadline) {
+          const left = sess.deadline - Date.now();
+          el.textContent = '剩 ' + prFmtMs(left);
+          el.classList.toggle('pr-timeup', left <= 0);
+          if (left <= 0 && !sess.timeUpNoted) { sess.timeUpNoted = true; prSave(); toast('⏰ 時間到，可繼續作答或按完成'); }
+        } else el.textContent = '已用 ' + prFmtMs(Date.now() - sess.startedAt);
+      };
+      if (prTimer) clearInterval(prTimer);
+      if (sess.timer !== 'off') { tick(); prTimer = setInterval(tick, 1000); }
+      const ta = $('#prEssay');
+      if (ta) ta.oninput = () => { const cur = sess.answers[k] = sess.answers[k] || { kind: 'essay' }; cur.essay = ta.value; prSave(); };
+      view.querySelectorAll('[data-pr-pick]').forEach((b) => {
+        b.onclick = () => { const cur = sess.answers[k] = sess.answers[k] || { kind: 'choice' }; if (cur.revealed) return; cur.pick = b.dataset.prPick; prSave(); draw(); };
+      });
+      const rv = $('#prReveal');
+      if (rv) rv.onclick = () => {
+        const cur = sess.answers[k] = sess.answers[k] || { kind: isChoice ? 'choice' : 'essay' };
+        cur.kind = isChoice ? 'choice' : 'essay';
+        cur.revealed = true; cur.at = Date.now();
+        if (isChoice) {
+          cur.ok = !!(q.a && q.a.includes(cur.pick));
+          U.ans[k] = cur.pick;
+          if (cur.ok) delete U.wrong[k];
+          else { U.wrong[k] = 1; prWeak(refs, true); }
+        }
+        prSave(); draw();
+      };
+      view.querySelectorAll('[data-pr-grade]').forEach((b) => {
+        b.onclick = () => {
+          const cur = sess.answers[k]; cur.grade = b.dataset.prGrade;
+          if (cur.grade === 'weak') { U.wrong[k] = 1; prWeak(refs, true); }
+          else if (cur.grade === 'good') delete U.wrong[k];
+          prSave(); draw();
+        };
+      });
+      view.querySelectorAll('[data-pr-nav]').forEach((b) => {
+        b.onclick = () => {
+          const d = +b.dataset.prNav;
+          if (d === 0) { go('practice'); return; }
+          if (d === 1 && sess.i >= sess.queue.length - 1) { sess.finished = true; sess.finishedAt = Date.now(); prSave(); showPracticeDone(); return; }
+          sess.i = Math.min(sess.queue.length - 1, Math.max(0, sess.i + d));
+          prSave(); showPracticeRun();
+        };
+      });
+      view.querySelectorAll('[data-xr]').forEach((b) => {
+        b.onclick = () => { const [l, t] = b.dataset.xr.split(':'); previewArt(l, t); };
+      });
+    };
+    draw();
+    window.scrollTo(0, 0);
+  }
+  function showPracticeDone() {
+    const sess = U.practice.session;
+    if (!sess) { go('practice', true); return; }
+    setTitle('練習完成');
+    const st = prSessionStats(sess);
+    const used = prFmtMs((sess.finishedAt || Date.now()) - sess.startedAt);
+    const wrongItems = sess.queue.filter((it) => U.wrong[`${it.pid}#${it.n}`]);
+    view.innerHTML = `<div class="sec-h">🎯 練習完成</div>
+      <div class="list">
+        <div class="row"><div class="main"><div class="nm">選擇題答對 ${st.right}/${st.choice}${st.choice ? `（${Math.round(st.right / st.choice * 100)}%）` : ''}</div><div class="sub">申論 ${st.essay} 題・共 ${st.total} 題・用時 ${used}</div></div></div>
+        <div class="row"><div class="main"><div class="nm">本組錯題 ${wrongItems.length} 題</div><div class="sub">已進錯題本，相關條文標「不熟」，可在複習頁批次管理</div></div></div>
+      </div>
+      <button class="btn" data-go="practice">再來一組</button>
+      <button class="btn sec" data-go="exam/wrong">看錯題本</button>
+      <button class="btn sec" data-go="marks/weak">看不熟清單</button>`;
+    window.scrollTo(0, 0);
   }
 
   // ---------------- 書籤／筆記／歷史 ----------------
@@ -1493,6 +1721,7 @@
       if (inc.set && inc.set.hlCustom) U.set.hlCustom = inc.set.hlCustom;
       for (const [k, v] of Object.entries(inc.ans || {})) if (!(k in U.ans)) U.ans[k] = v;
       for (const [k, v] of Object.entries(inc.wrong || {})) if (!(k in U.wrong)) U.wrong[k] = v;
+      if (inc.practice && (inc.practice.updatedAt || 0) > (U.practice.updatedAt || 0)) U.practice = inc.practice;
     }
     let photoN = 0;
     for (const [id, dataUrl] of Object.entries(raw.photosData || {})) {
