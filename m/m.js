@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm27';
+  const BUILD = 'm28';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -478,7 +478,7 @@
     const photos = U.photos[k] || [];
     return `<article class="art custom-new" id="a-${esc(cn.id)}" data-art="${esc(cn.id)}" data-custom-new="1">
       <div class="ah"><span class="ano">${esc(cn.no || ('第 ' + cn.id.replace('-', '之') + ' 條'))}</span><span class="pill flag-new">自訂新法</span><span class="ati">${esc(cn.ti || '')}</span>${fl.imp ? '<span class="pill flag-imp">重要</span>' : ''}${fl.weak ? '<span class="pill flag-weak">不熟</span>' : ''}</div>
-      <div class="ac">${esc(cn.text).split('\n').map((x) => `<p>${x}</p>`).join('')}</div>
+      <div class="ac">${renderContent({ id: cn.id, c: cn.text }, lid)}</div>
       ${cn.reason ? `<div class="acustom"><div class="acustom-h">修法理由（自訂）</div><div class="acustom-c">${esc(cn.reason)}</div></div>` : ''}
       ${U.notes[k] ? `<div class="anote">${esc(U.notes[k])}</div>` : ''}
       ${photos.length ? `<div class="aphotos">${photos.map((ph) => `<img data-photo="${esc(ph.id)}" alt="筆記照片">`).join('')}</div>` : ''}
@@ -805,8 +805,11 @@
   }
   function rerenderArt(lid, art) {
     const el = document.getElementById('a-' + art);
+    if (!el || !curLaw || curLaw.id !== lid) return;
     const a = findArt(lid, art);
-    if (el && a && curLaw && curLaw.id === lid) el.outerHTML = artHTML(lid, a);
+    if (a) { el.outerHTML = artHTML(lid, a); return; }
+    const cn = (U.customNew[lid] || []).find((x) => x.id === art);
+    if (cn) el.outerHTML = customNewHTML(lid, cn);
   }
   function commitHl(colorId) {
     const meta = hlColors().find((c) => c.id === colorId);
@@ -871,7 +874,11 @@
       if (!artEl || !eEl || eEl.closest('#view .art[data-art]') !== artEl || !curLaw) { hideHlBar(); return; }
       const ac = artEl.querySelector('.ac');
       if (!ac || !ac.contains(range.startContainer) || !ac.contains(range.endContainer)) { hideHlBar(); return; }
-      const a = findArt(curLaw.id, artEl.dataset.art);
+      let a = findArt(curLaw.id, artEl.dataset.art);
+      if (!a && artEl.dataset.customNew) {
+        const cn = (U.customNew[curLaw.id] || []).find((x) => x.id === artEl.dataset.art);
+        if (cn) a = { id: cn.id, c: cn.text };
+      }
       const off = a && selOffsets(ac, range);
       if (!off) { hideHlBar(); return; }
       let { start, end } = off;
