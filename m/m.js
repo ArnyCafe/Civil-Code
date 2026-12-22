@@ -100,7 +100,7 @@
       (g || []).forEach((r) => (r.arts || []).forEach((k) => { (by[k] = by[k] || []).push(r); }));
       S.grandBy = by;
     }).catch(() => { S.grandBy = {}; });
-    if (window.SixLawsForeign) ['civil', 'labor_std'].forEach((lid) => SixLawsForeign.loadMap(lid).then(() => {
+    if (window.SixLawsForeign) ['civil', 'labor_std', 'labor_union', 'coll_agree', 'labor_disp', 'labor_inc'].forEach((lid) => SixLawsForeign.loadMap(lid).then(() => {
       S.fxReady = true;
       if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); }
     }).catch(() => {}));
