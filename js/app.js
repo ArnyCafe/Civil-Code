@@ -3883,8 +3883,8 @@
   // =========================================================================
   // 十色螢光筆色票
   // =========================================================================
-  const ATT_ICON = { drawing: '✏️', mindmap: '🧠', image: '🖼' };
-  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片' };
+  const ATT_ICON = { drawing: '✏️', mindmap: '🧠', image: '🖼', pdf: '📄' };
+  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片', pdf: 'PDF' };
 
   function renderColorDots() {
     const fill = (id, attr, sel) => { const el = $(id); if (el) el.innerHTML = Palette.dotsHTML(attr, sel); };
@@ -4751,6 +4751,8 @@
         slot.innerHTML = MindMap.toSVG(rec.data, { fit: true, height: 170 }).svg;
       } else if (type === 'image') {
         slot.innerHTML = `<img src="${rec.data}" alt="">`;
+      } else if (type === 'pdf') {
+        slot.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:44px;">📄</div>`;
       }
     }
   }
@@ -4831,6 +4833,16 @@
     if (type === 'drawing') openDrawingEditor(key, id);
     else if (type === 'mindmap') openMindMapEditor(key, id);
     else if (type === 'image') openImageViewer(key, id);
+    else if (type === 'pdf') openPdfViewer(key, id);
+  }
+
+  function openPdfViewer(key, id) {
+    Attach.get(id).then((rec) => {
+      if (!rec || !rec.data) { showToast('此裝置尚無 PDF 內容，請同步'); return; }
+      const w = window.open('', '_blank');
+      if (w) { w.document.write(`<title>PDF</title><iframe src="${rec.data}" style="border:0;width:100vw;height:100vh"></iframe>`); w.document.close(); }
+      else showToast('瀏覽器擋下新分頁，請允許彈出視窗');
+    });
   }
 
   function readImageFile(file) {
@@ -4883,6 +4895,7 @@
       const art = law._artMap.get(aid);
       if (art) openMindMapEditor(key, null, MindMap.skeletonFromArticle(law.name, art, getDisplayTitle(lid, aid, art.ti)));
     } else if (kind === 'image') { app.insertTarget = key; $('imageFileInput').click(); }
+    else if (kind === 'pdf') { app.insertTarget = key; $('pdfFileInput').click(); }
     else if (kind === 'issue') openIssueForm(key);
     else if (kind === 'note') openInspector(key, 'note');
   }
@@ -4946,6 +4959,16 @@
       } catch (_) {
         showToast('無法讀取圖片');
       }
+    });
+    $('pdfFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !app.insertTarget) return;
+      if (file.size > 5 * 1024 * 1024) { showToast(`PDF ${(file.size/1048576).toFixed(1)}MB 超過 5MB 上限，請先壓縮`); return; }
+      try {
+        const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+        await saveAttachment(app.insertTarget, 'pdf', data, file.name.replace(/\.pdf$/i, ''), null);
+      } catch (_) { showToast('無法讀取 PDF'); }
     });
     $('btnImageSave').addEventListener('click', () => {
       const ie = app.imageEditing; if (!ie) return;
