@@ -4907,7 +4907,60 @@
     return '';
   }
 
+
+  // 判決／裁定／釋字等右欄資料選字畫線＋筆記（存 localStorage，依條文+面板+文字重現）
+  const DRAWER_HL_KEY = 'sixlaws_drawer_hl';
+  function drawerHls() { try { return JSON.parse(localStorage.getItem(DRAWER_HL_KEY) || '[]'); } catch (_) { return []; } }
+  function saveDrawerHls(a) { try { localStorage.setItem(DRAWER_HL_KEY, JSON.stringify(a)); } catch (_) {} }
+  function applyDrawerHls() {
+    const panel = elDrawerBody.querySelector('.study-panel-body');
+    if (!panel) return;
+    const kind = panel.dataset.panelKind, key = panel.dataset.artKey;
+    drawerHls().filter((h) => h.kind === kind && h.key === key).forEach((h) => {
+      const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const i = node.nodeValue.indexOf(h.text);
+        if (i < 0 || node.parentElement.closest('mark.drawer-hl')) continue;
+        const range = document.createRange();
+        range.setStart(node, i); range.setEnd(node, i + h.text.length);
+        const mark = document.createElement('mark');
+        mark.className = 'hl drawer-hl hl-' + (h.color || 'yellow');
+        mark.dataset.hlId = h.id;
+        mark.title = h.note ? '筆記：' + h.note + '（點按編輯）' : '點按加筆記／刪除';
+        try { range.surroundContents(mark); } catch (_) {}
+        break;
+      }
+    });
+  }
+  function bindDrawerHighlight() {
+    elDrawerBody.addEventListener('mouseup', () => {
+      const sel = window.getSelection();
+      const text = sel ? sel.toString().trim() : '';
+      if (!text || text.length < 2) return;
+      const panel = elDrawerBody.querySelector('.study-panel-body');
+      if (!panel || !sel.anchorNode || !panel.contains(sel.anchorNode)) return;
+      if (sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest('mark.drawer-hl')) return;
+      const h = { id: 'dh' + Date.now().toString(36), kind: panel.dataset.panelKind, key: panel.dataset.artKey, text, color: app.hlPresetColor || 'yellow', note: '', at: Date.now() };
+      const a = drawerHls(); a.push(h); saveDrawerHls(a);
+      sel.removeAllRanges(); applyDrawerHls();
+      showToast('已在判決／資料文字畫上重點，點畫線可加筆記');
+    });
+    elDrawerBody.addEventListener('click', (e) => {
+      const mark = e.target.closest('mark.drawer-hl');
+      if (!mark) return;
+      const a = drawerHls(); const h = a.find((x) => x.id === mark.dataset.hlId);
+      if (!h) return;
+      const note = prompt('這段重點的筆記（清空並按確定＝刪除畫線）：', h.note || '');
+      if (note === null) return;
+      if (!note.trim() && !h.note) { saveDrawerHls(a.filter((x) => x.id !== h.id)); mark.replaceWith(document.createTextNode(mark.textContent)); showToast('已刪除畫線'); return; }
+      h.note = note.trim(); saveDrawerHls(a); mark.title = '筆記：' + h.note; showToast('已儲存筆記');
+    });
+    new MutationObserver(() => applyDrawerHls()).observe(elDrawerBody, { childList: true });
+  }
+
   function bindNewFeatureEvents() {
+    bindDrawerHighlight();
     // Topbar highlighter preset (delegated so dots can be re-rendered)
     $('hlPresetDots').addEventListener('click', (e) => {
       const dot = e.target.closest('[data-hl-preset]');
