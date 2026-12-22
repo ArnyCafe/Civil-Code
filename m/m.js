@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm31';
+  const BUILD = 'm33';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -19,9 +19,9 @@
   const view = $('#view');
 
   // ---------------- 使用者資料 ----------------
-  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {}, practice: {}, starOv: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {}, practice: {}, starOv: {}, pdfs: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
-  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice', 'starOv']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
+  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice', 'starOv', 'pdfs']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat', photoOrig: false }, U.set);
   // 螢光筆六色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類，
   // 另有一色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
@@ -242,6 +242,7 @@
     Object.values(U.customNew).forEach((v) => v.forEach((x) => after(x.updatedAt)));
     Object.values(U.photos).forEach((v) => v.forEach((x) => after(x.updatedAt)));
     Object.values(U.starOv || {}).forEach((v) => after(v.updatedAt));
+    Object.values(U.pdfs || {}).forEach((v) => v.forEach((x) => after(x.updatedAt)));
     if ((U.practice && U.practice.updatedAt || 0) > base) n++;
     return { exportedAt: ex, importedAt: im, unbacked: n };
   }
@@ -546,7 +547,7 @@
     if (ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
     const fx = window.SixLawsForeign && S.fxReady ? SixLawsForeign.countFor(lid, a.id) : 0;
     if (fx) b.push(`<button data-act="fx">🌐 比較 ${fx}</button>`);
-    b.push(`<button data-act="note">✎ 筆記${(U.photos[k] || []).length ? ' 📷' + U.photos[k].length : ''}</button>`);
+    b.push(`<button data-act="note">✎ 筆記${(U.photos[k] || []).length ? ' 📷' + U.photos[k].length : ''}${(U.pdfs[k] || []).length ? ' 📄' + U.pdfs[k].length : ''}</button>`);
     const fl = U.flags[k] || {};
     b.push(`<button data-act="imp" class="${fl.imp ? 'on' : ''}">★ 重要</button>`);
     b.push(`<button data-act="weak" class="${fl.weak ? 'on' : ''}">不熟</button>`);
@@ -958,6 +959,45 @@
     return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
+  // PDF 附帶（m33）：單檔上限 5MB，存 IndexedDB（與照片同庫），備份以 base64 帶出並註明體積。
+  const PDF_MAX = 5 * 1024 * 1024;
+  function pdfTotalBytes() {
+    return Object.values(U.pdfs).reduce((n, v) => n + v.reduce((m, x) => m + (x.bytes || 0), 0), 0);
+  }
+  async function addPdfs(k, files) {
+    let n = 0;
+    for (const f of files) {
+      if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { toast(`「${f.name}」不是 PDF，已略過`); continue; }
+      if (f.size > PDF_MAX) { toast(`「${f.name}」${fmtBytes(f.size)} 超過單檔上限 5 MB，請先壓縮 PDF 再附上`); continue; }
+      const dataUrl = await readAsDataUrl(f);
+      const id = 'pdf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      await photoPut(id, dataUrl);
+      (U.pdfs[k] = U.pdfs[k] || []).push({ id, name: f.name, bytes: f.size, updatedAt: Date.now() });
+      n++;
+    }
+    if (n) {
+      saveNow();
+      const total = pdfTotalBytes();
+      if (total > 20 * 1024 * 1024) toast(`已附上 PDF；PDF 總量已達 ${fmtBytes(total)}，備份檔將同步變大`);
+    }
+    return n;
+  }
+  async function openPdf(ph) {
+    const d = await photoGet(ph.id);
+    if (!d) { toast('PDF 檔案遺失（可能未隨備份匯入）'); return; }
+    let url = d;
+    try {
+      const bin = atob(d.split(',')[1]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    } catch (_) {}
+    openSheet(`📄 ${ph.name}`, `<div class="pad">
+      <iframe src="${esc(url)}" title="${esc(ph.name)}" style="width:100%;height:68dvh;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>
+      <div class="hint" style="padding:8px 0 0">${fmtBytes(ph.bytes)}・離線儲存於本機。<a href="${esc(url)}" target="_blank" rel="noopener">在新分頁開啟</a>（頁內無法顯示時用此連結）</div>
+      </div>`);
+    $('#sheetBody').onclick = null;
+  }
   // ---------------- 螢光筆重點（選字畫線） ----------------
   let pendingSel = null; // {lid, art, start, end, text}
   let noteMode = false; // 選字筆記模式：預設閱讀模式，選字不跳工具列
@@ -1191,6 +1231,12 @@
             <label class="btn sec note-file-btn">🖼 選圖<input type="file" id="notePick" accept="image/*" multiple hidden></label>
           </div>
         </div>
+        <div class="pad">
+          <div class="sec-h" style="padding-left:0">📄 PDF 附帶（單檔上限 5 MB）</div>
+          <div class="note-pdfs">${(U.pdfs[k] || []).map((ph) => `<div class="row" style="padding:10px 4px"><div class="main"><div class="nm" style="font-size:15px">${esc(ph.name)}</div><div class="sub">${fmtBytes(ph.bytes)}</div></div><button class="pill" style="font-size:14px;padding:6px 14px" data-pdf-open="${esc(ph.id)}">開啟閱讀</button><button class="pill" style="font-size:14px;padding:6px 14px" data-pdf-del="${esc(ph.id)}">刪除</button></div>`).join('') || '<div class="hint" style="padding:0">尚無 PDF，可附上判決、論文、講義等（離線儲存，隨備份帶出）。</div>'}</div>
+          <div class="hint" style="padding:6px 0">PDF 總量 ${fmtBytes(pdfTotalBytes()) || '0 KB'}；備份檔會包含 PDF（base64 約再增三分之一體積）。超過 5 MB 請先壓縮。</div>
+          <label class="btn sec note-file-btn" style="display:flex;align-items:center;justify-content:center">📄 附上 PDF<input type="file" id="notePdf" accept="application/pdf,.pdf" multiple hidden></label>
+        </div>
         <button class="btn" id="noteSave">儲存筆記</button>${U.notes[k] ? '<button class="btn sec" id="noteDel">刪除筆記文字</button>' : ''}`);
       hydratePhotos($('#sheetBody'));
       const onFiles = async (input) => {
@@ -1204,6 +1250,14 @@
         } catch (e) { toast(e.message); }
       };
       $('#noteCam').onchange = (e) => onFiles(e.target);
+      const pdfIn = $('#notePdf');
+      if (pdfIn) pdfIn.onchange = async () => {
+        if (!pdfIn.files.length) return;
+        const draft = $('#noteTa').value;
+        const n = await addPdfs(k, [...pdfIn.files]);
+        if (n) toast(`已附上 ${n} 個 PDF（總量 ${fmtBytes(pdfTotalBytes())}）`);
+        draw(); $('#noteTa').value = draft;
+      };
       $('#notePick').onchange = (e) => onFiles(e.target);
       $('#sheetBody').onclick = async (e) => {
         const pm = e.target.closest('[data-photo-mode]');
@@ -1212,6 +1266,18 @@
         if (up) {
           const i = +up.dataset.phUp, arr = U.photos[k];
           if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; saveNow(); const draft = $('#noteTa').value; draw(); $('#noteTa').value = draft; }
+          return;
+        }
+        const po = e.target.closest('[data-pdf-open]');
+        if (po) { const ph = (U.pdfs[k] || []).find((x) => x.id === po.dataset.pdfOpen); if (ph) openPdf(ph); return; }
+        const pd = e.target.closest('[data-pdf-del]');
+        if (pd) {
+          U.pdfs[k] = (U.pdfs[k] || []).filter((x) => x.id !== pd.dataset.pdfDel);
+          if (!U.pdfs[k].length) delete U.pdfs[k];
+          await photoDel(pd.dataset.pdfDel);
+          saveNow();
+          const draft = $('#noteTa').value; draw(); $('#noteTa').value = draft;
+          toast('已刪除 PDF');
           return;
         }
         const del = e.target.closest('[data-ph-del]');
@@ -1964,6 +2030,11 @@
       const d = await photoGet(ph.id);
       if (d) photosData[ph.id] = d;
     }
+    const pdfsData = {};
+    for (const list of Object.values(U.pdfs)) for (const ph of list) {
+      const d = await photoGet(ph.id);
+      if (d) pdfsData[ph.id] = d;
+    }
     const notes = {}, bookmarks = {};
     Object.entries(U.notes).forEach(([k, v]) => { notes[k] = { content: v, updatedAt: U.noteAt[k] || Date.now() }; });
     Object.entries(U.marks).forEach(([k, v]) => { bookmarks[k] = { updatedAt: v.t || Date.now() }; });
@@ -1976,7 +2047,7 @@
       rulingMarks: {}, userTerms: {}, examMarks: {}, mastered: {}, tombstones: {},
       settings: { colorLabels },
       mobile: JSON.parse(JSON.stringify(U)),
-      photosData
+      photosData, pdfsData
     };
   }
   async function backupFile() {
@@ -1994,7 +2065,7 @@
     saveNow();
     if (curHash === 'more') { const y = window.scrollY; showMore(); window.scrollTo(0, y); }
     const bn = document.querySelector('.backup-banner'); if (bn) bn.remove();
-    toast(`已${verb}備份（畫線 ${Object.values(U.highlights).reduce((n, v) => n + v.length, 0)}、筆記 ${Object.keys(U.notes).length}、照片 ${Object.keys(snap.photosData).length}）`);
+    toast(`已${verb}備份（畫線 ${Object.values(U.highlights).reduce((n, v) => n + v.length, 0)}、筆記 ${Object.keys(U.notes).length}、照片 ${Object.keys(snap.photosData).length}、PDF ${Object.keys(snap.pdfsData || {}).length} 個 ${fmtBytes(pdfTotalBytes())}）`);
   }
   async function exportBackup() {
     const { snap, blob, name } = await backupFile();
@@ -2063,6 +2134,9 @@
       for (const [k, list] of Object.entries(inc.photos || {})) {
         U.photos[k] = mergeByIdList(U.photos[k], list);
       }
+      for (const [k, list] of Object.entries(inc.pdfs || {})) {
+        U.pdfs[k] = mergeByIdList(U.pdfs[k], list);
+      }
       if (inc.set && inc.set.hlCustom) U.set.hlCustom = inc.set.hlCustom;
       for (const [k, v] of Object.entries(inc.ans || {})) if (!(k in U.ans)) U.ans[k] = v;
       for (const [k, v] of Object.entries(inc.wrong || {})) if (!(k in U.wrong)) U.wrong[k] = v;
@@ -2072,6 +2146,9 @@
     let photoN = 0;
     for (const [id, dataUrl] of Object.entries(raw.photosData || {})) {
       if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) { await photoPut(id, dataUrl); photoN++; }
+    }
+    for (const [id, dataUrl] of Object.entries(raw.pdfsData || {})) {
+      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:application/pdf')) { await photoPut(id, dataUrl); photoN++; }
     }
     U.backup = U.backup || {};
     U.backup.importedAt = Date.now(); // 匯入時間以本機為準；不倒退 exportedAt
