@@ -124,7 +124,7 @@
     return e.r.map((r) => {
       let label, url, srcName, lang = 'ja', core = null;
       if (JP_LAW_IDS[e.s]) {
-        label = `${JP_LAW_IDS[e.s][0]} 第${esc(r)}条`;
+        label = `${JP_LAW_IDS[e.s][0]} 第${esc(String(r).replace('-','之'))}条`;
         url = `https://laws.e-gov.go.jp/law/${JP_LAW_IDS[e.s][1]}#Mp-At_${encodeURIComponent(r)}`;
         srcName = '日本 e-Gov 法令檢索';
         core = CORE && CORE[e.s] && CORE[e.s][r];
@@ -203,7 +203,7 @@
         ${refs}
       </section>`;
     }).join('');
-    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；美國 NLRA 原文取自 Cornell LII 之 U.S. Code（官方文本 OLRC）、德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文原則為自動翻譯（編者試譯），非官方譯本；日本勞動審判法第2、20條與德國勞動法院法第2、12條節錄自司法院中譯外國法規（星友康譯、沈冠伶譯，各條附出處）。立法院公開資料為法規資源引介與法制局研析，未查得日德勞動法公開全文譯本。對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
+    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；美國 NLRA 原文取自 Cornell LII 之 U.S. Code（官方文本 OLRC）、德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文原則為自動翻譯（編者試譯），非官方譯本；日本勞動審判法第2、5、11、14、20、22、24之2、28、29條譯文出自司法院中譯外國法規《日本勞動審判法部分條文》星友康譯（2004-2017修正版，全部9條全文收錄，各條附出處），德國勞動法院法第2、12條節錄自司法院中譯外國法規沈冠伶譯。立法院公開資料為法規資源引介與法制局研析，未查得日德勞動法公開全文譯本。對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
   }
 
   function bgbHTML(k, m) {
