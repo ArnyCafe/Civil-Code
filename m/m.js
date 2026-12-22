@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm30';
+  const BUILD = 'm31';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -100,6 +100,10 @@
       (g || []).forEach((r) => (r.arts || []).forEach((k) => { (by[k] = by[k] || []).push(r); }));
       S.grandBy = by;
     }).catch(() => { S.grandBy = {}; });
+    if (window.SixLawsForeign) ['civil', 'labor_std'].forEach((lid) => SixLawsForeign.loadMap(lid).then(() => {
+      S.fxReady = true;
+      if (curHash.startsWith('law/') && view.dataset.law) { view.dataset.law = ''; route(); }
+    }).catch(() => {}));
     fetch('../index.html', { cache: 'no-cache' }).then((r) => r.text()).then((h) => {
       const m = h.match(/app-build" content="([^"]+)"/);
       if (m) { S.desktopBuild = m[1]; if (curHash === 'more') showMore(); }
@@ -540,6 +544,8 @@
     const uc = window.SixLawsUflb ? SixLawsUflb.countFor(k) : 0;
     if (uc) b.push(`<button data-act="uf">⚖ 裁決 ${uc}</button>`);
     if (ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
+    const fx = window.SixLawsForeign && S.fxReady ? SixLawsForeign.countFor(lid, a.id) : 0;
+    if (fx) b.push(`<button data-act="fx">🌐 比較 ${fx}</button>`);
     b.push(`<button data-act="note">✎ 筆記${(U.photos[k] || []).length ? ' 📷' + U.photos[k].length : ''}</button>`);
     const fl = U.flags[k] || {};
     b.push(`<button data-act="imp" class="${fl.imp ? 'on' : ''}">★ 重要</button>`);
@@ -873,6 +879,7 @@
       else openCustom(lid, a, el);
     } else if (act === 'hist') openHistory(lid, a);
     else if (act === 'star') openStarEdit(lid, a, el);
+    else if (act === 'fx') openForeign(lid, a);
   }
 
   // ---------------- 筆記照片（IndexedDB 存壓縮後 dataURL） ----------------
@@ -1157,6 +1164,14 @@
     const list = (S.issues && S.issues[artKey(lid, a.id)]) || [];
     openSheet(`💡 ${artLabel(lid, a.id)} 問題意識`, list.map((x) => `<div class="iss"><div class="q">${x.tag ? `<span class="pill">${esc(x.tag)}</span> ` : ''}${esc(x.q)}</div><div class="a">${esc(x.a)}</div></div>`).join('') + '<div class="hint">問題意識為學習整理，請以最新法令及官方判解全文為準。</div>');
     $('#sheetBody').onclick = null;
+  }
+  async function openForeign(lid, a) {
+    openSheet(`🌐 ${artLabel(lid, a.id)} 比較法`, '<div class="loading">載入比較法…</div>');
+    try {
+      const html = await SixLawsForeign.panelHTML(lid, a.id, artLabel(lid, a.id));
+      $('#sheetBody').innerHTML = html;
+      $('#sheetBody').onclick = null;
+    } catch (e) { $('#sheetBody').innerHTML = '<div class="empty">比較法資料載入失敗（離線時需先下載）。</div>'; }
   }
   function openNote(lid, a, el) {
     const k = artKey(lid, a.id);
