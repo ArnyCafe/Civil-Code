@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm29';
+  const BUILD = 'm30';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -311,11 +311,14 @@
   function showHome() {
     setTitle('考用小六法');
     view.innerHTML = homeHTML() + '<div class="sec-h">更多</div><div class="list">'
+      + '<button class="row" id="homeRecite"><div class="main"><div class="nm">🧠 背誦模式</div><div class="sub">隱藏定義／要件／效果／日期數字，點開對照</div></div><span class="chev">›</span></button>'
       + '<button class="row" data-go="practice"><div class="main"><div class="nm">🎯 考題練習模式</div><div class="sub">遮答案作答・錯題進不熟清單・可計時</div></div><span class="chev">›</span></button>'
       + '<button class="row" data-go="exam/all"><div class="main"><div class="nm">📝 歷屆考題</div></div><span class="chev">›</span></button>'
       + '<button class="row" data-go="marks/hidden"><div class="main"><div class="nm">隱藏條文清單</div></div><span class="chev">›</span></button>'
       + '<a class="row" href="../guide/" style="text-decoration:none;color:inherit"><div class="main"><div class="nm">❓ 功能說明</div><div class="sub">三部對照・筆記・考題・背誦・比較法</div></div><span class="chev">›</span></a>'
       + '<button class="row" data-go="more"><div class="main"><div class="nm">⚙︎ 設定與備份</div></div><span class="chev">›</span></button></div>';
+    const hr = $('#homeRecite');
+    if (hr) hr.onclick = () => { const cfg = reciteCfg(); cfg.on = true; saveNow(); go(defaultHash()); };
     restoreScroll();
   }
   function lawListHTML() {
@@ -398,6 +401,133 @@
       return `<p>${seg}</p>`;
     }).join('');
   }
+  // ---------------- 背誦模式（m30） ----------------
+  // 隱藏法條重要文字：定義/要件/法律效果/日期數字四類可各自開關；
+  // 顯示模式：全部顯示（可強調日期/法律效果）／只顯示重要（其餘淡化）／隱藏（遮罩點開對照，
+  // 可打字作答）。與考題練習共用不熟清單（條文下「不熟」標記）與錯題本入口。
+  const RECITE_CATS = [
+    ['def', '定義', null],
+    ['req', '要件', /(故意或(?:重大)?過失|故意|過失|善意|惡意|明知|應知|書面|登記|交付|通知|催告|同意|授權|代理|占有|所有權|請求權|抗辯權|形成權|消滅時效|除斥期間|善良管理人之注意|與處理自己事務為同一之注意|公序良俗|誠實及信用方法|權利濫用|正當防衛|緊急避難)/g],
+    ['eff', '法律效果', /(負(?:連帶)?(?:損害)?賠償責任|不得對抗善意第三人|無過失(?:責任)?|推定(?:為)?|視為|準用之?|不在此限|無效|得撤銷之?|不生效力|效力未定|連帶負責|連帶給付|當然消滅|終止勞動契約|不經預告終止契約|得請求|應負|不得|禁止|處[^，。]{0,12}罰鍰|有期徒刑|拘役)/g],
+    ['num', '日期數字', /([一二三四五六七八九十百千萬\d]+(?:年|個月|月|日|小時|週|星期|歲|倍|元|人|次)|(?:百分之|萬分之)[一二三四五六七八九十百\d]+|[二三四五六七八九十]分之[一二三四五六七八九]|第[一二三四五六七八九十百\d]+[條項款目])/g]
+  ];
+  const reciteRevealed = new Set();
+  function reciteCfg() {
+    U.set.recite = Object.assign(
+      { on: false, mode: 'mask', cats: { def: true, req: true, eff: true, num: true }, emphDate: true, emphEff: true, typing: false },
+      U.set.recite || {});
+    U.set.recite.cats = Object.assign({ def: true, req: true, eff: true, num: true }, U.set.recite.cats || {});
+    return U.set.recite;
+  }
+  function reciteRanges(c) {
+    const cfg = reciteCfg();
+    const out = [];
+    for (const [cat, , re] of RECITE_CATS) {
+      if (!cfg.cats[cat]) continue;
+      if (cat === 'def') {
+        const dre = /(?:所稱|本法所稱|本條所稱)([^，。、]{2,14}?)(?:，?指|，?謂)|稱([^，。、]{2,14}?)者/g;
+        let m;
+        while ((m = dre.exec(c)) !== null) {
+          const word = m[1] || m[2];
+          const s = m.index + m[0].indexOf(word);
+          out.push({ s, e: s + word.length, cat });
+        }
+        continue;
+      }
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(c)) !== null) out.push({ s: m.index, e: m.index + m[0].length, cat });
+    }
+    out.sort((a, b) => a.s - b.s || b.e - a.e);
+    const merged = [];
+    for (const r of out) {
+      if (merged.length && r.s < merged[merged.length - 1].e) continue;
+      merged.push(r);
+    }
+    return merged;
+  }
+  function renderRecite(a, lid) {
+    const cfg = reciteCfg();
+    const c = a.c || '';
+    const ranges = reciteRanges(c);
+    let cursor = 0, seq = 0;
+    return c.split('\n').map((pText) => {
+      const pStart = cursor, pEnd = pStart + pText.length;
+      cursor = pEnd + 1;
+      let pos = pStart, seg = '';
+      const plain = (s, e) => {
+        if (e <= s) return '';
+        const t = esc(c.slice(s, e));
+        return cfg.mode === 'key' ? `<span class="rc-dim">${t}</span>` : t;
+      };
+      for (const r of ranges) {
+        if (r.e <= pStart || r.s >= pEnd) continue;
+        const s = Math.max(pStart, r.s), e = Math.min(pEnd, r.e);
+        seg += plain(pos, s);
+        const ans = c.slice(s, e);
+        const bid = `${lid}:${a.id}:${seq++}`;
+        if (cfg.mode === 'mask' && !reciteRevealed.has(bid)) {
+          if (cfg.typing)
+            seg += `<span class="rc-type"><input type="text" class="rc-input" data-rc-bid="${esc(bid)}" data-rc-ans="${esc(ans)}" placeholder="${ans.length}字" autocomplete="off" aria-label="背誦填空（${r.cat}）"><button data-rc-reveal="${esc(bid)}" aria-label="看答案">👁</button></span>`;
+          else
+            seg += `<button class="rc-blank rc-${r.cat}" data-rc-reveal="${esc(bid)}" title="點開對照">${'＿'.repeat(Math.min(8, Math.max(2, ans.length)))}</button>`;
+        } else {
+          const emph = (r.cat === 'num' && cfg.emphDate) || (r.cat === 'eff' && cfg.emphEff) || cfg.mode === 'key';
+          seg += cfg.mode === 'mask'
+            ? `<button class="rc-blank rc-${r.cat} revealed" data-rc-reveal="${esc(bid)}" title="點按重新遮罩">${esc(ans)}</button>`
+            : `<mark class="rc-key rc-${r.cat}${emph ? ' rc-emph' : ''}">${esc(ans)}</mark>`;
+        }
+        pos = e;
+      }
+      seg += plain(pos, pEnd);
+      return `<p>${seg}</p>`;
+    }).join('');
+  }
+  function reciteBarHTML() {
+    const cfg = reciteCfg();
+    if (!cfg.on) return '';
+    const chip = (on, attr, label) => `<button data-rc="${attr}" class="${on ? 'on' : ''}">${label}</button>`;
+    return `<div class="recite-bar" id="reciteBar">
+      <div class="rc-row"><b>🧠 背誦</b>
+        ${[['all', '全部顯示'], ['key', '只顯示重要'], ['mask', '隱藏']].map(([v, t]) => chip(cfg.mode === v, 'mode:' + v, t)).join('')}
+        <button data-rc="off">關閉</button></div>
+      <div class="rc-row"><span>隱藏類別</span>${RECITE_CATS.map(([k, t]) => chip(cfg.cats[k], 'cat:' + k, t)).join('')}</div>
+      <div class="rc-row"><span>強調</span>${chip(cfg.emphDate, 'emphDate', '日期數字')}${chip(cfg.emphEff, 'emphEff', '法律效果')}
+        ${chip(cfg.typing, 'typing', '打字作答')}
+        <button data-rc="revealAll">全部揭曉</button><button data-rc="maskAll">重新遮罩</button>
+        <button data-go="marks/weak">不熟清單</button><button data-go="exam/wrong">錯題本</button></div>
+      <div class="rc-hint">${cfg.mode === 'mask' ? (cfg.typing ? '在空格打字作答，Enter 核對；👁 看答案。' : '先腦中答，再點空格對照；答不出的條文點下方「不熟」收進清單。') : cfg.mode === 'key' ? '重要文字保留、其餘淡化，適合快速掃讀要件與效果。' : '全部顯示，日期與法律效果可強調標示。'}</div>
+    </div>`;
+  }
+  function reciteRerender() {
+    const y = window.scrollY;
+    view.dataset.law = '';
+    route();
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+  function bindReciteBar() {
+    const bar = $('#reciteBar');
+    if (!bar) return;
+    bar.onclick = (e) => {
+      const b = e.target.closest('[data-rc]');
+      if (!b) return;
+      const cfg = reciteCfg();
+      const [kind, val] = b.dataset.rc.split(':');
+      if (kind === 'off') cfg.on = false;
+      else if (kind === 'mode') cfg.mode = val;
+      else if (kind === 'cat') cfg.cats[val] = !cfg.cats[val];
+      else if (kind === 'emphDate') cfg.emphDate = !cfg.emphDate;
+      else if (kind === 'emphEff') cfg.emphEff = !cfg.emphEff;
+      else if (kind === 'typing') cfg.typing = !cfg.typing;
+      else if (kind === 'revealAll') {
+        view.querySelectorAll('[data-rc-reveal]').forEach((x) => reciteRevealed.add(x.dataset.rcReveal));
+        view.querySelectorAll('.rc-input').forEach((x) => reciteRevealed.add(x.dataset.rcBid));
+      } else if (kind === 'maskAll') reciteRevealed.clear();
+      saveNow();
+      reciteRerender();
+    };
+  }
+
   function artBtns(lid, a) {
     const k = artKey(lid, a.id);
     const b = [];
@@ -457,7 +587,7 @@
   }
   function artHTML(lid, a, q) {
     const k = artKey(lid, a.id);
-    let content = renderContent(a, lid);
+    let content = reciteCfg().on && !q ? renderRecite(a, lid) : renderContent(a, lid);
     if (q) content = markText(content, q);
     const note = U.notes[k];
     const fl = U.flags[k] || {};
@@ -478,7 +608,7 @@
     const photos = U.photos[k] || [];
     return `<article class="art custom-new" id="a-${esc(cn.id)}" data-art="${esc(cn.id)}" data-custom-new="1">
       <div class="ah"><span class="ano">${esc(cn.no || ('第 ' + cn.id.replace('-', '之') + ' 條'))}</span><span class="pill flag-new">自訂新法</span><span class="ati">${esc(cn.ti || '')}</span>${fl.imp ? '<span class="pill flag-imp">重要</span>' : ''}${fl.weak ? '<span class="pill flag-weak">不熟</span>' : ''}</div>
-      <div class="ac">${renderContent({ id: cn.id, c: cn.text }, lid)}</div>
+      <div class="ac">${reciteCfg().on ? renderRecite({ id: cn.id, c: cn.text }, lid) : renderContent({ id: cn.id, c: cn.text }, lid)}</div>
       ${cn.reason ? `<div class="acustom"><div class="acustom-h">修法理由（自訂）</div><div class="acustom-c">${esc(cn.reason)}</div></div>` : ''}
       ${U.notes[k] ? `<div class="anote">${esc(U.notes[k])}</div>` : ''}
       ${photos.length ? `<div class="aphotos">${photos.map((ph) => `<img data-photo="${esc(ph.id)}" alt="筆記照片">`).join('')}</div>` : ''}
@@ -503,7 +633,7 @@
       const d = curLaw.data, l = S.lawMap.get(lid);
       const items = d.items || [];
       const hiddenN = Object.keys(U.hidden).filter((k) => k.startsWith(lid + ':')).length;
-      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}${hiddenN ? `・已隱藏 ${hiddenN} 條（書籤頁可還原）` : ''} <button class="pill" id="btnCustomNew" style="font-size:13px;padding:3px 10px">＋ 自訂新條文</button></div>`;
+      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}${hiddenN ? `・已隱藏 ${hiddenN} 條（書籤頁可還原）` : ''} <button class="pill" id="btnCustomNew" style="font-size:13px;padding:3px 10px">＋ 自訂新條文</button> <button class="pill" id="btnRecite" style="font-size:13px;padding:3px 10px">🧠 背誦${reciteCfg().on ? '中' : ''}</button></div>` + reciteBarHTML();
       const parts = [];
       const news = (U.customNew[lid] || []).slice().sort((x, y) => artSortKey(x.id) - artSortKey(y.id));
       let ni = 0;
@@ -521,6 +651,8 @@
       view.dataset.law = lid;
       hydratePhotos(view);
       const bn = $('#btnCustomNew'); if (bn) bn.onclick = () => openCustomNew(lid, null);
+      const br = $('#btnRecite'); if (br) br.onclick = () => { const cfg = reciteCfg(); cfg.on = !cfg.on; saveNow(); reciteRerender(); toast(cfg.on ? '🧠 背誦模式：先答再點開對照' : '已關閉背誦模式'); };
+      bindReciteBar();
       addArtBar();
       trackCurrentArt(lid);
     }
@@ -666,6 +798,14 @@
 
   // 條文內的操作
   view.addEventListener('click', (e) => {
+    const rc = e.target.closest('[data-rc-reveal]');
+    if (rc && curLaw) {
+      const bid = rc.dataset.rcReveal;
+      reciteRevealed.has(bid) ? reciteRevealed.delete(bid) : reciteRevealed.add(bid);
+      const artEl = rc.closest('[data-art]');
+      if (artEl) rerenderArt(curLaw.id, artEl.dataset.art);
+      return;
+    }
     const g = e.target.closest('[data-go]');
     if (g) { go(g.dataset.go); return; }
     const sort = e.target.closest('[data-sort]');
@@ -687,6 +827,15 @@
     }
   });
 
+  view.addEventListener('keydown', (e) => {
+    const inp = e.target.closest && e.target.closest('.rc-input');
+    if (!inp || e.key !== 'Enter') return;
+    const ok = inp.value.trim() === inp.dataset.rcAns;
+    inp.classList.toggle('rc-ok', ok);
+    inp.classList.toggle('rc-ng', !ok);
+    toast(ok ? '✅ 答對' : '❌ 再想想，或點 👁 看答案');
+    if (ok) setTimeout(() => { reciteRevealed.add(inp.dataset.rcBid); const artEl = inp.closest('[data-art]'); if (artEl && curLaw) rerenderArt(curLaw.id, artEl.dataset.art); }, 600);
+  });
   function artAction(act, lid, a, el) {
     const k = artKey(lid, a.id);
     if (act === 'mark') {
