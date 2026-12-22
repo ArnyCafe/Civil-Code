@@ -1,5 +1,5 @@
 /* =========================================================
-   SixLawsTTS - 條文朗讀（只讀條號與條文）
+   SixLawsTTS - 條文朗讀＋參考資料朗讀（判決/憲釋/大法庭/函釋/立法理由/比較法譯文）
    - 法規：國家考試試題曾引用之法規（依引用次數排序），另含目前開啟之法規
    - 範圍：全部／某編章節款／自訂條號起訖
    - 播放、暫停、繼續、停止；停止後再按播放，從停止的條文接著讀
@@ -366,5 +366,143 @@
     if (e.target.closest('#btnTTS')) open();
   });
 
-  window.SixLawsTTS = { open, play, pause, stop, _st: st };
+  /* ===== 參考資料朗讀（v180）：右欄判決/憲釋/大法庭/函釋、立法理由、比較法譯文 =====
+     每則右上角 🔊 整則朗讀；選取文字浮出「🔊 朗讀選取」；底部控制列暫停/繼續/停止/語速。
+     比較法優先讀中文譯文（.fx-zh/.fx-kr），無譯文才讀原文並依 lang 選語音。 */
+  const ref = { queue: [], pos: 0, playing: false, paused: false, token: 0, title: '', el: null };
+  const REF_SEL = '.ruling-item, .ip-item, .fx-art, .fx-entry, .hist-reason, .bk-ref li, .bk-notes li, .issue-item';
+
+  function cleanCloneText(el, fx) {
+    const c = el.cloneNode(true);
+    c.querySelectorAll('button, .phl-notes, .ruling-tools, .ruling-note, .ip-foot, .fx-src, .fx-nozh, .ref-tts-btn').forEach((n) => n.remove());
+    if (fx) {
+      const zh = [...c.querySelectorAll('.fx-zh, .fx-kr')].map((n) => n.textContent.trim()).filter(Boolean);
+      if (zh.length) {
+        const head = (c.querySelector('.fx-h') || {}).textContent || '';
+        return [{ text: head.replace(/原文\s*↗|韓文原文\s*↗/g, '').trim(), lang: 'zh-TW' }]
+          .concat(zh.map((t) => ({ text: t, lang: 'zh-TW' })));
+      }
+      const orig = [...c.querySelectorAll('.fx-de, .fx-ja')];
+      if (orig.length) return orig.map((n) => ({ text: n.textContent.trim(), lang: n.getAttribute('lang') || 'zh-TW' })).filter((s) => s.text);
+    }
+    return [{ text: c.textContent.replace(/\s+/g, ' ').trim(), lang: 'zh-TW' }];
+  }
+  function refBar() {
+    let bar = $('refTtsBar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'refTtsBar'; bar.className = 'ref-tts-bar'; bar.hidden = true;
+    bar.innerHTML = `<span class="ref-tts-title"></span>
+      <button data-ref-tts="pause">⏸ 暫停</button><button data-ref-tts="stop">⏹ 停止</button>
+      <label>語速<select data-ref-tts-rate>${[0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.8, 2].map((r) => `<option value="${r}">${r}×</option>`).join('')}</select></label>`;
+    document.body.appendChild(bar);
+    bar.querySelector('[data-ref-tts="pause"]').onclick = refPauseToggle;
+    bar.querySelector('[data-ref-tts="stop"]').onclick = () => refStop(true);
+    bar.querySelector('[data-ref-tts-rate]').onchange = (e) => {
+      st.rate = Number(e.target.value) || 1; save();
+      if (ref.playing && !ref.paused) { synth.cancel(); refSpeak(); }
+    };
+    return bar;
+  }
+  function refUI() {
+    const bar = refBar();
+    bar.hidden = !ref.playing && !ref.paused;
+    bar.querySelector('.ref-tts-title').textContent = (ref.paused ? '已暫停：' : '朗讀中：') + ref.title;
+    bar.querySelector('[data-ref-tts="pause"]').textContent = ref.paused ? '▶ 繼續' : '⏸ 暫停';
+    bar.querySelector('[data-ref-tts-rate]').value = String(st.rate || 1);
+    document.querySelectorAll('.ref-tts-reading').forEach((n) => n.classList.remove('ref-tts-reading'));
+    if ((ref.playing || ref.paused) && ref.el) ref.el.classList.add('ref-tts-reading');
+  }
+  function refSpeak() {
+    const tok = ++ref.token;
+    const seg = ref.queue[ref.pos];
+    if (!seg) { refStop(false); return; }
+    refUI();
+    const u = new SpeechSynthesisUtterance(seg.text);
+    u.lang = seg.lang || 'zh-TW'; u.rate = st.rate || 1;
+    const vs = synth.getVoices();
+    const v = /^zh/i.test(u.lang)
+      ? (vs.find((x) => x.voiceURI === st.voiceURI) || zhVoices()[0])
+      : vs.find((x) => x.lang && x.lang.toLowerCase().startsWith(u.lang.toLowerCase().slice(0, 2)));
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.onend = () => { if (tok === ref.token && ref.playing && !ref.paused) { ref.pos++; refSpeak(); } };
+    u.onerror = (e) => {
+      if (tok !== ref.token || (e && (e.error === 'interrupted' || e.error === 'canceled'))) return;
+      ref.pos++; if (ref.playing && !ref.paused) setTimeout(refSpeak, 50);
+    };
+    synth.speak(u);
+  }
+  function speakSegments(segs, title, el) {
+    if (!synth) { alert('此瀏覽器不支援語音朗讀。'); return; }
+    stop(); // 停條文朗讀，避免重疊
+    const saved = load(); if (saved.rate) st.rate = saved.rate;
+    if (saved.voiceURI) st.voiceURI = saved.voiceURI;
+    ref.queue = [];
+    segs.forEach((s) => chunksOf(String(s.text).replace(/🔊/g, '')).forEach((t) => ref.queue.push({ text: t, lang: s.lang })));
+    if (!ref.queue.length) return;
+    ref.pos = 0; ref.title = title || '參考資料'; ref.el = el || null;
+    ref.playing = true; ref.paused = false;
+    synth.cancel(); refSpeak();
+  }
+  function refPauseToggle() {
+    if (ref.paused) { ref.paused = false; ref.playing = true; synth.cancel(); refSpeak(); }
+    else if (ref.playing) { ref.paused = true; ref.token++; synth.cancel(); refUI(); }
+  }
+  function refStop(announce) {
+    ref.token++; if (synth) synth.cancel();
+    ref.playing = false; ref.paused = false; ref.queue = []; ref.pos = 0;
+    refUI();
+  }
+  function refTitle(el) {
+    const h = el.querySelector('.ruling-no, .ip-no, .fx-h, .fx-sys');
+    if (el.classList.contains('hist-reason')) return '立法／修正理由';
+    return ((h && h.textContent) || el.textContent || '參考資料').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  function addRefButtons(root) {
+    (root || document).querySelectorAll(REF_SEL).forEach((el) => {
+      if (el.dataset.refTts) return;
+      if (el.classList.contains('fx-entry') && el.querySelector('.fx-art')) return; // 條目內已有各條按鈕
+      el.dataset.refTts = '1';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ref-tts-btn'; b.textContent = '🔊';
+      b.title = '朗讀這一則參考資料（可暫停、停止、調語速）';
+      b.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const fx = el.classList.contains('fx-art') || el.classList.contains('fx-entry');
+        speakSegments(cleanCloneText(el, fx), refTitle(el), el);
+      };
+      const host = el.querySelector('.ruling-tools') || el.querySelector('.ruling-head') ||
+        el.querySelector('summary') || el.querySelector('.fx-h') || el;
+      host.appendChild(b);
+    });
+  }
+  // 選取朗讀：參考資料區選字後浮出按鈕
+  let selBtn = null;
+  function hideSelBtn() { if (selBtn) { selBtn.remove(); selBtn = null; } }
+  document.addEventListener('mouseup', () => setTimeout(maybeSelBtn, 10));
+  document.addEventListener('touchend', () => setTimeout(maybeSelBtn, 350));
+  function maybeSelBtn() {
+    hideSelBtn();
+    const sel = window.getSelection();
+    const text = sel ? sel.toString().trim() : '';
+    if (!text || text.length < 2 || !sel.rangeCount) return;
+    const node = sel.getRangeAt(0).commonAncestorContainer;
+    const el = (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest(REF_SEL + ', .article-card')) return;
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    selBtn = document.createElement('button');
+    selBtn.className = 'ref-tts-sel'; selBtn.textContent = '🔊 朗讀選取';
+    selBtn.style.left = Math.max(8, r.left) + 'px';
+    selBtn.style.top = Math.max(8, r.top - 38) + 'px';
+    selBtn.onclick = () => { hideSelBtn(); speakSegments([{ text, lang: 'zh-TW' }], '選取文字', null); };
+    document.body.appendChild(selBtn);
+    setTimeout(hideSelBtn, 6000);
+  }
+  new MutationObserver((ms) => {
+    if (ms.some((m) => m.addedNodes.length)) addRefButtons(document);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  if (document.readyState !== 'loading') addRefButtons(document);
+  else document.addEventListener('DOMContentLoaded', () => addRefButtons(document));
+
+  window.SixLawsTTS = { open, play, pause, stop, speakSegments, refStop, _st: st, _ref: ref };
 })();
