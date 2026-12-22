@@ -11,7 +11,7 @@
   const DB = window.__DATA_BASE__ || './data/';
   const LAW = 'civil';
   const LABOR = 'labor_std';
-  const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'], labor_inc: ['労働審判法','jp_tribunal','JP_TRIBUNAL'], labor_disp: ['労働組合法','jp_union','JP_UNION'] };
+  const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'], labor_inc: ['労働審判法','jp_tribunal','JP_TRIBUNAL'], labor_disp: ['労働組合法','jp_union','JP_UNION'], gender_work: ['労働組合法','jp_union','JP_UNION'] };
   let MAP = null, FULL = null, fullP = null, mapP = null, CH = null, chP = null;
   let LMAP = null, lmapP = null, JK = null, jkP = null, CORE = null, coreP = null;
 
@@ -63,6 +63,7 @@
     if (lid === 'coll_agree') return (LMAP && LMAP.coll && LMAP.coll[aid]) || [];
     if (lid === 'labor_inc') return (LMAP && LMAP.inc && LMAP.inc[aid]) || [];
     if (lid === 'labor_disp') return (LMAP && LMAP.disp && LMAP.disp[aid]) || [];
+    if (lid === 'gender_work') return (LMAP && LMAP.gender && LMAP.gender[aid]) || [];
     return (MAP && lid === LAW && MAP.map[aid]) || [];
   }
   function countFor(lid, aid) { return entries(lid, aid).length; }
@@ -117,7 +118,7 @@
   }
   // 日本民法（債權編）／德國勞動法規／瑞士 OR 勞動契約：對照說明（編者自撰）＋原文連結；
   // 全文試譯尚未逐條收錄者明示，不冒充官方譯文。
-  const DE_LABOR_LAWS = { KSchG: ['Kündigungsschutzgesetz（解僱保護法）', 'kschg'], ArbZG: ['Arbeitszeitgesetz（工作時間法）', 'arbzg'], BUrlG: ['Bundesurlaubsgesetz（聯邦休假法）', 'burlg'], MiLoG: ['Mindestlohngesetz（最低工資法）', 'milog'], MuSchG: ['Mutterschutzgesetz（母性保護法）', 'muschg'], EntgFG: ['Entgeltfortzahlungsgesetz（工資續付法）', 'entgfg'], BGB: ['Bürgerliches Gesetzbuch（德國民法典）', 'bgb'] };
+  const DE_LABOR_LAWS = { KSchG: ['Kündigungsschutzgesetz（解僱保護法）', 'kschg'], ArbZG: ['Arbeitszeitgesetz（工作時間法）', 'arbzg'], BUrlG: ['Bundesurlaubsgesetz（聯邦休假法）', 'burlg'], MiLoG: ['Mindestlohngesetz（最低工資法）', 'milog'], MuSchG: ['Mutterschutzgesetz（母性保護法）', 'muschg'], EntgFG: ['Entgeltfortzahlungsgesetz（工資續付法）', 'entgfg'], TVG: ['Tarifvertragsgesetz（團體協約法）', 'tvg'], BetrVG: ['Betriebsverfassungsgesetz（企業組織法）', 'betrvg'], TzBfG: ['Teilzeit- und Befristungsgesetz（部分工時及定期契約法）', 'tzbfg'], BEEG: ['Bundeselterngeld- und Elternzeitgesetz（育嬰津貼及育嬰假法）', 'beeg'], AGG: ['Allgemeines Gleichbehandlungsgesetz（一般平等待遇法）', 'agg'], ArbSchG: ['Arbeitsschutzgesetz（勞動保護法）', 'arbschg'], ArbGG: ['Arbeitsgerichtsgesetz（勞動法院法）', 'arbgg'], BGB: ['Bürgerliches Gesetzbuch（德國民法典）', 'bgb'] };
   const JP_LAW_IDS = { JP_CIVIL: ['日本民法', '129AC0000000089'], JP_CONTRACT: ['日本勞動契約法', '419AC0000000128'], JP_TRIBUNAL: ['日本勞動審判法', '416AC0000000045'] };
   function coreEntryHTML(e, m) {
     return e.r.map((r) => {
