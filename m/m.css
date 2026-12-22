@@ -367,3 +367,10 @@ button.stars { padding: 2px 2px; }
 .backup-banner button { padding: 7px 14px; border-radius: 99px; border: 1px solid var(--pri2); color: var(--pri2); font-weight: 700; background: var(--card); }
 .tabs button { position: relative; }
 .tab-dot { position: absolute; top: 3px; right: calc(50% - 18px); width: 9px; height: 9px; border-radius: 50%; background: var(--ng); }
+
+/* 批次管理（m27） */
+.batch-bar { position: sticky; top: calc(var(--top) + var(--sat)); z-index: 6; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--pri2); background: var(--card); font-size: 14px; font-weight: 700; }
+.batch-bar button { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; }
+.batch-bar button:disabled { opacity: .4; }
+.batch-check { font-size: 20px; color: var(--pri2); flex: none; }
+.batch-row.sel { background: color-mix(in srgb, var(--pri2) 12%, var(--card)); }

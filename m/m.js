@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm26';
+  const BUILD = 'm27';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -1646,14 +1646,53 @@
   }
 
   // ---------------- 書籤／筆記／歷史 ----------------
+  // 批次管理（m27）：重要/不熟/隱藏清單多選，批次還原/移除/標記/隱藏
+  let batchMode = false, batchList = '', batchSel = new Set();
+  function batchToolbar(f, total) {
+    if (!['imp', 'weak', 'hidden'].includes(f) || !total) return '';
+    if (!batchMode) return '<button class="btn sec" id="batchEnter">☑ 批次管理（多選）</button>';
+    const acts = f === 'hidden'
+      ? [['unhide', '還原顯示'], ['imp', '標重要'], ['weak', '標不熟']]
+      : f === 'imp'
+        ? [['unimp', '移除重要'], ['weak', '標不熟'], ['hide', '隱藏']]
+        : [['unweak', '移除不熟'], ['imp', '標重要'], ['hide', '隱藏']];
+    return `<div class="batch-bar"><span>已選 ${batchSel.size}/${total}</span>
+      <button data-batch-all="1">${batchSel.size === total ? '取消全選' : '全選'}</button>
+      ${acts.map(([v, t]) => `<button data-batch-act="${v}" ${batchSel.size ? '' : 'disabled'}>${t}</button>`).join('')}
+      <button data-batch-exit="1">完成</button></div>`;
+  }
+  function batchApply(f, act) {
+    const keys = [...batchSel];
+    if (!keys.length) return;
+    if ((act === 'hide' || act.startsWith('un')) && act !== 'unhide' && !confirm(`確定對 ${keys.length} 條執行此批次操作？`)) return;
+    keys.forEach((k) => {
+      const fl = U.flags[k] = U.flags[k] || {};
+      if (act === 'unhide') delete U.hidden[k];
+      else if (act === 'hide') U.hidden[k] = { t: Date.now() };
+      else if (act === 'imp') { fl.imp = true; fl.updatedAt = Date.now(); }
+      else if (act === 'weak') { fl.weak = true; fl.updatedAt = Date.now(); }
+      else if (act === 'unimp') { delete fl.imp; fl.updatedAt = Date.now(); }
+      else if (act === 'unweak') { delete fl.weak; fl.updatedAt = Date.now(); }
+      if (!fl.imp && !fl.weak) delete U.flags[k];
+    });
+    saveNow();
+    view.dataset.law = '';
+    batchSel.clear();
+    toast(`已批次處理 ${keys.length} 條`);
+    showMarks(f);
+  }
   function showMarks(f, sub) {
+    if (batchList !== f) { batchList = f; batchMode = false; batchSel.clear(); }
     setTitle('書籤與筆記');
     const hlCount = Object.values(U.highlights).reduce((n, v) => n + v.length, 0);
     const impN = Object.values(U.flags).filter((f) => f.imp).length;
     const weakN = Object.values(U.flags).filter((f) => f.weak).length;
     const tabs = [['mark', `★ 書籤 ${Object.keys(U.marks).length}`], ['note', `✎ 筆記 ${Object.keys(U.notes).length}`], ['hl', `🖍 畫線 ${hlCount}`], ['imp', `★ 重要 ${impN}`], ['weak', `不熟 ${weakN}`], ['hidden', `隱藏 ${Object.keys(U.hidden).length}`], ['hist', '最近閱讀']];
     let html = `<div class="seg">${tabs.map(([k, t]) => `<button data-go="marks/${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-    const row = (k, sub) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(sub || '')}</div></div><span class="chev">›</span></button>`; };
+    const row = (k, sub) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return '';
+      if (batchMode && ['imp', 'weak', 'hidden'].includes(f))
+        return `<button class="row batch-row${batchSel.has(k) ? ' sel' : ''}" data-batch-key="${esc(k)}"><span class="batch-check">${batchSel.has(k) ? '☑' : '☐'}</span><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(sub || '')}</div></div></button>`;
+      return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(sub || '')}</div></div><span class="chev">›</span></button>`; };
     let keys;
     if (f === 'mark') {
       keys = Object.entries(U.marks).sort((a, b) => b[1].t - a[1].t);
@@ -1688,17 +1727,37 @@
       }
     } else if (f === 'imp' || f === 'weak') {
       keys = Object.entries(U.flags).filter(([, v]) => v[f]).sort((x, y) => x[0].localeCompare(y[0]));
+      html += batchToolbar(f, keys.length);
       html += keys.length ? `<div class="list">${keys.map(([k]) => row(k, (U.notes[k] || '') + ((U.photos[k] || []).length ? ` 📷${U.photos[k].length}` : ''))).join('')}</div>` : `<div class="empty">條文下方「${f === 'imp' ? '★ 重要' : '不熟'}」可標記，彙整於此</div>`;
     } else if (f === 'hidden') {
       keys = Object.entries(U.hidden).sort((x, y) => y[1].t - x[1].t);
-      html += keys.length ? `<div class="list">${keys.map(([k]) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return ''; return `<div class="row"><button class="main" data-go="law/${lid}/${art}" style="text-align:left"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(U.notes[k] || '（無筆記）')}</div></button><button class="pill" style="font-size:14px;padding:6px 14px" data-unhide="${esc(k)}">還原顯示</button></div>`; }).join('')}</div>` : '<div class="empty">尚無隱藏條文（條文下方「隱藏」，建議先寫筆記）</div>';
+      html += batchToolbar(f, keys.length);
+      html += keys.length ? `<div class="list">${keys.map(([k]) => { const [lid, art] = k.split(':'); if (!S.lawMap.has(lid)) return '';
+        if (batchMode) return row(k, U.notes[k] || '（無筆記）');
+        return `<div class="row"><button class="main" data-go="law/${lid}/${art}" style="text-align:left"><div class="nm">${esc(artLabel(lid, art))}</div><div class="sub">${esc(U.notes[k] || '（無筆記）')}</div></button><button class="pill" style="font-size:14px;padding:6px 14px" data-unhide="${esc(k)}">還原顯示</button></div>`; }).join('')}</div>` : '<div class="empty">尚無隱藏條文（條文下方「隱藏」，建議先寫筆記）</div>';
     } else {
       html += U.hist.length ? `<div class="list">${U.hist.map((k) => row(k, '')).join('')}</div><button class="btn sec" id="clrHist">清除閱讀紀錄</button>` : '<div class="empty">尚無閱讀紀錄</div>';
     }
     view.innerHTML = html;
     const c = $('#clrHist'); if (c) c.onclick = () => { U.hist = []; save(); showMarks('hist'); };
     view.querySelectorAll('[data-unhide]').forEach((b) => {
-      b.onclick = () => { delete U.hidden[b.dataset.unhide]; saveNow(); toast('已還原顯示'); showMarks('hidden'); };
+      b.onclick = () => { delete U.hidden[b.dataset.unhide]; saveNow(); view.dataset.law = ''; toast('已還原顯示'); showMarks('hidden'); };
+    });
+    const be2 = $('#batchEnter');
+    if (be2) be2.onclick = () => { batchMode = true; batchSel.clear(); showMarks(f, sub); };
+    view.querySelectorAll('[data-batch-key]').forEach((b) => {
+      b.onclick = () => { const k = b.dataset.batchKey; batchSel.has(k) ? batchSel.delete(k) : batchSel.add(k); showMarks(f, sub); };
+    });
+    view.querySelectorAll('[data-batch-all]').forEach((b) => {
+      b.onclick = () => {
+        const all = [...view.querySelectorAll('[data-batch-key]')].map((x) => x.dataset.batchKey);
+        if (batchSel.size === all.length) batchSel.clear(); else all.forEach((k) => batchSel.add(k));
+        showMarks(f, sub);
+      };
+    });
+    view.querySelectorAll('[data-batch-act]').forEach((b) => { b.onclick = () => batchApply(f, b.dataset.batchAct); });
+    view.querySelectorAll('[data-batch-exit]').forEach((b) => {
+      b.onclick = () => { batchMode = false; batchSel.clear(); showMarks(f, sub); };
     });
     restoreScroll();
   }
