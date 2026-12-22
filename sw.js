@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-shell-v155';
+const CACHE_NAME = 'six-laws-shell-v156';
 // Law data lives in a version-independent cache so app updates do not
 // wipe a completed "cache all laws" download (~50 MB).
 const DATA_CACHE = 'six-laws-data';
@@ -67,8 +67,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    // book-scanner/ 有自己的 Service Worker 與快取，不可刪除
-    const old = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && !k.startsWith('book-scanner'));
+    const old = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE);
     // Migrate previously cached law data out of old mixed caches before
     // deleting them, so upgrading never loses the offline download.
     if (old.length) {
