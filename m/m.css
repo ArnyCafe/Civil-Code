@@ -356,3 +356,7 @@ body.chrome-hidden .ah { top: 0; }
 .pr-ref { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--pri2); border-radius: 10px; }
 .pr-timeup { color: var(--ng); font-weight: 700; }
 #prReveal:disabled { opacity: .45; }
+
+/* 星級覆寫（m24） */
+button.stars { padding: 2px 2px; }
+.stars-ov { color: var(--pri2); }

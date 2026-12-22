@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm23';
+  const BUILD = 'm24';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -19,9 +19,9 @@
   const view = $('#view');
 
   // ---------------- 使用者資料 ----------------
-  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {}, practice: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
+  const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {}, practice: {}, starOv: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
-  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
+  for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice', 'starOv']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
   // 螢光筆六色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類，
   // 另有一色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
@@ -383,9 +383,41 @@
     b.push(U.hidden[k] ? `<button data-act="unhide">還原顯示</button>` : `<button data-act="hide">隱藏</button>`);
     return b.join('');
   }
+  // 星級：AI 依站內訊號評級（data/stars.json，方法見設定頁）；使用者覆寫 U.starOv 優先，
+  // n=0 表示不顯示。點星可改，隨備份 mobile 欄位帶出、匯入逐條較新者勝。
+  function aiStars(lid, art) { return (S.stars && S.stars[lid] && S.stars[lid][art]) || 0; }
+  function effStars(lid, art) {
+    const ov = U.starOv[artKey(lid, art)];
+    return ov ? ov.n : aiStars(lid, art);
+  }
   function starsHTML(lid, art) {
-    const n = S.stars && S.stars[lid] && S.stars[lid][art];
-    return n ? `<span class="stars" title="AI 依考題／判解／問題意識訊號評級（核心法典）">${'★'.repeat(n)}<span class="stars-off">${'★'.repeat(3 - n)}</span></span>` : '';
+    const n = effStars(lid, art), ai = aiStars(lid, art);
+    const ov = U.starOv[artKey(lid, art)];
+    const label = ov ? `自訂星級 ${n}（AI ${ai || '未評級'}），點按修改` : ai ? `AI 星級 ${ai}，點按自訂` : '未評級，點按自訂星級';
+    return `<button class="stars${ov ? ' stars-ov' : ''}" data-act="star" title="${label}" aria-label="${label}">${n ? '★'.repeat(n) + `<span class="stars-off">${'★'.repeat(3 - n)}</span>` : '<span class="stars-off">☆</span>'}</button>`;
+  }
+  function openStarEdit(lid, a, el) {
+    const k = artKey(lid, a.id), ai = aiStars(lid, a.id), ov = U.starOv[k];
+    openSheet(`★ ${artLabel(lid, a.id)} 星級`, `<div class="pad">
+      <div class="hint" style="padding:0 0 8px">AI 星級：${ai ? '★'.repeat(ai) : '未評級'}（依考題／判解／問題意識／裁決／函釋掛載訊號，方法見設定頁）。自訂後以自訂為準。</div>
+      <div class="seg" style="padding:0">${[0, 1, 2, 3].map((n) => `<button data-star-n="${n}" class="${ov && ov.n === n ? 'on' : ''}">${n ? '★'.repeat(n) : '不顯示'}</button>`).join('')}</div>
+      ${ov ? '<button class="btn sec" id="starReset" style="margin:12px 0 0;width:100%">回復 AI 星級</button>' : ''}
+      </div>`);
+    $('#sheetBody').onclick = (e) => {
+      const b = e.target.closest('[data-star-n]');
+      if (b) {
+        U.starOv[k] = { n: +b.dataset.starN, updatedAt: Date.now() };
+        saveNow(); closeSheet();
+        if (el && el.isConnected) { el.outerHTML = artHTML(lid, a); hydratePhotos(view); }
+        toast(+b.dataset.starN ? `已自訂為 ${'★'.repeat(+b.dataset.starN)}` : '已設定不顯示星級');
+        return;
+      }
+      if (e.target.id === 'starReset') {
+        delete U.starOv[k]; saveNow(); closeSheet();
+        if (el && el.isConnected) { el.outerHTML = artHTML(lid, a); hydratePhotos(view); }
+        toast('已回復 AI 星級');
+      }
+    };
   }
   function artHTML(lid, a, q) {
     const k = artKey(lid, a.id);
@@ -655,6 +687,7 @@
       if (el && el.dataset.customNew) openCustomNew(lid, (U.customNew[lid] || []).find((x) => x.id === a.id));
       else openCustom(lid, a, el);
     } else if (act === 'hist') openHistory(lid, a);
+    else if (act === 'star') openStarEdit(lid, a, el);
   }
 
   // ---------------- 筆記照片（IndexedDB 存壓縮後 dataURL） ----------------
@@ -1722,6 +1755,7 @@
       for (const [k, v] of Object.entries(inc.ans || {})) if (!(k in U.ans)) U.ans[k] = v;
       for (const [k, v] of Object.entries(inc.wrong || {})) if (!(k in U.wrong)) U.wrong[k] = v;
       if (inc.practice && (inc.practice.updatedAt || 0) > (U.practice.updatedAt || 0)) U.practice = inc.practice;
+      for (const [k, v] of Object.entries(inc.starOv || {})) { const ex = U.starOv[k]; if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) U.starOv[k] = v; }
     }
     let photoN = 0;
     for (const [id, dataUrl] of Object.entries(raw.photosData || {})) {
@@ -1760,7 +1794,8 @@
       <button class="btn" id="btnExport">匯出備份 JSON</button>
       <label class="btn sec note-file-btn" style="display:flex;align-items:center;justify-content:center">匯入備份（合併）<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <div class="sec-h">條文星級</div>
-      <div class="hint">★–★★★ 為 AI 依考題掛載、判解、問題意識與裁決訊號評級${S.stars ? `，目前涵蓋 ${Object.keys(S.stars).length} 部法律 ${Object.values(S.stars).reduce((n, v) => n + Object.keys(v).length, 0).toLocaleString()} 條` : ''}；其餘法規未評級、不顯示星。方法見交接手冊。</div>
+      <div class="hint">★–★★★ 為 AI 依站內訊號評級（非逐條閱讀評級）：分數＝考題掛載×4＋判解（上限30）＋問題意識×6＋裁決掛載（上限20）÷2＋函釋掛載（上限40）÷8，≥25 為★★★、≥8 為★★、其餘★。範圍：核心法典＋國考曾引用法規＋勞動法群（勞動主法與有函釋之法規，勞動法規命令不逐條評級）${S.stars ? `，目前涵蓋 ${Object.keys(S.stars).length} 部法律 ${Object.values(S.stars).reduce((n, v) => n + Object.keys(v).length, 0).toLocaleString()} 條` : ''}；其餘法規未評級。點條文旁的星可自訂星級（或不顯示），自訂優先於 AI 並隨備份保存；目前自訂 ${Object.keys(U.starOv).length} 條。</div>
+      ${Object.keys(U.starOv).length ? '<button class="btn sec" id="btnStarResetAll">清除全部自訂星級（回復 AI）</button>' : ''}
       <div class="sec-h">離線下載（下載後無網路也能用）</div>
       <div class="list" id="offList">
         ${offRow('laws', '國考法典條文', '約 5 MB')}
@@ -1802,6 +1837,7 @@
       hlInp.value = U.set.hlCustom.label;
       saveNow(); toast(`自訂色意義：${U.set.hlCustom.label}`);
     };
+    const bs = $('#btnStarResetAll'); if (bs) bs.onclick = () => { if (confirm('清除全部自訂星級，回復 AI 星級？')) { U.starOv = {}; saveNow(); view.dataset.law = ''; showMore(); toast('已回復 AI 星級'); } };
     const be = $('#btnExport'); if (be) be.onclick = () => exportBackup().catch((e) => toast('匯出失敗：' + e.message));
     const imp = $('#importFile');
     if (imp) imp.onchange = async () => {
