@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm24';
+  const BUILD = 'm25';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -53,7 +53,7 @@
   }
   let saveT = 0;
   function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 200); }
-  function saveNow() { clearTimeout(saveT); try { localStorage.setItem(LS, JSON.stringify(U)); } catch (_) { toast('儲存空間不足'); } }
+  function saveNow() { clearTimeout(saveT); try { localStorage.setItem(LS, JSON.stringify(U)); } catch (_) { toast('儲存空間不足'); } if (typeof updateBackupBadge === 'function') updateBackupBadge(); }
   function applySet() {
     const h = document.documentElement;
     h.dataset.theme = U.set.theme;
@@ -105,6 +105,7 @@
       if (m) { S.desktopBuild = m[1]; if (curHash === 'more') showMore(); }
     }).catch(() => {});
     route();
+    setTimeout(maybeBackupBanner, 600);
   }
   function computeSet() {
     S.set = U.set.all ? S.catalog.map((l) => l.id) : Array.from(S.cnt.keys()).filter((id) => S.lawMap.has(id));
@@ -227,13 +228,47 @@
     const im = (U.backup && U.backup.importedAt) || 0;
     const base = Math.max(ex, im);
     let n = 0;
-    Object.entries(U.notes).forEach(([k]) => { if ((U.noteAt[k] || 0) > base) n++; });
-    Object.values(U.highlights).forEach((v) => v.forEach((h) => { if ((h.updatedAt || 0) > base) n++; }));
+    const after = (t) => { if ((t || 0) > base) n++; };
+    Object.keys(U.notes).forEach((k) => after(U.noteAt[k]));
+    Object.values(U.highlights).forEach((v) => v.forEach((h) => after(h.updatedAt)));
+    Object.values(U.flags).forEach((v) => after(v.updatedAt));
+    Object.values(U.hidden).forEach((v) => after(v.t));
+    Object.values(U.marks).forEach((v) => after(v.t));
+    Object.values(U.customArts).forEach((v) => after(v.updatedAt));
+    Object.values(U.customNew).forEach((v) => v.forEach((x) => after(x.updatedAt)));
+    Object.values(U.photos).forEach((v) => v.forEach((x) => after(x.updatedAt)));
+    Object.values(U.starOv || {}).forEach((v) => after(v.updatedAt));
+    if ((U.practice && U.practice.updatedAt || 0) > base) n++;
     return { exportedAt: ex, importedAt: im, unbacked: n };
+  }
+  // 未備份提醒（m25）：開啟時若有未備份變更顯示橫幅（可「今日不再提醒」），
+  // 續讀分頁加紅點；不假裝即時雲端同步，備份仍靠分享/匯出檔案。
+  function updateBackupBadge() {
+    const b = document.querySelector('.tabs [data-tab="home"]');
+    if (!b) return;
+    let dot = b.querySelector('.tab-dot');
+    const n = backupState().unbacked;
+    if (n > 0 && !dot) { dot = document.createElement('i'); dot.className = 'tab-dot'; b.appendChild(dot); }
+    if (dot) { dot.hidden = n === 0; dot.title = `未備份 ${n} 筆`; }
+  }
+  function maybeBackupBanner() {
+    const st = backupState();
+    updateBackupBadge();
+    if (!st.unbacked) return;
+    const today = new Date().toDateString();
+    if (U.backup.snoozeDate === today) return;
+    if (document.querySelector('.backup-banner')) return;
+    const el = document.createElement('div');
+    el.className = 'backup-banner';
+    el.innerHTML = `<span>⚠️ 有 ${st.unbacked} 筆變更尚未備份（上次備份 ${fmtTime(st.exportedAt)}）。本機資料不會自動雲端同步。</span>
+      <button id="bbShare">一鍵備份</button><button id="bbSnooze">今日不再提醒</button>`;
+    view.prepend(el);
+    el.querySelector('#bbShare').onclick = () => shareBackup().then(() => el.remove()).catch((e) => toast('備份失敗：' + e.message));
+    el.querySelector('#bbSnooze').onclick = () => { U.backup.snoozeDate = today; saveNow(); el.remove(); };
   }
   function backupStatusText() {
     const s = backupState();
-    return `上次備份（匯出）：${fmtTime(s.exportedAt)}${s.importedAt ? `・上次匯入：${fmtTime(s.importedAt)}` : ''}・未備份 ${s.unbacked} 筆（筆記＋畫線）`;
+    return `上次備份（匯出）：${fmtTime(s.exportedAt)}${s.importedAt ? `・上次匯入：${fmtTime(s.importedAt)}` : ''}・未備份 ${s.unbacked} 筆（筆記・畫線・標記・自訂・照片等）`;
   }
   function recentItems(limit) {
     const items = [];
@@ -1692,22 +1727,47 @@
       photosData
     };
   }
-  async function exportBackup() {
+  async function backupFile() {
     const snap = await buildBackup();
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const name = `考用（筆記）小六法_筆記備份_${stamp}.json`;
     const blob = new Blob([JSON.stringify(snap)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `考用（筆記）小六法_筆記備份_${stamp}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 500);
-    const photoN = Object.keys(snap.photosData).length;
+    return { snap, blob, name };
+  }
+  function markExported(snap, verb) {
     U.backup = U.backup || {};
     U.backup.exportedAt = Date.now();
+    delete U.backup.snoozeDate;
     saveNow();
     if (curHash === 'more') { const y = window.scrollY; showMore(); window.scrollTo(0, y); }
-    toast(`已匯出備份（畫線 ${Object.values(U.highlights).reduce((n, v) => n + v.length, 0)}、筆記 ${Object.keys(U.notes).length}、照片 ${photoN}）`);
+    const bn = document.querySelector('.backup-banner'); if (bn) bn.remove();
+    toast(`已${verb}備份（畫線 ${Object.values(U.highlights).reduce((n, v) => n + v.length, 0)}、筆記 ${Object.keys(U.notes).length}、照片 ${Object.keys(snap.photosData).length}）`);
+  }
+  async function exportBackup() {
+    const { snap, blob, name } = await backupFile();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+    markExported(snap, '匯出');
+  }
+  // 一鍵分享備份檔：優先系統分享（存 iCloud Drive／檔案／傳另一裝置），不支援則直接下載。
+  async function shareBackup() {
+    const { snap, blob, name } = await backupFile();
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: '考用（筆記）小六法備份' });
+        markExported(snap, '分享');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { toast('已取消分享，尚未備份'); return; }
+        // 其他錯誤落到下載
+      }
+    }
+    await exportBackup();
   }
   function mergeByIdList(cur, inc) {
     const byId = new Map((cur || []).map((x) => [x.id, x]));
@@ -1789,9 +1849,10 @@
         </div>
       </div>
       <div class="sec-h">同步備份（筆記・畫線・照片・標記・自訂條文）</div>
-      <div class="hint">靜態站無雲端帳號同步：匯出備份 JSON 存到 iCloud Drive，另一裝置（手機/桌機版）匯入即同步；匯入採合併，不覆蓋既有資料。照片以壓縮圖一併帶出。</div>
+      <div class="hint">靜態站無即時雲端同步：點「一鍵分享備份檔」存到 iCloud Drive／檔案，另一裝置（手機/桌機版）匯入即同步；匯入採合併，不覆蓋既有資料。有未備份變更時開啟會提醒（可今日不再提醒），續讀分頁顯示紅點。</div>
       <div class="list"><div class="set-row"><span>備份狀態</span><span class="sub" id="backupStatus">${esc(backupStatusText())}</span></div></div>
-      <button class="btn" id="btnExport">匯出備份 JSON</button>
+      <button class="btn" id="btnShare">一鍵分享備份檔</button>
+      <button class="btn sec" id="btnExport">下載備份 JSON</button>
       <label class="btn sec note-file-btn" style="display:flex;align-items:center;justify-content:center">匯入備份（合併）<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <div class="sec-h">條文星級</div>
       <div class="hint">★–★★★ 為 AI 依站內訊號評級（非逐條閱讀評級）：分數＝考題掛載×4＋判解（上限30）＋問題意識×6＋裁決掛載（上限20）÷2＋函釋掛載（上限40）÷8，≥25 為★★★、≥8 為★★、其餘★。範圍：核心法典＋國考曾引用法規＋勞動法群（勞動主法與有函釋之法規，勞動法規命令不逐條評級）${S.stars ? `，目前涵蓋 ${Object.keys(S.stars).length} 部法律 ${Object.values(S.stars).reduce((n, v) => n + Object.keys(v).length, 0).toLocaleString()} 條` : ''}；其餘法規未評級。點條文旁的星可自訂星級（或不顯示），自訂優先於 AI 並隨備份保存；目前自訂 ${Object.keys(U.starOv).length} 條。</div>
@@ -1839,6 +1900,7 @@
     };
     const bs = $('#btnStarResetAll'); if (bs) bs.onclick = () => { if (confirm('清除全部自訂星級，回復 AI 星級？')) { U.starOv = {}; saveNow(); view.dataset.law = ''; showMore(); toast('已回復 AI 星級'); } };
     const be = $('#btnExport'); if (be) be.onclick = () => exportBackup().catch((e) => toast('匯出失敗：' + e.message));
+    const bsh = $('#btnShare'); if (bsh) bsh.onclick = () => shareBackup().catch((e) => toast('備份失敗：' + e.message));
     const imp = $('#importFile');
     if (imp) imp.onchange = async () => {
       if (!imp.files.length) return;
