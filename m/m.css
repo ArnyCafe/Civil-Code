@@ -374,3 +374,20 @@ button.stars { padding: 2px 2px; }
 .batch-bar button:disabled { opacity: .4; }
 .batch-check { font-size: 20px; color: var(--pri2); flex: none; }
 .batch-row.sel { background: color-mix(in srgb, var(--pri2) 12%, var(--card)); }
+
+/* 背誦模式（m30） */
+.recite-bar { position: sticky; top: calc(var(--top) + var(--sat)); z-index: 6; margin: 8px 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--pri2); background: var(--card); font-size: 13.5px; }
+.rc-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.rc-row button { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; font-size: 13.5px; }
+.rc-row button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+html[data-theme="dark"] .rc-row button.on { color: #111; }
+.rc-hint { color: var(--mute); font-size: 12.5px; }
+.rc-blank { border-bottom: 2px dashed var(--pri2); color: var(--pri2); font-weight: 700; padding: 0 2px; }
+.rc-blank.revealed { border-bottom-style: solid; background: color-mix(in srgb, var(--pri2) 14%, transparent); border-radius: 4px; }
+.rc-dim { opacity: .32; }
+.rc-key { background: transparent; color: inherit; }
+.rc-key.rc-emph { background: var(--hl); border-radius: 3px; padding: 0 1px; font-weight: 700; }
+.rc-type { display: inline-flex; gap: 2px; vertical-align: middle; }
+.rc-input { width: 7em; max-width: 40vw; height: 30px; border-radius: 8px; border: 1px dashed var(--pri2); background: var(--bg); padding: 0 6px; font-size: 15px; }
+.rc-input.rc-ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--card)); }
+.rc-input.rc-ng { border-color: var(--ng); background: color-mix(in srgb, var(--ng) 12%, var(--card)); }
