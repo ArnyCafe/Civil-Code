@@ -247,7 +247,7 @@
     const a = authored.map((it, i) => `
       <div class="issue-item">
         <div class="issue-q"><span class="issue-tag t-${esc(it.tag || '爭點')}">${esc(it.tag || '爭點')}</span>${esc(it.q)}</div>
-        ${it.a ? `<details class="issue-a"><summary>💡 解析</summary><div>${linkLaws(it.a)}</div></details>` : ''}
+        ${it.a ? `<details class="issue-a"><summary>💡 解析</summary><div>${linkLaws(it.a)}${it.src ? `<div><a href="${esc(it.src)}" target="_blank" rel="noopener">來源：臺灣高等法院法律座談</a></div>` : ''}</div></details>` : ''}
       </div>`).join('');
     const u = (userList || []).map((it) => `
       <div class="issue-item mine">
