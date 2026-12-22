@@ -11,9 +11,9 @@
   const DB = window.__DATA_BASE__ || './data/';
   const LAW = 'civil';
   const LABOR = 'labor_std';
-  const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'] };
+  const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'], labor_inc: ['労働審判法','jp_tribunal','JP_TRIBUNAL'] };
   let MAP = null, FULL = null, fullP = null, mapP = null, CH = null, chP = null;
-  let LMAP = null, lmapP = null, JK = null, jkP = null;
+  let LMAP = null, lmapP = null, JK = null, jkP = null, CORE = null, coreP = null;
 
   function loadScript(src) {
     return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -47,6 +47,11 @@
     if (!lmapP) lmapP = get('labor_map', '__LABOR_MAP__').then((d) => (LMAP = d || { map: {}, rel: {} })).catch(() => (LMAP = { map: {}, rel: {} }));
     return lmapP;
   }
+  function loadCore() {
+    if (CORE) return Promise.resolve(CORE);
+    if (!coreP) coreP = get('core_texts', '__COMPARE_CORE__').then((d) => (CORE = d || {})).catch(() => (CORE = {}));
+    return coreP;
+  }
   function loadJK() {
     if (JK) return Promise.resolve(JK);
     if (!jkP) jkP = get('labor_jpkr', '__LABOR_JPKR__').then((d) => (JK = d)).catch(() => { jkP = null; return null; });
@@ -56,12 +61,13 @@
     if (lid === LABOR) return (LMAP && LMAP.map[aid]) || [];
     if (lid === 'labor_union') return (LMAP && LMAP.union && LMAP.union[aid]) || [];
     if (lid === 'coll_agree') return (LMAP && LMAP.coll && LMAP.coll[aid]) || [];
+    if (lid === 'labor_inc') return (LMAP && LMAP.inc && LMAP.inc[aid]) || [];
     return (MAP && lid === LAW && MAP.map[aid]) || [];
   }
   function countFor(lid, aid) { return entries(lid, aid).length; }
   function flagFor(lid, aid) {
     const s = new Set(entries(lid, aid).map((e) => e.s));
-    return (s.has('BGB') || s.has('DE_LABOR') ? '🇩🇪' : '') + (s.has('OR') || s.has('ZGB') || s.has('CH_LABOR') ? '🇨🇭' : '') + (s.has('JP') || s.has('JP_CIVIL') ? '🇯🇵' : '') + (s.has('KR') ? '🇰🇷' : '');
+    return (s.has('BGB') || s.has('DE_LABOR') ? '🇩🇪' : '') + (s.has('OR') || s.has('ZGB') || s.has('CH_LABOR') ? '🇨🇭' : '') + (s.has('JP') || s.has('JP_CIVIL') || s.has('JP_CONTRACT') || s.has('JP_TRIBUNAL') ? '🇯🇵' : '') + (s.has('KR') ? '🇰🇷' : '');
   }
 
   const modeKey = (lid) => (LABOR_LAWS[lid] ? 'sixlaws_foreignModeLabor' : 'sixlaws_foreignMode');
@@ -111,28 +117,52 @@
   // 日本民法（債權編）／德國勞動法規／瑞士 OR 勞動契約：對照說明（編者自撰）＋原文連結；
   // 全文試譯尚未逐條收錄者明示，不冒充官方譯文。
   const DE_LABOR_LAWS = { KSchG: ['Kündigungsschutzgesetz（解僱保護法）', 'kschg'], ArbZG: ['Arbeitszeitgesetz（工作時間法）', 'arbzg'], BUrlG: ['Bundesurlaubsgesetz（聯邦休假法）', 'burlg'], MiLoG: ['Mindestlohngesetz（最低工資法）', 'milog'], MuSchG: ['Mutterschutzgesetz（母性保護法）', 'muschg'], EntgFG: ['Entgeltfortzahlungsgesetz（工資續付法）', 'entgfg'], BGB: ['Bürgerliches Gesetzbuch（德國民法典）', 'bgb'] };
-  function linkEntryHTML(e) {
+  const JP_LAW_IDS = { JP_CIVIL: ['日本民法', '129AC0000000089'], JP_CONTRACT: ['日本勞動契約法', '419AC0000000128'], JP_TRIBUNAL: ['日本勞動審判法', '416AC0000000045'] };
+  function coreEntryHTML(e, m) {
     return e.r.map((r) => {
-      let label, url, srcName;
-      if (e.s === 'JP_CIVIL') {
-        label = `日本民法 第${esc(r)}条`;
-        url = `https://laws.e-gov.go.jp/law/129AC0000000089#Mp-At_${encodeURIComponent(r)}`;
+      let label, url, srcName, lang = 'ja', core = null;
+      if (JP_LAW_IDS[e.s]) {
+        label = `${JP_LAW_IDS[e.s][0]} 第${esc(r)}条`;
+        url = `https://laws.e-gov.go.jp/law/${JP_LAW_IDS[e.s][1]}#Mp-At_${encodeURIComponent(r)}`;
         srcName = '日本 e-Gov 法令檢索';
+        core = CORE && CORE[e.s] && CORE[e.s][r];
+      } else if (e.s === 'KR') {
+        label = `韓國勤勞基準法 第${esc(r)}條`;
+        url = `https://www.law.go.kr/법령/근로기준법/제${encodeURIComponent(r)}조`;
+        srcName = '韓國國家法令資訊中心';
+        lang = 'ko';
+        core = CORE && CORE.KR && CORE.KR[r];
       } else if (e.s === 'DE_LABOR') {
         const [law, num] = String(r).split(':');
         const conf = DE_LABOR_LAWS[law] || [law, law.toLowerCase()];
         label = `${esc(law)} § ${esc(num)}`;
         url = `https://www.gesetze-im-internet.de/${conf[1]}/__${encodeURIComponent(num)}.html`;
         srcName = '德國聯邦司法部 Gesetze im Internet';
-      } else { // CH_LABOR OR
+        lang = 'de';
+        core = CORE && CORE.DE_LABOR && CORE.DE_LABOR[r];
+        if (!core && law === 'BGB' && FULL && FULL.bgb[num]) core = FULL.bgb[num];
+      } else {
         const num = String(r).split(':')[1] || r;
         label = `OR Art. ${esc(num)}`;
         url = `https://www.fedlex.admin.ch/eli/cc/27/317_321_377/de#art_${encodeURIComponent(String(num).toLowerCase())}`;
         srcName = '瑞士聯邦法規 Fedlex';
+        lang = 'de';
+        const orig = CH && CH.OR && CH.OR[String(num).toLowerCase()];
+        const zh = (CORE && CORE.CH_LABOR && CORE.CH_LABOR[num] && CORE.CH_LABOR[num].z) || (orig && orig.z);
+        core = orig ? { t: orig.t, p: orig.p, z: zh } : null;
       }
-      return `<div class="fx-art"><div class="fx-h"><span class="fx-no">${label}</span>
-        <a class="fx-src" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(srcName)}">原文 ↗</a></div>
-        <div class="fx-nozh">（本條全文試譯尚未收錄；對照說明為編者自撰，條文內容請點原文連結核對）</div></div>`;
+      const head = `<div class="fx-h"><span class="fx-no">${label}</span>${core && core.t ? ` <span class="fx-ti" lang="${lang}">${esc(core.t)}</span>` : ''}
+        <a class="fx-src" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(srcName)}">原文 ↗</a></div>`;
+      if (!core || !core.p) return `<div class="fx-art">${head}<div class="fx-nozh">（本條原文與自動翻譯尚未收錄；對照說明為編者自撰，請點原文連結核對）</div></div>`;
+      const rows = core.p.map((orig, i) => {
+        const z = core.z ? core.z[i] : '';
+        const oH = `<div class="fx-de" lang="${lang}">${esc(orig)}</div>`;
+        const zH = z ? `<div class="fx-zh">${esc(z)}</div>` : '';
+        if (m === 'jp' || m === 'de') return oH;
+        if (m === 'zh') return zH || oH;
+        return `<div class="fx-pair">${oH}${zH}</div>`;
+      }).join('');
+      return `<div class="fx-art">${head}${rows}<div class="fx-nozh">譯文為自動翻譯（編者試譯），非官方譯本，以原文為準。</div></div>`;
     }).join('');
   }
   async function laborPanelHTML(lid, aid, title) {
@@ -141,18 +171,21 @@
     const m = mode(lid);
     const wrap = (inner) => `<div class="fx-panel" data-fx-lid="${esc(lid)}" data-fx-aid="${esc(aid)}" data-fx-title="${esc(title || '')}">${inner}</div>`;
     const head = `<div class="fx-top">
-      <div class="fx-title">比較法：日本${esc((LABOR_LAWS[lid]||[])[0]||'労働基準法')}・德國勞動法規・瑞士 OR 勞動契約</div>
+      <div class="fx-title">比較法：日本勞動法・德國勞動法規・瑞士 OR 勞動契約・韓國勤勞基準法</div>
       <div class="seg-group fx-mode" role="group" aria-label="日本法顯示語言">
-        ${[['both', '日中對照'], ['jp', '日'], ['zh', '中']].map(([v, l]) => `<button class="seg-btn${m === v ? ' active' : ''}" data-fx-mode="${v}">${l}</button>`).join('')}
+        ${[['both', '原文與譯文對照'], ['zh', '只顯示翻譯'], ['jp', '只顯示原文']].map(([v, l]) => `<button class="seg-btn${m === v ? ' active' : ''}" data-fx-mode="${v}">${l}</button>`).join('')}
       </div></div>`;
     const jump = `<div class="fx-jump"><label>查閱</label><select class="fx-jump-sys select-input"><option value="JP">日本 第…条</option></select><input type="text" class="fx-jump-in" placeholder="如 20、32之2" inputmode="text"><button class="btn-secondary fx-jump-go">查看</button><div class="fx-jump-out"></div></div>`;
     if (!list.length) return wrap(head + '<div class="empty-hint">本條目前沒有整理比較法對照。<br>可於下方輸入條號直接查閱日本法。</div>' + jump);
-    if (list.some((e) => e.s === 'JP' || e.s === 'KR') && !(await loadJK())) return wrap(head + '<div class="empty-hint">比較法資料載入失敗，請檢查網路或重新整理。</div>');
+    if (list.some((e) => e.s === 'JP') && !(await loadJK())) return wrap(head + '<div class="empty-hint">比較法資料載入失敗，請檢查網路或重新整理。</div>');
+    await loadCore();
+    if (list.some((e) => e.s === 'CH_LABOR')) await loadCH();
+    if (list.some((e) => e.s === 'DE_LABOR' && e.r.some((r) => String(r).startsWith('BGB:')))) await loadFull();
     const rel = (LMAP && LMAP.rel) || {};
-    const sysName = { JP: '🇯🇵 日本' + ((LABOR_LAWS[lid]||[])[0]||'労働基準法'), DE_LABOR: '🇩🇪 德國勞動法規', CH_LABOR: '🇨🇭 瑞士債務法（勞動契約）' };
+    const sysName = { JP: '日本' + ((LABOR_LAWS[lid]||[])[0]||'労働基準法'), JP_CONTRACT: '日本勞動契約法', JP_TRIBUNAL: '日本勞動審判法', DE_LABOR: '德國勞動法規', CH_LABOR: '瑞士債務法（勞動契約）', KR: '韓國勤勞基準法' };
     const body = list.map((e) => {
-      const refs = e.s === 'JP' ? e.r.map((k) => jpHTML(k, m, e.pi && e.pi[k], e.law === 'union' ? 'labor_union' : lid)).join('') : linkEntryHTML(e);
-      const nums = e.s === 'JP' ? e.r.map((k) => esc(jpNum(k))).join('、') : e.r.map((k) => esc(String(k).replace(':', ' § '))).join('、');
+      const refs = e.s === 'JP' ? e.r.map((k) => jpHTML(k, m, e.pi && e.pi[k], e.law === 'union' ? 'labor_union' : lid)).join('') : coreEntryHTML(e, m);
+      const nums = e.s === 'JP' ? e.r.map((k) => esc(jpNum(k))).join('、') : e.s.startsWith('JP_') || e.s === 'KR' ? e.r.map((k) => '第' + esc(k) + '條').join('、') : e.r.map((k) => esc(String(k).replace(':', ' § '))).join('、');
       return `<section class="fx-entry">
         <div class="fx-meta"><span class="fx-rel rel-${esc(e.rel)}">${esc(rel[e.rel] || e.rel)}</span>
           <span class="fx-sys">${sysName[e.s] || esc(e.s)}　${nums}</span></div>
@@ -161,7 +194,7 @@
         ${refs}
       </section>`;
     }).join('');
-    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。中文皆為編者試譯／對照說明，僅供學習參考，以各國官方原文為準。</div>`);
+    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文為自動翻譯（編者試譯），非官方譯本；對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
   }
 
   function bgbHTML(k, m) {
@@ -217,7 +250,7 @@
     const head = `<div class="fx-top">
       <div class="fx-title">比較法：德國民法（BGB）・瑞士債務法（OR）・日本民法（債權編）</div>
       <div class="seg-group fx-mode" role="group" aria-label="語言">
-        ${[['both', '雙語'], ['de', 'DE'], ['zh', '中']].map(([v, l]) => `<button class="seg-btn${m === v ? ' active' : ''}" data-fx-mode="${v}">${l}</button>`).join('')}
+        ${[['both', '原文與譯文對照'], ['zh', '只顯示翻譯'], ['de', '只顯示原文']].map(([v, l]) => `<button class="seg-btn${m === v ? ' active' : ''}" data-fx-mode="${v}">${l}</button>`).join('')}
       </div></div>`;
     if (!list.length) {
       return wrap(head + `<div class="empty-hint">本條目前沒有整理比較法對照。<br>可於下方輸入條號直接查閱德國或瑞士法原文。</div>` + jumpHTML());
@@ -225,10 +258,11 @@
     const needCH = list.some((e) => e.s === 'OR' || e.s === 'ZGB');
     const [full, ch] = await Promise.all([list.some((e) => e.s === 'BGB') ? loadFull() : Promise.resolve(FULL || true), needCH ? loadCH() : Promise.resolve(CH || true)]);
     if (!full || !ch) return wrap(head + '<div class="empty-hint">比較法資料載入失敗，請檢查網路或重新整理。</div>');
+    if (list.some((e) => e.s === 'JP_CIVIL')) await loadCore();
     const rel = (MAP && MAP.rel) || {};
     const sysName = { BGB: '🇩🇪 德國民法', OR: '🇨🇭 瑞士債務法', ZGB: '🇨🇭 瑞士民法', JP_CIVIL: '🇯🇵 日本民法（債權編）' };
     const body = list.map((e) => {
-      const refs = e.s === 'BGB' ? e.r.map((k) => bgbHTML(k, m)).join('') : e.s === 'JP_CIVIL' ? linkEntryHTML(e) : e.r.map((r) => swissHTML(e.s, r, m)).join('');
+      const refs = e.s === 'BGB' ? e.r.map((k) => bgbHTML(k, m)).join('') : e.s === 'JP_CIVIL' ? coreEntryHTML(e, m) : e.r.map((r) => swissHTML(e.s, r, m)).join('');
       const nums = e.s === 'BGB' ? e.r.map((k) => '§ ' + esc(k)).join('、') : e.s === 'JP_CIVIL' ? e.r.map((k) => '第' + esc(k) + '条').join('、') : e.r.map(esc).join('、');
       return `<section class="fx-entry">
         <div class="fx-meta"><span class="fx-rel rel-${esc(e.rel)}">${esc(rel[e.rel] || e.rel)}</span>
@@ -238,7 +272,7 @@
       </section>`;
     }).join('');
     const st = (k, d) => d && d.src && d.src[k] && d.src[k].stand ? `（${esc(d.src[k].stand)}）` : '';
-    return wrap(head + body + jumpHTML() + `<div class="fx-foot">BGB 德文原文取自德國聯邦司法部 Gesetze im Internet${st('BGB', FULL)}；OR／ZGB 德文原文取自瑞士聯邦法規 Fedlex${st('OR', CH)}。中文為編者試譯，僅供學習參考，以德文原文為準。</div>`);
+    return wrap(head + body + jumpHTML() + `<div class="fx-foot">BGB 德文原文取自德國聯邦司法部 Gesetze im Internet${st('BGB', FULL)}；OR／ZGB 德文原文取自瑞士聯邦法規 Fedlex${st('OR', CH)}。譯文為自動翻譯（編者試譯），非官方譯本，僅供學習參考，以原文為準。</div>`);
   }
 
   function jumpHTML() {
