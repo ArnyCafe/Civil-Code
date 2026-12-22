@@ -7,7 +7,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm28';
+  const BUILD = 'm29';
   const D = '../data/';
   const CORE = (window.SixLawsShared || {}).EINK_CORE || []; // 與大六法共用 js/core-laws.js，不另複製清單
   const LS = 'sixlaws_mobile_v1';
@@ -22,7 +22,7 @@
   const U = Object.assign({ marks: {}, notes: {}, noteAt: {}, hist: [], ans: {}, wrong: {}, set: {}, highlights: {}, flags: {}, hidden: {}, customArts: {}, customNew: {}, photos: {}, lastRead: null, backup: {}, practice: {}, starOv: {} }, (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } })());
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
   for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice', 'starOv']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
-  U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat' }, U.set);
+  U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat', photoOrig: false }, U.set);
   // 螢光筆六色（2026-12-21 定）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類，
   // 另有一色由使用人自訂（顏色自桌機十色色票其餘六色選、意義自填）。
   // 畫線資料與桌機版同格式：highlights{ "lawId:artId": [{id,start,end,text,color,note,updatedAt}] }，
@@ -774,18 +774,32 @@
       img.src = url;
     });
   }
-  async function addPhotos(k, files) {
+  function readAsDataUrl(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(new Error('圖片讀取失敗'));
+      r.readAsDataURL(file);
+    });
+  }
+  // 照片原圖選項（m29）：orig=true 存原檔（不縮圖，備份檔與本機空間大增）；
+  // 預設壓縮至長邊 1280px JPEG。舊備份無 orig/bytes 欄位視為壓縮圖，相容匯入。
+  async function addPhotos(k, files, orig) {
     let n = 0;
     for (const f of files) {
       if (!f.type.startsWith('image/')) continue;
-      const dataUrl = await compressImage(f);
+      const dataUrl = orig ? await readAsDataUrl(f) : await compressImage(f);
       const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       await photoPut(id, dataUrl);
-      (U.photos[k] = U.photos[k] || []).push({ id, updatedAt: Date.now() });
+      (U.photos[k] = U.photos[k] || []).push({ id, updatedAt: Date.now(), orig: !!orig, bytes: f.size });
       n++;
     }
     if (n) saveNow();
     return n;
+  }
+  function fmtBytes(n) {
+    if (!n) return '';
+    return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
   // ---------------- 螢光筆重點（選字畫線） ----------------
@@ -1002,7 +1016,12 @@
       openSheet(`✎ ${artLabel(lid, a.id)} 筆記`, `
         <div class="pad"><textarea class="note" id="noteTa" placeholder="寫下這條的重點、記憶法…">${esc(U.notes[k] || '')}</textarea></div>
         <div class="pad">
-          <div class="note-photos">${photos.map((ph, i) => `<figure><img data-photo="${esc(ph.id)}" alt="筆記照片"><figcaption><button data-ph-up="${i}" ${i === 0 ? 'disabled' : ''}>↑ 前移</button><button data-ph-del="${esc(ph.id)}">刪除照片</button></figcaption></figure>`).join('') || '<div class="hint" style="padding:0">尚無照片，可拍照或選圖置入筆記（多張，依序顯示）。</div>'}</div>
+          <div class="note-photos">${photos.map((ph, i) => `<figure><img data-photo="${esc(ph.id)}" alt="筆記照片"><figcaption><span class="pill">${ph.orig ? '原圖' : '壓縮'}${ph.bytes ? ' ' + fmtBytes(ph.bytes) : ''}</span><button data-ph-up="${i}" ${i === 0 ? 'disabled' : ''}>↑ 前移</button><button data-ph-del="${esc(ph.id)}">刪除照片</button></figcaption></figure>`).join('') || '<div class="hint" style="padding:0">尚無照片，可拍照或選圖置入筆記（多張，依序顯示）。</div>'}</div>
+          <div class="seg" style="padding:0 0 8px">
+            <button data-photo-mode="zip" class="${U.set.photoOrig ? '' : 'on'}">壓縮（長邊1280，省空間）</button>
+            <button data-photo-mode="orig" class="${U.set.photoOrig ? 'on' : ''}">原圖（不縮圖）</button>
+          </div>
+          <div class="hint" style="padding:0 0 8px">${U.set.photoOrig ? '原圖每張可能數 MB，備份檔會同步變大、匯入較慢，本機儲存空間用量大增。' : '壓縮圖每張約數百 KB，備份檔較小；需要看清細字再選原圖。'}</div>
           <div class="note-photo-btns">
             <label class="btn sec note-file-btn">📷 拍照<input type="file" id="noteCam" accept="image/*" capture="environment" hidden></label>
             <label class="btn sec note-file-btn">🖼 選圖<input type="file" id="notePick" accept="image/*" multiple hidden></label>
@@ -1014,7 +1033,7 @@
         if (!input.files.length) return;
         try {
           const draft = $('#noteTa').value;
-          const n = await addPhotos(k, [...input.files]);
+          const n = await addPhotos(k, [...input.files], U.set.photoOrig);
           toast(n ? `已加入 ${n} 張照片` : '沒有可加入的圖片');
           draw();
           $('#noteTa').value = draft;
@@ -1023,6 +1042,8 @@
       $('#noteCam').onchange = (e) => onFiles(e.target);
       $('#notePick').onchange = (e) => onFiles(e.target);
       $('#sheetBody').onclick = async (e) => {
+        const pm = e.target.closest('[data-photo-mode]');
+        if (pm) { U.set.photoOrig = pm.dataset.photoMode === 'orig'; saveNow(); const draft = $('#noteTa').value; draw(); $('#noteTa').value = draft; return; }
         const up = e.target.closest('[data-ph-up]');
         if (up) {
           const i = +up.dataset.phUp, arr = U.photos[k];
