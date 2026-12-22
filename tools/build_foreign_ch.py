@@ -3,7 +3,7 @@
 
 用法：python3 tools/build_foreign_ch.py [OR.html ZGB.html]
 未給檔案時，經 Fedlex SPARQL 查出今日適用之彙編版本並下載 HTML。
-中文試譯取自 data-src/compare_swiss.py；對照表取自 data-src/compare_foreign.py，
+中文自譯（僅供參考）取自 data-src/compare_swiss.py；對照表取自 data-src/compare_foreign.py，
 並同步更新 data/compare/foreign.json 與 foreign_map.json 的 map 欄（不重抓 BGB）。
 瑞士聯邦法規為公文書，不受著作權保護（URG Art. 5）。
 """
@@ -124,7 +124,7 @@ def main():
     full["src"].update(src)
     jsave(fp, full, "__FOREIGN__")
     jsave(os.path.join(ROOT, "data", "compare", "foreign_map.json"), {"rel": CF.REL_LABEL, "map": amap}, "__FOREIGN_MAP__")
-    print(f"OR {len(data['OR'])} 條、ZGB {len(data['ZGB'])} 條；試譯 {len(CS.ZH)} 條；民法 {len(amap)} 條有對照")
+    print(f"OR {len(data['OR'])} 條、ZGB {len(data['ZGB'])} 條；自譯 {len(CS.ZH)} 條；民法 {len(amap)} 條有對照")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 /**
  * 比較法（範圍：債法與勞動法；既有總則/物權等對照保留）：民法債編 ↔ 德國 BGB／瑞士 OR／日本民法債權編；
  * 勞動基準法等 ↔ 日本労働基準法（日中對照）・德國勞動法規・瑞士 OR 勞動契約（韓國勤勞基準法為既有收錄）。
- * 資料：data/compare/foreign_map.json、labor_map.json（輕量對照表）、foreign.json（BGB 全文＋試譯）、
- * foreign_ch.json（OR・ZGB 全文＋試譯）、labor_jpkr.json，皆按需載入。大六法與小六法共用本模組
- * （小六法以 window.__DATA_BASE__='../data/' 載入）。譯文為編者試譯，原文連結附於每條。
+ * 資料：data/compare/foreign_map.json、labor_map.json（輕量對照表）、foreign.json（BGB 全文＋自譯）、
+ * foreign_ch.json（OR・ZGB 全文＋自譯）、labor_jpkr.json，皆按需載入。大六法與小六法共用本模組
+ * （小六法以 window.__DATA_BASE__='../data/' 載入）。譯文為自譯，僅供參考，原文連結附於每條。
  */
 (function () {
   'use strict';
@@ -102,7 +102,7 @@
         <a class="fx-src" href="${esc(url)}" target="_blank" rel="noopener" title="日本 e-Gov 法令檢索">原文 ↗</a></div>
       ${idx.length < a.p.length ? '<div class="fx-nozh">（節錄）</div>' : ''}
       ${rows}
-      ${!zh && m !== 'jp' ? '<div class="fx-nozh">（本條尚無中文試譯，僅列日文原文）</div>' : ''}
+      ${!zh && m !== 'jp' ? '<div class="fx-nozh">（本條尚無中文自譯，僅列日文原文）</div>' : ''}
     </div>`;
   }
   function krHTML(k) {
@@ -117,7 +117,7 @@
     </div>`;
   }
   // 日本民法（債權編）／德國勞動法規／瑞士 OR 勞動契約：對照說明（編者自撰）＋原文連結；
-  // 全文試譯尚未逐條收錄者明示，不冒充官方譯文。
+  // 全文自譯尚未逐條收錄者明示，不冒充官方譯文。
   const DE_LABOR_LAWS = { KSchG: ['Kündigungsschutzgesetz（解僱保護法）', 'kschg'], ArbZG: ['Arbeitszeitgesetz（工作時間法）', 'arbzg'], BUrlG: ['Bundesurlaubsgesetz（聯邦休假法）', 'burlg'], MiLoG: ['Mindestlohngesetz（最低工資法）', 'milog'], MuSchG: ['Mutterschutzgesetz（母性保護法）', 'muschg'], EntgFG: ['Entgeltfortzahlungsgesetz（工資續付法）', 'entgfg'], TVG: ['Tarifvertragsgesetz（團體協約法）', 'tvg'], BetrVG: ['Betriebsverfassungsgesetz（企業組織法）', 'betrvg'], TzBfG: ['Teilzeit- und Befristungsgesetz（部分工時及定期契約法）', 'tzbfg'], BEEG: ['Bundeselterngeld- und Elternzeitgesetz（育嬰津貼及育嬰假法）', 'beeg'], AGG: ['Allgemeines Gleichbehandlungsgesetz（一般平等待遇法）', 'agg'], ArbSchG: ['Arbeitsschutzgesetz（勞動保護法）', 'arbschg'], ArbGG: ['Arbeitsgerichtsgesetz（勞動法院法）', 'arbgg'], BGB: ['Bürgerliches Gesetzbuch（德國民法典）', 'bgb'] };
   const JP_LAW_IDS = { JP_CIVIL: ['日本民法', '129AC0000000089'], JP_CONTRACT: ['日本勞動契約法', '419AC0000000128'], JP_TRIBUNAL: ['日本勞動審判法', '416AC0000000045'] };
   function coreEntryHTML(e, m) {
@@ -162,7 +162,7 @@
       }
       const head = `<div class="fx-h"><span class="fx-no">${label}</span>${core && core.t ? ` <span class="fx-ti" lang="${lang}">${esc(core.t)}</span>` : ''}
         <a class="fx-src" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(srcName)}">原文 ↗</a></div>`;
-      if (!core || !core.p) return `<div class="fx-art">${head}<div class="fx-nozh">（本條原文與自動翻譯尚未收錄；對照說明為編者自撰，請點原文連結核對）</div></div>`;
+      if (!core || !core.p) return `<div class="fx-art">${head}<div class="fx-nozh">（本條原文與自譯尚未收錄；對照說明為編者自撰，請點原文連結核對）</div></div>`;
       const rows = core.p.map((orig, i) => {
         const z = core.z ? core.z[i] : '';
         const oH = `<div class="fx-de" lang="${lang}">${esc(orig)}</div>`;
@@ -171,7 +171,7 @@
         if (m === 'zh') return zH || oH;
         return `<div class="fx-pair">${oH}${zH}</div>`;
       }).join('');
-      return `<div class="fx-art">${head}${rows}<div class="fx-nozh">${core.zs ? esc(core.zs) : '譯文為自動翻譯（編者試譯），非官方譯本，以原文為準。'}</div></div>`;
+      return `<div class="fx-art">${head}${rows}<div class="fx-nozh">${core.zs ? esc(core.zs) : '譯文為自譯，僅供參考，非官方譯本，以原文為準。'}</div></div>`;
     }).join('');
   }
   async function laborPanelHTML(lid, aid, title) {
@@ -203,7 +203,7 @@
         ${refs}
       </section>`;
     }).join('');
-    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；美國 NLRA 原文取自 Cornell LII 之 U.S. Code（官方文本 OLRC）、德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文原則為自動翻譯（編者試譯），非官方譯本；日本勞動審判法第2、5、11、14、20、22、24之2、28、29條譯文出自司法院中譯外國法規《日本勞動審判法部分條文》星友康譯（2004-2017修正版，全部9條全文收錄，各條附出處），德國勞動法院法第2、12條節錄自司法院中譯外國法規沈冠伶譯。立法院公開資料為法規資源引介與法制局研析，未查得日德勞動法公開全文譯本。對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
+    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；美國 NLRA 原文取自 Cornell LII 之 U.S. Code（官方文本 OLRC）、德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文原則為自譯，僅供參考，非官方譯本；日本勞動審判法第2、5、11、14、20、22、24之2、28、29條譯文出自司法院中譯外國法規《日本勞動審判法部分條文》星友康譯（2004-2017修正版，全部9條全文收錄，各條附出處），德國勞動法院法第2、12條節錄自司法院中譯外國法規沈冠伶譯。立法院公開資料為法規資源引介與法制局研析，未查得日德勞動法公開全文譯本。對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
   }
 
   function bgbHTML(k, m) {
@@ -223,7 +223,7 @@
       <div class="fx-h"><span class="fx-no">BGB § ${esc(k)}</span> <span class="fx-ti" lang="de">${esc(a.t)}</span>
         <a class="fx-src" href="${url}" target="_blank" rel="noopener" title="德國聯邦司法部 Gesetze im Internet">原文 ↗</a></div>
       ${rows}
-      ${!zh && m !== 'de' ? '<div class="fx-nozh">（本條尚無中文試譯，僅列德文原文）</div>' : ''}
+      ${!zh && m !== 'de' ? '<div class="fx-nozh">（本條尚無中文自譯，僅列德文原文）</div>' : ''}
     </div>`;
   }
 
@@ -246,7 +246,7 @@
       <div class="fx-h"><span class="fx-no">${esc(label)}</span> <span class="fx-ti" lang="de">${esc(a.t)}</span>
         <a class="fx-src" href="${esc(base)}#art_${esc(k)}" target="_blank" rel="noopener" title="瑞士聯邦法規 Fedlex">原文 ↗</a></div>
       ${rows}
-      ${!zh && m !== 'de' ? '<div class="fx-nozh">（本條尚無中文試譯，僅列德文原文）</div>' : ''}
+      ${!zh && m !== 'de' ? '<div class="fx-nozh">（本條尚無中文自譯，僅列德文原文）</div>' : ''}
     </div>`;
   }
 
@@ -281,7 +281,7 @@
       </section>`;
     }).join('');
     const st = (k, d) => d && d.src && d.src[k] && d.src[k].stand ? `（${esc(d.src[k].stand)}）` : '';
-    return wrap(head + body + jumpHTML() + `<div class="fx-foot">BGB 德文原文取自德國聯邦司法部 Gesetze im Internet${st('BGB', FULL)}；OR／ZGB 德文原文取自瑞士聯邦法規 Fedlex${st('OR', CH)}。譯文為自動翻譯（編者試譯），非官方譯本，僅供學習參考，以原文為準。</div>`);
+    return wrap(head + body + jumpHTML() + `<div class="fx-foot">BGB 德文原文取自德國聯邦司法部 Gesetze im Internet${st('BGB', FULL)}；OR／ZGB 德文原文取自瑞士聯邦法規 Fedlex${st('OR', CH)}。譯文為自譯，僅供參考，非官方譯本，以原文為準。</div>`);
   }
 
   function jumpHTML() {
