@@ -7,7 +7,9 @@
   const cache = new Map();
   let index = null;
   let caseDates = null; // 案號→裁判日期映射（司法院批次查詢）：{ "sys|court|year|word|num": "CODE,date[,suffix]" }
-  let stars = null; // 使用者「民法裁判重要性總表」：{ cases: {key: {st}}, arts: {artId: [{st, q, c: [字號]}]} }
+  let stars = null;
+  let refCases = null; // 最高法院具有參考價值裁判《值得參考》：{lawId:{artId:[{no,date,cause,t,sys,src}]}}
+  const refFor = (lawId, artId) => (refCases && refCases[lawId] && refCases[lawId][artId]) || []; // 使用者「民法裁判重要性總表」：{ cases: {key: {st}}, arts: {artId: [{st, q, c: [字號]}]} }
   const starRows = (lawId, artId) => (lawId === 'civil' && stars && stars.arts[artId]) || [];
   const caseKey = (s) => { s = String(s || '').replace(/臺/g, '台').replace(/^廢/, '').replace(/渝/, ''); let m = s.match(/(\d+)年度?([^\d字]+?)字第(\d+)號/); if (m) return m[1] + m[2] + m[3]; m = s.match(/^(\d+)([台渝滬]?[上抗再聲簡非大]+)(\d+)/); return m ? m[1] + m[2] + m[3] : ''; };
   const starBadge = (lawId, no) => { if (lawId !== 'civil' || !stars) return ''; const c = stars.cases[caseKey(no)]; return c ? `<span class="bk-star" title="閱讀優先序（使用者總表）">${'★'.repeat(c.st)}</span>` : ''; };
@@ -38,7 +40,8 @@
   async function loadLaw(lawId) {
     await loadIndex();
     await loadCaseDates();
-    if (!index.laws[lawId]) return null;
+    if (!refCases) refCases = (await load('./data/book/ref-cases.json', '__REF_CASES__')) || {};
+    if (!index.laws[lawId]) { if (!cache.has(lawId)) cache.set(lawId, {}); return cache.get(lawId); }
     if (cache.has(lawId)) return cache.get(lawId);
     const d = (await load(`./data/book/${lawId}.json`, '__BOOK__', lawId)) || {};
     if (lawId === 'civil') {
@@ -99,9 +102,10 @@
 
   function countFor(lawId, artId) {
     const e = entry(lawId, artId);
-    if (!e) return starRows(lawId, artId).length;
+    const rc = refFor(lawId, artId).length;
+    if (!e) return starRows(lawId, artId).length + rc;
     const d = deduped(e);
-    return (e.ref || []).length + d.notes.length + d.fk.length + starRows(lawId, artId).length;
+    return (e.ref || []).length + d.notes.length + d.fk.length + starRows(lawId, artId).length + rc;
   }
 
   // Keyword filter inside a (possibly 200+ item) panel.
@@ -292,7 +296,8 @@
   function panelHTML(lawId, artId) {
     const e = entry(lawId, artId);
     const sr = starRows(lawId, artId);
-    if (!e && !sr.length) return '<div class="empty-hint" style="padding:10px;">本條無資料。</div>';
+    const rcs = refFor(lawId, artId);
+    if (!e && !sr.length && !rcs.length) return '<div class="empty-hint" style="padding:10px;">本條無資料。</div>';
     let h = '<div class="bk-panel">';
     if (sr.length) {
       // 本條所屬分段（每 20 條）之主題與核心問題
@@ -308,8 +313,8 @@
       if (rd.length) h += '<ul class="bk-stars bk-reads">' + rd.map((x) =>
         `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div></li>`).join('') + '</ul>';
     }
-    if (!e) return h + '<div class="bk-foot">星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。</div></div>';
-    const dd = deduped(e);
+    if (!e && !rcs.length) return h + '<div class="bk-foot">星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。</div></div>';
+    const dd = deduped(e || {});
     const totalItems = dd.notes.length + dd.fk.length;
     if (totalItems > 12) {
       h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則中篩選關鍵字或字號" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
@@ -347,6 +352,15 @@
     };
     for (const n of dd.notes) { const g = noteGroup(n); addItem(g, noteItem(n, g === '判例' || n._prec), n.srcs || (n.src ? [n.src] : []), n._prec); }
     for (const x of dd.fk) { const g = fkGroup(x); addItem(g, fkItem(x, g === '判例' || x._prec), [x.no], x._prec); }
+    // 《值得參考》：最高法院具有參考價值裁判，去重（同案號已在判解者只加標籤不重複列）
+    const seenCase = new Set([...dd.notes.map((n) => caseKey(n.src)), ...dd.fk.map((x) => caseKey(x.no))].filter(Boolean));
+    for (const r of rcs) {
+      const badge = r.court === '高等法院' ? '<span class="bk-refcase bk-refcase-hc" title="高等法院具參考價值裁判">《高院值得參考》</span>' : '<span class="bk-refcase" title="最高法院／最高行政法院具有參考價值之裁判">《值得參考》</span>';
+      if (seenCase.has(caseKey(r.no))) continue;
+      const kind = /台抗|台聲|台簡抗/.test(r.no) ? '裁定' : '判決';
+      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${caseLink(lawId, r.no + (r.date ? ' ' + r.date : ''))}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
+      addItem(kind, html, [r.no], false);
+    }
     const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
       || (a.meta.place - b.meta.place) || a.meta.placeName.localeCompare(b.meta.placeName, 'zh-Hant')
       || (b.meta.num - a.meta.num) || (a.seq - b.seq);
@@ -355,7 +369,7 @@
     const shizi = groups.get('釋字'); if (shizi) shizi.sort((a, b) => (interpNo(a) - interpNo(b)) || (a.seq - b.seq));
     const xianpan = groups.get('憲判');
     if (xianpan) xianpan.sort((a, b) => { const k = (x) => { const m = String((x.labels || []).join(' ')).match(/([零〇一二三四五六七八九\d]+)年憲判字第([零〇一二三四五六七八九\d]+)號/); return m ? cnNum(m[1]) * 1000 + cnNum(m[2]) : 0; }; return k(a) - k(b) || a.seq - b.seq; });
-    const hasRef = !!(e.ref && e.ref.length);
+    const hasRef = !!(e && e.ref && e.ref.length);
     const showNames = groups.size + (hasRef ? 1 : 0) > 1;
     if (hasRef) {
       if (showNames) h += '<div class="fk-kind">【參照條文】</div>';
@@ -367,7 +381,7 @@
       if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
       h += '<ol class="bk-notes fk-list">' + xs.map((x) => x.html).join('') + '</ol>';
     }
-    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
+    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）；《值得參考》為最高法院具有參考價值之裁判要旨（民事／刑事專區），點案號看司法院全文。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
     return h;
   }
 

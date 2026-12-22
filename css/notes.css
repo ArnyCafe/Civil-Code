@@ -390,3 +390,6 @@
 .ref-tts-bar select{padding:3px 6px;border:1px solid var(--border,#ccc);border-radius:6px;background:inherit;color:inherit;font:inherit}
 .ref-tts-sel{position:fixed;z-index:1202;padding:5px 10px;border:1px solid var(--border,#ccc);border-radius:999px;background:var(--bg-card,#fff);color:var(--text,#222);box-shadow:0 4px 16px rgba(0,0,0,.2);cursor:pointer;font-size:13px}
 .ref-tts-reading{outline:2px solid #f59e0b;outline-offset:2px}
+.bk-refcase{display:inline-block;margin:0 4px;padding:0 5px;font-size:10.5px;font-weight:700;border:1px solid #b45309;border-radius:3px;color:#b45309;background:#fef3c7;vertical-align:1px;white-space:nowrap}
+.bk-cause{margin-left:6px;font-size:12px;opacity:.75}
+.bk-refcase-hc{border-color:#0f766e;color:#0f766e;background:#ccfbf1}
