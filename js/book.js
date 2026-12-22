@@ -357,11 +357,11 @@
     for (const r of rcs) {
       const badge = r.court === '高等法院' ? '<span class="bk-refcase bk-refcase-hc" title="高等法院具參考價值裁判">《高院值得參考》</span>' : '<span class="bk-refcase" title="最高法院／最高行政法院具有參考價值之裁判">《值得參考》</span>';
       if (seenCase.has(caseKey(r.no))) continue;
-      const kind = /台抗|台聲|台簡抗/.test(r.no) ? '裁定' : '判決';
+      const kind = /抗字|聲字|偵抗|少抗|毒抗|侵聲|聲全|提字|台抗|台聲|台簡抗/.test(r.no) ? '裁定' : '判決';
       const noHtml = r.srcMissing ? `${esc(r.no)}<span class="bk-cause">（未能尋獲判決）</span>`
         : /^https?:/.test(r.src || '') ? `<a class="bk-case-link" href="${esc(r.src)}" target="_blank" rel="noopener" title="司法院裁判書系統・判決全文">${esc(r.no)}</a>`
         : caseLink(lawId, r.no + (r.date ? ' ' + r.date : ''));
-      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
+      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
       addItem(kind, html, [r.no], false);
     }
     const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
