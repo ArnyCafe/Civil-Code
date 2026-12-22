@@ -97,6 +97,7 @@
   }
   function search(data, { kw, y1, y2, type, cat }) {
     const words = String(kw || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const seen = new Set();
     return data.e.filter((e) => {
       if (!firstKeepOk(data, e)) return false;
       if (!inLaborScope(data, e)) return false;
@@ -110,6 +111,11 @@
         if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
+    }).filter((e) => { // 同案號同條分段重複命中只留一筆（與條文面板筆數一致）
+      if (e[0] === 5) return true;
+      const dk = e[0] + '|' + String(e[3] || '').replace(/\s/g, '') + '|' + e[5] + '|' + e[6];
+      if (seen.has(dk)) return false;
+      seen.add(dk); return true;
     });
   }
   const fixNo = (no) => (({ '117年台抗字第145號': '27年渝抗字第145號', '104年度台抗字第2429號': '104年度台上字第2429號', '44年台上字第7002號': '44年台上字第702號', '58年台上字第107197號': '58年台上字第1071號', '63年台上字第965013號': '63年台上字第965號', '68年台上字第268695號': '68年台上字第2686號', '94年度台上字第0號': '94年度台上字第652號', '97年度台上字第17433號': '97年度台上字第2593號', '台中高分院九三勞簡上四': '台中地院93年度勞簡上字第4號', '台北地院九三勞上三一': '高院93年度勞上字第31號' })[String(no || '').replace(/\s+/g, '')] || String(no || '')).replace(/^最高法院?(?=\d+年(?:度)?台)/, '').replace(/^最高(?=[零〇一二三四五六七八九\d]+台)/, '');
@@ -184,7 +190,7 @@
         : (e[8] && e[8].length > e[4].length ? e[8] : e[4]);
       return `<div class="ir-hit" data-ir-i="${i}">
             <div class="ir-hit-head" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}" title="${isExam && !e[7] ? '跳到相關條文' : '跳到所屬條文並開啟面板'}">
-            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 釋字','🏛️ 大法庭','⚖ 裁決','📝 考題'][e[0]] || '判決'}</span>
+            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 憲釋','🏛️ 大法庭','⚖ 裁決','📝 考題'][e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(isExam ? e[4] + ' ' + e[3] : fixNo(e[3]))}</span>
             <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>${rel}
