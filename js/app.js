@@ -1070,7 +1070,7 @@
       }
       app.currentVirtualId = part ? lawId : null;
       navListPush('sixlaws_recentLaws', lawId, 6);
-      if ((baseId === 'civil' || baseId === 'labor_std' || baseId === 'labor_union' || baseId === 'coll_agree') && window.SixLawsForeign) await SixLawsForeign.loadMap(baseId);
+      if ((baseId === 'civil' || baseId === 'labor_std' || baseId === 'labor_union' || baseId === 'coll_agree' || baseId === 'labor_disp' || baseId === 'labor_inc') && window.SixLawsForeign) await SixLawsForeign.loadMap(baseId);
       if (window.SixLawsBook) await SixLawsBook.loadLaw(baseId);
       if (window.SixLawsExams) SixLawsExams.loadBylaw().catch(() => {});
       if (window.SixLawsInterp) {
@@ -2140,7 +2140,7 @@
     try {
       const jobs = [];
       if (window.SixLawsBook) jobs.push(SixLawsBook.loadLaw(lawId));
-      if (window.SixLawsForeign && (lawId === 'civil' || lawId === 'labor_std' || lawId === 'labor_union' || lawId === 'coll_agree')) jobs.push(SixLawsForeign.loadMap(lawId));
+      if (window.SixLawsForeign && (lawId === 'civil' || lawId === 'labor_std' || lawId === 'labor_union' || lawId === 'coll_agree' || lawId === 'labor_disp' || lawId === 'labor_inc')) jobs.push(SixLawsForeign.loadMap(lawId));
       if (window.SixLawsInterp && INTERP_LAWS.has(lawId)) jobs.push(SixLawsInterp.load(lawId));
       if (window.SixLawsInterp && (app.lawMap.get(lawId) || {}).regs) jobs.push(SixLawsInterp.loadRegs(lawId));
       if (window.SixLawsExams) jobs.push(SixLawsExams.loadRefs());

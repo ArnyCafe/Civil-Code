@@ -11,7 +11,7 @@
   const DB = window.__DATA_BASE__ || './data/';
   const LAW = 'civil';
   const LABOR = 'labor_std';
-  const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'], labor_inc: ['労働審判法','jp_tribunal','JP_TRIBUNAL'] };
+  const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'], labor_inc: ['労働審判法','jp_tribunal','JP_TRIBUNAL'], labor_disp: ['労働組合法','jp_union','JP_UNION'] };
   let MAP = null, FULL = null, fullP = null, mapP = null, CH = null, chP = null;
   let LMAP = null, lmapP = null, JK = null, jkP = null, CORE = null, coreP = null;
 
@@ -62,12 +62,13 @@
     if (lid === 'labor_union') return (LMAP && LMAP.union && LMAP.union[aid]) || [];
     if (lid === 'coll_agree') return (LMAP && LMAP.coll && LMAP.coll[aid]) || [];
     if (lid === 'labor_inc') return (LMAP && LMAP.inc && LMAP.inc[aid]) || [];
+    if (lid === 'labor_disp') return (LMAP && LMAP.disp && LMAP.disp[aid]) || [];
     return (MAP && lid === LAW && MAP.map[aid]) || [];
   }
   function countFor(lid, aid) { return entries(lid, aid).length; }
   function flagFor(lid, aid) {
     const s = new Set(entries(lid, aid).map((e) => e.s));
-    return (s.has('BGB') || s.has('DE_LABOR') ? '🇩🇪' : '') + (s.has('OR') || s.has('ZGB') || s.has('CH_LABOR') ? '🇨🇭' : '') + (s.has('JP') || s.has('JP_CIVIL') || s.has('JP_CONTRACT') || s.has('JP_TRIBUNAL') ? '🇯🇵' : '') + (s.has('KR') ? '🇰🇷' : '');
+    return (s.has('BGB') || s.has('DE_LABOR') ? '🇩🇪' : '') + (s.has('OR') || s.has('ZGB') || s.has('CH_LABOR') ? '🇨🇭' : '') + (s.has('JP') || s.has('JP_CIVIL') || s.has('JP_CONTRACT') || s.has('JP_TRIBUNAL') ? '🇯🇵' : '') + (s.has('KR') ? '🇰🇷' : '') + (s.has('US_NLRA') ? '🇺🇸' : '');
   }
 
   const modeKey = (lid) => (LABOR_LAWS[lid] ? 'sixlaws_foreignModeLabor' : 'sixlaws_foreignMode');
@@ -132,6 +133,13 @@
         srcName = '韓國國家法令資訊中心';
         lang = 'ko';
         core = CORE && CORE.KR && CORE.KR[r];
+      } else if (e.s === 'US_NLRA') {
+        const sec = r.startsWith('10') ? '160' : '158';
+        label = `NLRA §${esc(r.replace(/^(\d+)([a-z])(\d*)$/, '$1($2)$3'))}（29 U.S.C. §${sec}）`;
+        url = `https://www.law.cornell.edu/uscode/text/29/${sec}`;
+        srcName = 'Cornell LII（U.S. Code；官方文本見 OLRC uscode.house.gov）';
+        lang = 'en';
+        core = CORE && CORE.US_NLRA && CORE.US_NLRA[r];
       } else if (e.s === 'DE_LABOR') {
         const [law, num] = String(r).split(':');
         const conf = DE_LABOR_LAWS[law] || [law, law.toLowerCase()];
@@ -171,7 +179,7 @@
     const m = mode(lid);
     const wrap = (inner) => `<div class="fx-panel" data-fx-lid="${esc(lid)}" data-fx-aid="${esc(aid)}" data-fx-title="${esc(title || '')}">${inner}</div>`;
     const head = `<div class="fx-top">
-      <div class="fx-title">比較法：日本勞動法・德國勞動法規・瑞士 OR 勞動契約・韓國勤勞基準法</div>
+      <div class="fx-title">比較法：日本勞動法・美國 NLRA・德國勞動法規・瑞士 OR 勞動契約・韓國勤勞基準法</div>
       <div class="seg-group fx-mode" role="group" aria-label="日本法顯示語言">
         ${[['both', '原文與譯文對照'], ['zh', '只顯示翻譯'], ['jp', '只顯示原文']].map(([v, l]) => `<button class="seg-btn${m === v ? ' active' : ''}" data-fx-mode="${v}">${l}</button>`).join('')}
       </div></div>`;
@@ -182,10 +190,10 @@
     if (list.some((e) => e.s === 'CH_LABOR')) await loadCH();
     if (list.some((e) => e.s === 'DE_LABOR' && e.r.some((r) => String(r).startsWith('BGB:')))) await loadFull();
     const rel = (LMAP && LMAP.rel) || {};
-    const sysName = { JP: '日本' + ((LABOR_LAWS[lid]||[])[0]||'労働基準法'), JP_CONTRACT: '日本勞動契約法', JP_TRIBUNAL: '日本勞動審判法', DE_LABOR: '德國勞動法規', CH_LABOR: '瑞士債務法（勞動契約）', KR: '韓國勤勞基準法' };
+    const sysName = { JP: '日本' + ((LABOR_LAWS[lid]||[])[0]||'労働基準法'), JP_CONTRACT: '日本勞動契約法', JP_TRIBUNAL: '日本勞動審判法', DE_LABOR: '德國勞動法規', CH_LABOR: '瑞士債務法（勞動契約）', KR: '韓國勤勞基準法', US_NLRA: '🇺🇸 美國 NLRA（不當勞動行為）' };
     const body = list.map((e) => {
       const refs = e.s === 'JP' ? e.r.map((k) => jpHTML(k, m, e.pi && e.pi[k], e.law === 'union' ? 'labor_union' : lid)).join('') : coreEntryHTML(e, m);
-      const nums = e.s === 'JP' ? e.r.map((k) => esc(jpNum(k))).join('、') : e.s.startsWith('JP_') || e.s === 'KR' ? e.r.map((k) => '第' + esc(k) + '條').join('、') : e.r.map((k) => esc(String(k).replace(':', ' § '))).join('、');
+      const nums = e.s === 'JP' ? e.r.map((k) => esc(jpNum(k))).join('、') : e.s === 'US_NLRA' ? e.r.map((k) => '§' + esc(k.replace(/^(\d+)([a-z])(\d*)$/, '$1($2)$3'))).join('、') : e.s.startsWith('JP_') || e.s === 'KR' ? e.r.map((k) => '第' + esc(k) + '條').join('、') : e.r.map((k) => esc(String(k).replace(':', ' § '))).join('、');
       return `<section class="fx-entry">
         <div class="fx-meta"><span class="fx-rel rel-${esc(e.rel)}">${esc(rel[e.rel] || e.rel)}</span>
           <span class="fx-sys">${sysName[e.s] || esc(e.s)}　${nums}</span></div>
@@ -194,7 +202,7 @@
         ${refs}
       </section>`;
     }).join('');
-    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文為自動翻譯（編者試譯），非官方譯本；對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
+    return wrap(head + body + jump + `<div class="fx-foot">日文原文取自日本 e-Gov 法令檢索${JK && JK.src.JP ? `（${esc(JK.src.JP.stand)}）` : ''}；美國 NLRA 原文取自 Cornell LII 之 U.S. Code（官方文本 OLRC）、德國原文取自 Gesetze im Internet、瑞士原文取自 Fedlex（點各條「原文」連結）。譯文為自動翻譯（編者試譯），非官方譯本；對照說明為編者自撰，僅供學習參考，以各國官方原文為準。</div>`);
   }
 
   function bgbHTML(k, m) {
