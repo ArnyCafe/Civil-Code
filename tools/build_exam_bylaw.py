@@ -125,7 +125,7 @@ def mentioned(text, names):
 def pick(res, top_n, ratio):
     if not res: return []
     s0 = res[0][0]
-    if s0 < 12: return []
+    if s0 < 12: return [res[0][1]]  # 稽核修復：每題至少掛一條，低分仍取最高分推定
     out = [res[0][1]]
     for s, k in res[1:top_n]:
         if s >= s0 * ratio: out.append(k)
