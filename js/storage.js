@@ -42,6 +42,9 @@
       userTerms: {},      // { "名詞": { def, updatedAt } } 自訂名詞解釋
       examMarks: {},      // { "113-1-0201#5": { pick, star, note, updatedAt } } 律師考題作答紀錄、標記與筆記
       mastered: {},       // { "lawId:artId": { updatedAt } } 背誦模式「✓ 已熟記」
+      userCases: {},      // { "lawId:artId": [ { id,title,summary,url,date,source,updatedAt } ] } 我的收藏判決
+      pendingCases: [],   // 站方待收清單 [ { id,title,url,date,arts,updatedAt } ]
+      noteKeywords: {},   // { "lawId:artId": { words:[], updatedAt } } 筆記關鍵字（可手動增刪）
       tombstones: {},     // { itemId: deletedAt } 讓刪除也能跨裝置同步
       settings: { ...DEFAULT_SETTINGS }
     };
@@ -67,6 +70,9 @@
       userTerms: isObj(raw.userTerms) ? raw.userTerms : {},
       examMarks: isObj(raw.examMarks) ? raw.examMarks : {},
       mastered: isObj(raw.mastered) ? raw.mastered : {},
+      userCases: isObj(raw.userCases) ? raw.userCases : {},
+      pendingCases: Array.isArray(raw.pendingCases) ? raw.pendingCases : [],
+      noteKeywords: isObj(raw.noteKeywords) ? raw.noteKeywords : {},
       tombstones: isObj(raw.tombstones) ? raw.tombstones : {},
       settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) }
     };
@@ -141,25 +147,47 @@
   let state = createEmptyData();
   let saveTimer = null;
   let localSyncAvailable = false;
+  let idbOk = false;
 
+  // localStorage 只存設定與最後位置（小資料）；主資料以 IndexedDB 為主存。
+  // 舊版 localStorage 存整包 userData：遷移時取 IDB/LS 較新者寫入 IDB，
+  // 確認寫入成功後才把 LS 縮小，遷移不遺失；IDB 不可用時保留整包 LS 退路。
+  function smallLS() {
+    return { _small: 1, version: 1, updatedAt: state.updatedAt, settings: state.settings };
+  }
   async function init() {
+    if (navigator.storage && navigator.storage.persist) {
+      try { navigator.storage.persist(); } catch (_) {}
+    }
     const [fromIdb, fromLs] = await Promise.all([idbGet(DATA_KEY), Promise.resolve(lsGet())]);
-    if (fromIdb && fromLs) {
-      state = normalizeData((fromIdb.updatedAt || 0) >= (fromLs.updatedAt || 0) ? fromIdb : fromLs);
+    const lsFull = fromLs && !fromLs._small ? fromLs : null;
+    if (fromIdb && lsFull) {
+      state = normalizeData((fromIdb.updatedAt || 0) >= (lsFull.updatedAt || 0) ? fromIdb : lsFull);
     } else if (fromIdb) {
       state = normalizeData(fromIdb);
-    } else if (fromLs) {
-      state = normalizeData(fromLs);
+      if (fromLs && fromLs._small && (fromLs.updatedAt || 0) > (state.updatedAt || 0) && fromLs.settings) {
+        state.settings = { ...DEFAULT_SETTINGS, ...fromLs.settings };
+      }
+    } else if (lsFull) {
+      state = normalizeData(lsFull);
     } else {
       state = createEmptyData();
+      if (fromLs && fromLs.settings) state.settings = { ...DEFAULT_SETTINGS, ...fromLs.settings };
     }
+    idbOk = await idbSet(DATA_KEY, state);
+    if (idbOk) lsSet(smallLS());
     return state;
   }
 
   function persistNow() {
     state.updatedAt = Date.now();
-    lsSet(state);
-    idbSet(DATA_KEY, state);
+    const snap = state;
+    return idbSet(DATA_KEY, snap).then((ok) => {
+      idbOk = ok;
+      if (ok) lsSet(smallLS());
+      else lsSet(snap); // IDB 不可用時整包退回 LS，避免遺失
+      return ok;
+    });
   }
 
   function scheduleSave() {
@@ -475,6 +503,27 @@
       if (t && t >= (state.userTerms[term].updatedAt || 0)) delete state.userTerms[term];
     }
 
+    for (const k of new Set([...Object.keys(state.userCases), ...Object.keys(inc.userCases)])) {
+      const byId = new Map((state.userCases[k] || []).map((x) => [x.id, x]));
+      for (const x of (inc.userCases[k] || [])) {
+        const ex = byId.get(x.id);
+        if (!ex || (x.updatedAt || 0) > (ex.updatedAt || 0)) byId.set(x.id, x);
+      }
+      const list = Array.from(byId.values()).filter(alive);
+      if (list.length) state.userCases[k] = list; else delete state.userCases[k];
+    }
+    {
+      const byId = new Map(state.pendingCases.map((x) => [x.id, x]));
+      for (const x of inc.pendingCases) {
+        const ex = byId.get(x.id);
+        if (!ex || (x.updatedAt || 0) > (ex.updatedAt || 0)) byId.set(x.id, x);
+      }
+      state.pendingCases = Array.from(byId.values()).filter(alive);
+    }
+    for (const [k, v] of Object.entries(inc.noteKeywords)) {
+      const ex = state.noteKeywords[k];
+      if (!ex || (v.updatedAt || 0) > (ex.updatedAt || 0)) state.noteKeywords[k] = v;
+    }
     // Merge highlights
     // 以兩邊條號聯集合併，本機獨有的條號也要套用對方傳來的刪除墓碑
     for (const k of new Set([...Object.keys(state.highlights), ...Object.keys(inc.highlights)])) {
@@ -544,12 +593,23 @@
     return ids;
   }
 
-  async function getFullSnapshot() {
+  async function getFullSnapshot(opts = {}) {
     const snap = getSnapshot();
     if (global.SixLawsAttach) {
       snap.attachmentsData = await global.SixLawsAttach.getMany(allAttachmentIds());
+      if (opts.includeAudio === false) {
+        for (const [id, rec] of Object.entries(snap.attachmentsData)) {
+          if (rec && rec.type === 'audio') delete snap.attachmentsData[id];
+        }
+        snap.audioOmitted = true;
+      }
     }
     return snap;
+  }
+  function audioCount() {
+    let n = 0;
+    for (const list of Object.values(state.attachments)) for (const a of list) if (a.type === 'audio') n++;
+    return n;
   }
 
   async function importAttachments(raw) {
@@ -558,10 +618,10 @@
     }
   }
 
-  async function exportJSON() {
+  async function exportJSON(opts = {}) {
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const snap = await getFullSnapshot();
+    const snap = await getFullSnapshot(opts);
     downloadFile(`六法全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
   }
 
@@ -783,6 +843,36 @@
     return state;
   }
 
+  // ---- 我的收藏判決 / 站方待收 / 關鍵字 ----
+  function addUserCase(artKey, item) {
+    if (!state.userCases[artKey]) state.userCases[artKey] = [];
+    const dup = state.userCases[artKey].find((x) => x.url && x.url === item.url && x.title === item.title);
+    if (dup) return dup;
+    const rec = { id: uid(), ...item, updatedAt: Date.now() };
+    state.userCases[artKey].push(rec); persistNow(); return rec;
+  }
+  function removeUserCase(artKey, id) {
+    state.userCases[artKey] = (state.userCases[artKey] || []).filter((x) => x.id !== id);
+    if (!state.userCases[artKey].length) delete state.userCases[artKey];
+    state.tombstones[id] = Date.now(); persistNow();
+  }
+  function addPendingCase(item) {
+    const dup = state.pendingCases.find((x) => x.url && x.url === item.url && x.title === item.title);
+    if (dup) return dup;
+    const rec = { id: uid(), ...item, updatedAt: Date.now() };
+    state.pendingCases.push(rec); persistNow(); return rec;
+  }
+  function removePendingCase(id) {
+    state.pendingCases = state.pendingCases.filter((x) => x.id !== id);
+    state.tombstones[id] = Date.now(); persistNow();
+  }
+  function setNoteKeywords(artKey, words) {
+    const w = [...new Set((words || []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 12);
+    if (!w.length) delete state.noteKeywords[artKey];
+    else state.noteKeywords[artKey] = { words: w, updatedAt: Date.now() };
+    persistNow(); return w;
+  }
+
   global.SixLawsStorage = {
     init,
     get state() { return state; },
@@ -826,6 +916,9 @@
     exportMarkdown,
     exportPrintableHTML,
     checkLocalServer,
-    syncWithLocalServer
+    syncWithLocalServer,
+    addUserCase, removeUserCase, addPendingCase, removePendingCase, setNoteKeywords, audioCount,
+    persistNow,
+    get idbOk() { return idbOk; }
   };
 })(window);
