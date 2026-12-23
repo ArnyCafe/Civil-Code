@@ -1,6 +1,58 @@
 {
- "updatedAt": "2026-12-23 09:00",
+ "updatedAt": "2026-12-23 09:05",
  "sources": [
+  {
+   "id": "judicial",
+   "name": "司法院裁判書",
+   "items": [
+    {
+     "title": "英業達解僱案：模具工程師拒配合改善計畫、拒出差又拒轉調，法院認不能勝任工作解僱合法（臺灣高等法院115年度勞上字第47號）",
+     "date": "2026-09-29",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV,115,勞上,47,20260929,1",
+     "summary": "月薪85,400元模具工程師考績Level 4，拒配合績效改善計畫、專案延誤未記錄、客戶投訴並要求撤換、拒絕出差、拒絕內部轉調。士林地院113年度勞訴字第104號駁回請求，高院上訴駁回：主觀能而不願、客觀未完成工作，構成勞動基準法第11條第5款不能勝任工作；雇主已給改善與轉調機會，符合解僱最後手段性，雙方互信已蕩然。確定與否未查得。",
+     "labor": true,
+     "manual": true,
+     "source": "臺灣高等法院",
+     "category": "司法新聞",
+     "rssDate": "2026-12-23",
+     "edition": "both",
+     "rssOrder": 6,
+     "links": [
+      {
+       "label": "高院115年度勞上字第47號判決",
+       "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV,115,勞上,47,20260929,1"
+      },
+      {
+       "label": "士林地院113年度勞訴字第104號判決",
+       "url": "https://judgment.judicial.gov.tw/FILES/SLDV/113%2c%e5%8b%9e%e8%a8%b4%2c104%2c20250822%2c1.pdf"
+      }
+     ]
+    },
+    {
+     "title": "楊博儒重傷害未遂案：法官應迴避未迴避，二審撤銷發回；更審未到庭潛逃，沒收8萬元保證金（臺灣高等法院臺中分院115年度上訴字第304號）",
+     "date": "2026-05-21",
+     "url": "https://judgment.judicial.gov.tw/FILES/TCHM/115%2c%e4%b8%8a%e8%a8%b4%2c304%2c20260521%2c1.pdf",
+     "summary": "臺中地院114年度訴字第981號判重傷害未遂累犯3年6月；臺中高分院115年度上訴字第304號以原審法官曾裁定羈押、依法應迴避仍任陪席，判決當然違背法令，撤銷發回。更審115年11月18日準備程序被告未到、拘提無果、已出境，法院115年12月17日裁定沒收8萬元保證金及利息，可抗告；沒收保證金裁定字號未查得。",
+     "labor": false,
+     "manual": true,
+     "source": "臺灣高等法院臺中分院",
+     "category": "司法新聞",
+     "rssDate": "2026-12-23",
+     "edition": "full",
+     "rssOrder": 7,
+     "links": [
+      {
+       "label": "臺中高分院115年度上訴字第304號判決",
+       "url": "https://judgment.judicial.gov.tw/FILES/TCHM/115%2c%e4%b8%8a%e8%a8%b4%2c304%2c20260521%2c1.pdf"
+      },
+      {
+       "label": "臺中地院114年度訴字第981號判決",
+       "url": "https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/data.aspx?ty=JD&id=TCDM%2c114%2c%e8%a8%b4%2c981%2c20251205%2c4&ot=in"
+      }
+     ]
+    }
+   ]
+  },
   {
    "id": "mol",
    "name": "勞動部新聞公告",
