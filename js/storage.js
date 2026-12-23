@@ -40,7 +40,7 @@
       userIssues: {},     // { "lawId:artId": [ { id, text, answer, updatedAt } ] } 自訂問題意識
       rulingMarks: {},    // { "判解字號": { star, note, updatedAt } }
       userTerms: {},      // { "名詞": { def, updatedAt } } 自訂名詞解釋
-      examMarks: {},      // { "113-1-0201#5": { pick, star, note, updatedAt } } 律師考題作答紀錄、標記與筆記
+      examMarks: {},      // { "113-1-0201#5": { pick, star, note, answer, updatedAt } } 律師考題作答紀錄、標記與筆記
       mastered: {},       // { "lawId:artId": { updatedAt } } 背誦模式「✓ 已熟記」
       userCases: {},      // { "lawId:artId": [ { id,title,summary,url,date,source,updatedAt } ] } 我的收藏判決
       pendingCases: [],   // 站方待收清單 [ { id,title,url,date,arts,updatedAt } ]
@@ -334,7 +334,7 @@
   function setRulingMark(no, patch) {
     const cur = state.rulingMarks[no] || {};
     const next = { ...cur, ...patch, updatedAt: Date.now() };
-    if (!next.star && !(next.note || '').trim()) {
+    if (!next.star && !(next.note || '').trim() && !(next.answer || '').trim()) {
       delete state.rulingMarks[no];
       state.tombstones['rm:' + no] = Date.now();
     } else {
@@ -349,7 +349,7 @@
     const cur = state.examMarks[qid] || {};
     const next = { ...cur, ...patch, updatedAt: Date.now() };
     for (const k of Object.keys(next)) if (next[k] === null || next[k] === '' || next[k] === false) delete next[k];
-    if (!next.pick && !next.star && !(next.note || '').trim()) {
+    if (!next.pick && !next.star && !(next.note || '').trim() && !(next.answer || '').trim()) {
       delete state.examMarks[qid];
       state.tombstones['ex:' + qid] = Date.now();
     } else {

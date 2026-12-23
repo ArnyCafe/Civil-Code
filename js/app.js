@@ -1216,7 +1216,7 @@
     if (!law) return;
     const items = app.filteredItems || computeFilteredItems();
     const arts = items.filter((it) => it.t === 'A' && !it.d);
-    const cur = document.querySelector('#ddFilter [data-art-filter].active');
+    const cur = document.querySelector('[data-art-filter].active');
     const fl = [cur && cur.dataset.artFilter !== 'all' ? cur.textContent.trim() : '', app.inLawQuery ? `關鍵字「${app.inLawQuery}」` : ''].filter(Boolean).join('、');
     const stamp = new Date().toISOString().slice(0, 10);
     const head = `${law.name}${fl ? `（篩選：${fl}）` : ''}`;
@@ -3030,7 +3030,7 @@
     }, { passive: true });
 
     // Article Filter Bar (Current Law)
-    $('lawFilterBar')?.addEventListener('click', (e) => {
+    document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-art-filter]');
       if (!btn) return;
       app.articleFilter = btn.dataset.artFilter;
@@ -3050,7 +3050,7 @@
     });
     // 篩選下拉：目前條件以一顆「× 取消」標籤顯示在下拉旁
     const syncFilterCurrent = () => {
-      const cur = document.querySelector('#ddFilter [data-art-filter].active');
+      const cur = document.querySelector('[data-art-filter].active');
       const el = $('filterCurrent');
       if (!el) return;
       const on = cur && cur.dataset.artFilter !== 'all';
@@ -3058,6 +3058,7 @@
       if (on) el.innerHTML = `${Engine.escapeHTML(cur.textContent.trim())}<span class="x">×</span>`;
     };
     if ($('ddFilter')) new MutationObserver(syncFilterCurrent).observe($('ddFilter'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+    if ($('btnFilterHistory')) new MutationObserver(syncFilterCurrent).observe($('btnFilterHistory'), { attributes: true, attributeFilter: ['class'] });
     $('filterCurrent')?.addEventListener('click', (e) => {
       e.stopPropagation();
       document.querySelector('#ddFilter [data-art-filter="all"]')?.click();
@@ -4484,8 +4485,36 @@
     if (app.sidebarTab === 'exams') renderExamsSidebar();
   }
 
+  async function exportExamAnswer(qEl, id) {
+    const [pid, n] = id.split('#');
+    const paper = await Exams.loadPaper(pid);
+    const q = paper && paper.qs.find((x) => x.n === Number(n));
+    const answer = qEl.querySelector('textarea[data-exam-answer]')?.value || (Storage.getExamMark(id) || {}).answer || '';
+    if (!answer.trim()) { showToast('本題尚無答案可匯出'); return; }
+    Storage.downloadFile(`${Exams.paperLabel(paper, true)}-第${n}題答案.md`, Exams.exportAnswerText(paper, q, answer), 'text/markdown;charset=utf-8');
+    showToast('答案已匯出');
+  }
+  function importExamAnswer(qEl, id) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.md,.txt,text/markdown,text/plain';
+    input.onchange = async () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const text = Exams.parseImportedAnswer(await f.text());
+      if (!text) { showToast('檔案內容是空的，未匯入'); return; }
+      const cur = (Storage.getExamMark(id) || {}).answer || '';
+      if (cur.trim() && !confirm('本題已有答案，匯入將覆蓋現有答案，確定？')) return;
+      Storage.setExamMark(id, { answer: text });
+      const ta = qEl.querySelector('textarea[data-exam-answer]');
+      if (ta) ta.value = text;
+      showToast('答案已匯入');
+    };
+    input.click();
+  }
+
   function handleExamClick(e) {
-    if (e.target.closest('textarea[data-exam-note]')) return true;
+    if (e.target.closest('textarea[data-exam-note], textarea[data-exam-answer]')) return true;
     const open = e.target.closest('[data-exam-open]');
     if (open) { openExamPaper(open.dataset.examOpen, Number(open.dataset.examQ) || null); return true; }
     const qEl = e.target.closest('.exam-q');
@@ -4512,6 +4541,8 @@
       if (!box.classList.contains('hidden')) box.querySelector('textarea').focus();
       return true;
     }
+    if (e.target.closest('[data-exam-answer-export]')) { exportExamAnswer(qEl, id); return true; }
+    if (e.target.closest('[data-exam-answer-import]')) { importExamAnswer(qEl, id); return true; }
     const ref = e.target.closest('[data-exam-ref]');
     if (ref) { toggleExamRef(qEl, ref.dataset.examRef, ref); return true; }
     const go = e.target.closest('[data-exam-goto]');
@@ -4563,6 +4594,12 @@
     });
     let t = null;
     document.addEventListener('input', (e) => {
+      const ans = e.target.closest && e.target.closest('textarea[data-exam-answer]');
+      if (ans) {
+        clearTimeout(t);
+        t = setTimeout(() => Storage.setExamMark(ans.dataset.examAnswer, { answer: ans.value }), 500);
+        return;
+      }
       const ta = e.target.closest && e.target.closest('textarea[data-exam-note]');
       if (!ta) return;
       clearTimeout(t);
