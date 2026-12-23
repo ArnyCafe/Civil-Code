@@ -2,6 +2,46 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
+   "title": "未打卡、未申請加班，銷售總監請求270萬元加班費敗訴",
+   "caseNo": "115年度台上字第1483號",
+   "court": "最高法院",
+   "date": "2026-11-12",
+   "gist": "月薪20萬元區域銷售總監主張公司不讓打卡、未給申請加班機會，請求加班費270萬1,623元、績效獎金差額及資遣費，上訴駁回。雇主得規定加班事先申請並經同意，加班申請制可推翻勞動事件法第38條出勤時間推定；本案公司已告知104系統打卡與事前申請、每月提醒，勞工從未打卡亦未申請，難認加班必要。績效目標未證明達成，依勞基法第14條終止不合法。非謂未申請永無加班。",
+   "arts": "勞動基準法§14、§24、勞動事件法§38",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1483%2c20261112%2c1",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-23",
+   "edition": "both",
+   "rssOrder": 8,
+   "links": [
+    {
+     "label": "最高法院115年度台上字第1483號判決",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1483%2c20261112%2c1"
+    }
+   ]
+  },
+  {
+   "title": "駕駛人肇事致人死傷逃逸，吊銷駕照限於故意逃逸",
+   "caseNo": "115年度大字第2號裁定",
+   "court": "最高行政法院大法庭",
+   "date": "2026-11-17",
+   "gist": "道路交通管理處罰條例第62條第4項所稱「逃逸」，指駕駛人認識肇事、決意離開現場規避責任追查及救護、保持現場、報告警察等處置義務，其責任條件應限於故意（故意逃逸，非故意肇事）；不知肇事而離開現場之過失，不在此列。依文義、歷史、目的及合憲性解釋統一見解。",
+   "arts": "道路交通管理處罰條例§62、行政罰法§7",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPAA%2c115%2c%e5%a4%a7%2c2%2c20261117%2c1&ot=in",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-23",
+   "edition": "full",
+   "rssOrder": 9,
+   "links": [
+    {
+     "label": "最高行政法院115年度大字第2號裁定",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPAA%2c115%2c%e5%a4%a7%2c2%2c20261117%2c1&ot=in"
+    }
+   ]
+  },
+  {
    "title": "勞工保險條例事件（老年年金提前請領期間之計算）",
    "caseNo": "115年度簡上字第31號",
    "court": "高雄高等行政法院高等行政訴訟庭第一庭",
