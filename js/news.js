@@ -34,11 +34,12 @@
     });
     return cache;
   }
-  // 二種 RSS 分類標示（用戶定）：勞動六法版勞動案件寫「司法新聞」；
-  // 大六法版勞動法欄勞動案件標「勞動法相關新聞」，非勞動法標「司法新聞」。
+  // 三類欄位（用戶定 2026-12-23）：重要釋令、司法新聞、精選判決。
+  // 資料 category 值保留「法規新訊」，顯示改名「重要釋令」；不標勞動欄，
+  // 勞動內容在勞動六法版，大六法全收（勞動與非勞動都進、不加勞動標籤）。
   function catLabel(i) {
     if (!i.category) return '';
-    if (i.category === '司法新聞' && !IS_LABOR && i.labor) return '勞動法相關新聞';
+    if (i.category === '法規新訊') return '重要釋令';
     return i.category;
   }
   function rssNote(i) {
@@ -111,17 +112,10 @@
     var f = fAll.filter(function (i) { return !(rssDate && i.rssDate === rssDate) && (!IS_LABOR || i.labor !== false); });
     var html = editionsHTML() + '<div class="news-meta">資料更新：' + esc(data.updatedAt || '') + (IS_LABOR ? '・勞動六法只顯示勞動相關' : '') + '</div>';
     if (rss.length) {
-      // 二種 RSS：勞動六法版三類；大六法版勞動法為一欄，非勞動法司法新聞只進大六法。
-      var groups = IS_LABOR
-        ? [['法規新訊', function (i) { return i.category === '法規新訊'; }],
+      // 三類欄位兩版相同；勞動六法只呈現勞動相關，大六法全收。
+      var groups = [['重要釋令', function (i) { return i.category === '法規新訊'; }],
            ['司法新聞', function (i) { return i.category === '司法新聞'; }],
-           ['精選判決', function (i) { return i.category === '精選判決'; }]]
-        : [['勞動法欄・法規新訊', function (i) { return i.labor && i.category === '法規新訊'; }],
-           ['勞動法相關新聞', function (i) { return i.labor && i.category === '司法新聞'; }],
-           ['勞動法欄・精選判決', function (i) { return i.labor && i.category === '精選判決'; }],
-           ['司法新聞', function (i) { return !i.labor && i.category === '司法新聞'; }],
-           ['法規新訊', function (i) { return !i.labor && i.category === '法規新訊'; }],
-           ['精選判決', function (i) { return !i.labor && i.category === '精選判決'; }]];
+           ['精選判決', function (i) { return i.category === '精選判決'; }]];
       html += '<div class="news-src">今日RSS（' + esc(rssNote({ rssDate: rssDate })) + '，' + rss.length + '則）</div>';
       groups.forEach(function (g) {
         var gi = rss.filter(g[1]);
