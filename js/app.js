@@ -3824,7 +3824,9 @@
 
     // Backup, Import & Sync
     $('btnExportJSON').addEventListener('click', () => {
-      Storage.exportJSON().then(() => showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片）'));
+      const n = Storage.audioCount ? Storage.audioCount() : 0;
+      const includeAudio = !n || confirm(`備份包含 ${n} 段問題意識錄音嗎？\n確定＝含音檔（檔案較大）；取消＝不含音檔（筆記照常備份）`);
+      Storage.exportJSON({ includeAudio }).then(() => showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片' + (n ? (includeAudio ? '、錄音' : '，不含錄音') : '') + '）'));
     });
     $('btnImportJSON').addEventListener('click', () => $('importFileInput').click());
     $('importFileInput').addEventListener('change', (e) => {
