@@ -2128,7 +2128,7 @@
     try {
       law = await Engine.loadLaw(lawId);
     } catch (e) {
-      elDrawerBody.innerHTML = `<div class="empty-hint">載入失敗：${Engine.escapeHTML(e.message)}</div>`;
+      elDrawerBody.innerHTML = `<div class="empty-hint">載入失敗，請檢查網路後再點一次。</div>`;
       return;
     }
     const art = law._artMap && law._artMap.get(artId);
@@ -2412,7 +2412,7 @@
         openArticleData(effKey, 'history', { fromDrawer: true, keepReturn: true });
       });
     } catch (e) {
-      elDrawerBody.innerHTML = `<div class="empty-hint">載入失敗：${Engine.escapeHTML(e.message)}</div>`;
+      elDrawerBody.innerHTML = `<div class="empty-hint">載入失敗，請檢查網路後再點一次。</div>`;
     }
   }
 
@@ -4158,7 +4158,7 @@
     elSidebarBody.innerHTML = '<div class="empty-hint">載入本法索引中...</div>';
     let law;
     try { law = (app.currentLaw && app.currentLaw.id === lawId) ? app.currentLaw : await Engine.loadLaw(lawId); }
-    catch (e) { elSidebarBody.innerHTML = `<div class="empty-hint">載入失敗：${Engine.escapeHTML(e.message)}</div>`; return; }
+    catch (e) { elSidebarBody.innerHTML = `<div class="empty-hint">載入失敗，請檢查網路後再點一次。</div>`; return; }
     try {
       const jobs = [Study.loadGrand(), Study.loadShizi(), Study.loadRulingCounts()];
       if (window.SixLawsBook) jobs.push(SixLawsBook.loadLaw(lawId));
