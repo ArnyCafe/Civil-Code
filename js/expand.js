@@ -44,10 +44,9 @@ function decorateNews(root){
   if(body&&!body.querySelector('.expand-pending-box')){
     const box=document.createElement('div');box.className='expand-pending-box';
     const render=()=>{const list=S().state.pendingCases||[];
-      box.innerHTML='<div class="expand-note">認為值得收錄請按『建議』，亦可先收進自己法典。</div><b>建議收錄清單（'+list.length+'）</b> '+(list.length?'<button type="button" data-exp="copy">複製清單交辦</button> <button type="button" data-exp="clear">清空</button>':'')+
+      box.innerHTML='<div class="expand-note">認為值得收錄請按『建議』，亦可先收進自己法典。</div><b>建議收錄清單（'+list.length+'）</b> '+(list.length?'<button type="button" data-exp="clear">清空</button>':'')+
       list.map(x=>'<div class="expand-row"><span>'+esc(x.title)+(x.url?' <a href="'+esc(x.url)+'" target="_blank" rel="noopener">連結↗</a>':'')+'</span><button type="button" data-del="'+x.id+'">✕</button></div>').join('');
       box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S().removePendingCase(b.dataset.del);render();});
-      const cp=box.querySelector('[data-exp="copy"]');if(cp)cp.onclick=()=>{const txt=list.map((x,i)=>(i+1)+'. '+x.title+'\n'+(x.summary||'')+'\n'+(x.url||'')).join('\n\n');navigator.clipboard&&navigator.clipboard.writeText(txt);toast('建議清單已複製，可貼給湯圓批次收錄');};
       const cl=box.querySelector('[data-exp="clear"]');if(cl)cl.onclick=()=>{if(confirm('清空建議收錄清單？')){[...list].forEach(x=>S().removePendingCase(x.id));render();}};
     };
     body.prepend(box);render();
@@ -130,11 +129,54 @@ async function playAudio(id,btn){
   const a=new Audio(rec.data);a.play();btn.textContent='🔊 播放中';
   a.onended=()=>btn.textContent='▶ 播放錄音';
 }
+
+/* ---- 問：問題意識橫按鈕（筆記/拍照/錄音/PDF附件） ---- */
+function pickFile(accept,capture){
+  return new Promise(res=>{
+    const inp=document.createElement('input');inp.type='file';inp.accept=accept;
+    if(capture)inp.setAttribute('capture','environment');
+    inp.style.display='none';document.body.appendChild(inp);
+    inp.onchange=()=>{const f=inp.files[0]||null;inp.remove();res(f);};
+    inp.click();
+  });
+}
+function readDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file);});}
+async function askAttach(key,kind){
+  const file=await pickFile(kind==='pdf'?'application/pdf,.pdf':'image/*',kind==='image');
+  if(!file)return;
+  if(kind==='pdf'&&file.size>5*1024*1024){toast('PDF '+(file.size/1048576).toFixed(1)+'MB 超過 5MB 上限，請先壓縮');return;}
+  try{
+    const data=await readDataUrl(file);
+    const title=file.name.replace(/\.[^.]+$/,'');
+    const meta=S().addTo('attachments',key,{type:kind,title});
+    await window.SixLawsAttach.put(meta.id,{type:kind,data,updatedAt:Date.now()});
+    toast(kind==='pdf'?'PDF 已附上：'+title:'照片已存：'+title);location.reload();
+  }catch(e){toast('無法讀取檔案');}
+}
+function askBarHTML(){
+  return '<button type="button" class="expand-ask-btn" data-exp="ask" aria-expanded="false" title="問題意識">問</button>'+
+    '<div class="expand-ask-menu" hidden>'+
+    '<button type="button" data-ask="note">筆記</button>'+
+    '<button type="button" data-ask="image">拍照</button>'+
+    '<button type="button" data-ask="rec">錄音</button>'+
+    '<button type="button" data-ask="pdf">PDF附件</button></div>';
+}
 /* ---- 條文面板注入 ---- */
 function decoratePanels(){
   document.querySelectorAll('.study-panel-body[data-panel-kind="issues"],.study-panel[data-panel="issues"]').forEach(panel=>{
     if(panel.querySelector('.expand-issue-bar'))return;
     const key=panel.dataset.artKey||currentKey();if(!key)return;
+    const ask=document.createElement('div');ask.className='expand-ask';ask.innerHTML=askBarHTML();
+    panel.prepend(ask);
+    ask.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      const menu=ask.querySelector('.expand-ask-menu');
+      if(b.dataset.exp==='ask'){menu.hidden=!menu.hidden;b.setAttribute('aria-expanded',String(!menu.hidden));return;}
+      if(b.dataset.ask==='note'){const add=panel.querySelector('[data-uissue-add]');if(add)add.click();}
+      else if(b.dataset.ask==='image')askAttach(key,'image');
+      else if(b.dataset.ask==='pdf')askAttach(key,'pdf');
+      else if(b.dataset.ask==='rec')toggleRecord(key,b);
+    });
     const bar=document.createElement('div');bar.className='expand-issue-bar';
     const words=ensureKeywords(key,false);
     bar.innerHTML='<button type="button" data-exp="rec">🎙 錄一小段想頭</button> <button type="button" data-exp="kw">🏷 生成關鍵字</button> <button type="button" data-exp="map">🧠 筆記心智圖</button>'+
@@ -166,7 +208,7 @@ function decoratePanels(){
   });
 }
 const style=document.createElement('style');
-style.textContent='.expand-bar{display:flex;gap:6px;margin-top:6px}.expand-bar button,.expand-issue-bar button,.expand-pending-box button{font-size:12.5px;padding:3px 9px;border:1px solid var(--border,#ccc);border-radius:12px;background:var(--bg-subtle,#f4f0e6);cursor:pointer}.expand-pending-box{border:1px dashed var(--border,#ccc);border-radius:8px;padding:8px;margin-bottom:8px;font-size:13px}.expand-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--border,#ddd);font-size:13px}.expand-issue-bar{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.expand-kws{display:flex;flex-wrap:wrap;gap:4px;width:100%}.expand-kw{background:rgba(30,58,95,.1);border-radius:10px;padding:2px 4px 2px 9px;font-size:12.5px}.expand-kw button{border:0;background:none;padding:0 3px}.expand-mine{margin-bottom:8px}';
+style.textContent='.expand-ask{margin-bottom:8px}.expand-ask-btn{display:block;width:100%;padding:7px 0;font-size:17px;font-weight:700;letter-spacing:.6em;text-indent:.6em;border:1px solid var(--border,#ccc);border-radius:8px;background:var(--bg-subtle,#f4f0e6);cursor:pointer}.expand-ask-menu{display:flex;gap:6px;margin-top:6px}.expand-ask-menu[hidden]{display:none}.expand-ask-menu button{flex:1;font-size:13.5px;padding:6px 0;border:1px solid var(--border,#ccc);border-radius:8px;background:var(--bg,#fff);cursor:pointer}.expand-bar{display:flex;gap:6px;margin-top:6px}.expand-bar button,.expand-issue-bar button,.expand-pending-box button{font-size:12.5px;padding:3px 9px;border:1px solid var(--border,#ccc);border-radius:12px;background:var(--bg-subtle,#f4f0e6);cursor:pointer}.expand-pending-box{border:1px dashed var(--border,#ccc);border-radius:8px;padding:8px;margin-bottom:8px;font-size:13px}.expand-row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--border,#ddd);font-size:13px}.expand-issue-bar{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.expand-kws{display:flex;flex-wrap:wrap;gap:4px;width:100%}.expand-kw{background:rgba(30,58,95,.1);border-radius:10px;padding:2px 4px 2px 9px;font-size:12.5px}.expand-kw button{border:0;background:none;padding:0 3px}.expand-mine{margin-bottom:8px}';
 document.head.appendChild(style);
 new MutationObserver(()=>{const m=document.getElementById('newsModal');if(m)decorateNews(m);decoratePanels();}).observe(document.body,{childList:true,subtree:true});
 window.SixLawsExpand={keywordsFor,buildMindmap,openAggregate,parseMount};

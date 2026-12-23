@@ -131,6 +131,16 @@
     }).join('')}</div>`;
   }
 
+  function isEssayBox(q) { return !(q.o && q.o.length); }
+  // 單題答案匯出文字（.md）：題目出處＋題目＋答案；匯入時 parseImportedAnswer 只取答案段
+  function exportAnswerText(paper, q, answer) {
+    return `# ${paperLabel(paper)}・第 ${q.n} 題\n\n## 題目\n\n${String(q.q || '').trim()}\n\n## 答案\n\n${String(answer || '').trim()}\n`;
+  }
+  function parseImportedAnswer(text) {
+    const t = String(text || '').replace(/\r\n?/g, '\n');
+    const m = t.match(/^##\s*答案\s*$/m);
+    return (m ? t.slice(m.index + m[0].length) : t).trim();
+  }
   function formatEssay(text) {
     const parts = String(text).split('【參考法條】');
     const body = esc(parts[0]).replace(/\n/g, '<br>');
@@ -170,6 +180,11 @@
       body = `<div class="exam-essay">${formatEssay(q.q)}</div>`;
     }
     const stem = (q.o && q.o.length) ? `<div class="exam-stem">${esc(q.q)}</div>` : '';
+    const answer = mark.answer || '';
+    const answerBox = isEssayBox(q) ? `<div class="exam-answer" data-answer-box="${esc(id)}">
+      <div class="exam-answer-head"><span>✍️ 我的答案</span><span class="exam-answer-tools"><button data-exam-answer-export="${esc(id)}" title="匯出本題答案為 .md 檔">匯出</button><button data-exam-answer-import="${esc(id)}" title="匯入 .md／.txt 檔為本題答案">匯入</button></span></div>
+      <textarea data-exam-answer="${esc(id)}" placeholder="在此寫申論答案，自動存本機；也可先在電腦打好，再按「匯入」帶進來。">${esc(answer)}</textarea>
+    </div>` : '';
     const note = mark.note || '';
     const noteOpen = opts.noteOpen || Boolean(note);
     const isEssay = !(q.o && q.o.length);
@@ -178,6 +193,7 @@
       ${stem}${body}
       ${opts.need ? needChips(id, opts.need, opts.lawName || ((x) => x)) : refChips(q, opts.lawName || ((x) => x))}
       <div class="exam-ref-box" data-ref-box="${esc(id)}"></div>
+      ${answerBox}
       <div class="exam-note${noteOpen ? '' : ' hidden'}" data-note-box="${esc(id)}"><textarea data-exam-note="${esc(id)}" placeholder="${isEssay ? '作答架構、爭點、參考條文與實務見解…' : '筆記：為什麼選這個、易混淆之處…'}">${esc(note)}</textarea></div>
     </div>`;
   }
@@ -262,7 +278,7 @@
 
   global.SixLawsExams = {
     loadIndex, loadRefs, loadPaper, loadAll, meta, countFor, loadBylaw, lawCount, lawList, paperLabel, shortSubject,
-    questionHTML, articlePanelHTML, collectMarked, stats, statsFromMarks, isCorrect, search, qid,
+    questionHTML, articlePanelHTML, collectMarked, stats, statsFromMarks, isCorrect, search, qid, exportAnswerText, parseImportedAnswer,
     get index() { return index; }
   };
 })(window);

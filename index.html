@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v220（2026-12-23 16:22 更新）">
+  <meta name="app-build" content="v221（2026-12-23 17:45 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -27,8 +27,6 @@
     <div class="brand" title="六法全書｜終身使用・考試執業">
       <span class="brand-shufa">六法</span><span class="brand-mid"><span>終身使用</span><span>考試執業</span></span><span class="brand-shufa">全書</span>
     </div>
-    <nav class="edition-switch" aria-label="大六法、勞動六法、小六法切換"></nav>
-
     <!-- Omni Search -->
     <div class="omni-search-wrap">
       <span class="omni-search-icon">🔍</span>
@@ -46,34 +44,38 @@
 
     <!-- Right Actions -->
     <div class="topbar-actions">
-      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
-        <span>🧠</span><span class="btn-lbl">背誦</span>
-      </button>
-
-      <div class="hl-mode-pill" id="hlModePill" title="開啟螢光筆模式：選取文字即自動畫上選定顏色">
-        <button class="icon-btn" id="btnHlMode" style="height:28px;padding:0 6px;font-size:13px;">
-          <span>🖍</span><span class="btn-lbl">螢光筆</span>
-        </button>
-        <span class="dot-row" id="hlPresetDots"></span>
-      </div>
-
       <button class="icon-btn" id="btnIrSearch" title="依年份與關鍵字查函釋、判決判解與考題">
-        <span>🏛</span><span class="btn-lbl">函釋判決</span>
-      </button>
-
-      <button class="icon-btn" id="btnSyncModal" title="同步、備份與 iPad 連線">
-        <span>☁️</span><span class="btn-lbl">同步</span>
-      </button>
-
-      <button class="icon-btn" id="btnNews" title="近期法令新訊及法律新聞"><span>🗞</span><span class="btn-lbl">新訊</span></button>
-      <a class="icon-btn" href="./guide/" title="功能說明：三部對照、筆記、考題、背誦、比較法" style="text-decoration:none"><span>❓</span><span class="btn-lbl">說明</span></a>
+              <span>🏛</span><span class="btn-lbl">查詢</span>
+            </button>
+      <button class="icon-btn" title="只顯示有修法／立法理由的條文" data-art-filter="history" id="btnFilterHistory" style="display:none;">📜 理由</button>
+      <details class="dd" id="ddDisplay">
+                  <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
+                  <div class="dd-menu right">
+                  <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
+                  <button class="toggle-pill active" id="btnToggleDeleted" title="勾選＝顯示已刪除條文">顯示刪除條文</button>
+                  <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
+                  <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 釋字</button>
+                  </div>
+                </details>
+      <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
+      <button class="icon-btn" id="btnNews" title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span></button>
+      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
+              <span>🧠</span><span class="btn-lbl">背誦</span>
+            </button>
+      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
       <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
-        <span>Aa</span><span class="btn-lbl">設定</span>
-      </button>
-
+              <span>Aa</span>
+            </button>
+      <a class="icon-btn" href="./guide/" title="功能說明：三部對照、筆記、考題、背誦、比較法" style="text-decoration:none"><span>❓</span><span class="btn-lbl">使用說明</span></a>
+      <div class="hl-mode-pill" id="hlModePill" title="開啟螢光筆模式：選取文字即自動畫上選定顏色">
+              <button class="icon-btn" id="btnHlMode" style="height:28px;padding:0 6px;font-size:13px;">
+                <span>🖍</span><span class="btn-lbl">螢光筆</span>
+              </button>
+              <span class="dot-row" id="hlPresetDots"></span>
+            </div>
       <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
-        <span>◫</span><span class="btn-lbl">條文側欄</span>
-      </button>
+              <span>◫</span><span class="btn-lbl">條文側欄</span>
+            </button>
     </div>
   </header>
 
@@ -109,17 +111,6 @@
         </div>
         <div class="law-controls">
           <input type="text" id="jumpArtInput" class="jump-input" placeholder="本法跳條：184" aria-label="跳到本法條號" title="只跳到目前這部法的條號（例如 184 或 191-3），按 Enter">
-          <details class="dd" id="ddDisplay">
-            <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
-            <div class="dd-menu right">
-            <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
-            <button class="toggle-pill active" id="btnToggleDeleted" title="勾選＝顯示已刪除條文">顯示刪除條文</button>
-            <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
-            <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 釋字</button>
-            </div>
-          </details>
-          <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
-          <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
           <button class="toggle-pill" id="btnOldNew" title="全文修正前後之新舊條文對照" style="display:none;">🔁 新舊</button>
         </div>
       </div>
@@ -133,7 +124,6 @@
             <button class="filter-chip" data-art-filter="bookmarks">★ 書籤</button>
             <button class="filter-chip" data-art-filter="highlights">🖍 有畫重點</button>
             <button class="filter-chip" data-art-filter="notes">📝 有註解</button>
-            <button class="filter-chip" data-art-filter="history" id="btnFilterHistory" style="display:none;">📜 有修法／理由</button>
             <button class="filter-chip" data-art-filter="links">🔗 有自訂連結</button>
             <button class="filter-chip" data-art-filter="stickies">📌 有便利貼</button>
             <button class="filter-chip" data-art-filter="attachments">🎨 有圖</button>
@@ -225,18 +215,17 @@
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>閱讀設定、螢光筆與離線快取</h2>
+        <h2>Aa 設定</h2>
         <button class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
-      <div class="setting-row"><div><div class="setting-label">每日法令新訊</div><div class="setting-desc">每天第一次開啟跳出「近期法令新訊及法律新聞」；關閉後不再跳出（新訊按鈕仍可看）</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
+      <div class="setting-row"><div><div class="setting-label">同步、備份與 iPad 連線</div></div><button class="btn-secondary" id="btnSyncModal" title="同步、備份與 iPad 連線">☁️ 同步</button></div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 開啟圖文使用說明（功能目錄）</a>　·　<a href="docs/fanli.html">📖 凡例（符號說明・分類總覽）</a></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;line-height:1.7;">簡化標籤說明：<b>同步</b>＝同步、備份與 iPad 連線；<b>條文側欄</b>＝右側本條資料、法條對照與筆記欄；<b>法條對照</b>＝在側欄對照另一條（同法或跨法規）；<b>條文</b>＝只看條文（收起按鈕、判解列與註解）；<b>新舊</b>＝新舊條文對照；<b>判決</b>＝判決（含判例）・裁定・決議・參照條文；<b>憲釋</b>＝釋字＋憲法法庭判決及實體裁定（不含判例）；<b>大法庭</b>＝民事・刑事・行政大法庭裁定；<b>問題</b>＝問題意識；<b>函釋</b>＝行政函釋；<b>命令</b>＝子法／法規命令；<b>比較</b>＝外國法比較。按鈕停留片刻也會顯示完整說明。</div>
+      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 使用說明</a>　·　<a href="docs/fanli.html">📖 凡例</a></div>
 
       <div class="setting-row">
         <div>
           <div class="setting-label">外觀主題</div>
-          <div class="setting-desc">紙張模式最適合長時間閱讀法條</div>
+          
         </div>
         <div class="seg-group" id="segTheme">
           <button class="seg-btn" data-val="paper">紙張</button>
@@ -248,12 +237,12 @@
           <button class="seg-btn" data-val="eink" title="純黑白、無動畫；側欄只列國家考試相關法規">墨水屏</button>
         </div>
       </div>
-      <div class="setting-desc" style="margin:-8px 0 12px;">「墨水屏」為電子紙閱讀器的簡化版：純黑白高對比、關閉陰影與動畫，法規清單只保留國家考試命題涉及的法律（約七十部，可隨時切回完整清單）。</div>
+      <div class="setting-desc" style="margin:-8px 0 12px;">墨水屏：純黑白、法規只列國考相關。</div>
 
       <div class="setting-row">
         <div>
           <div class="setting-label">條文字體</div>
-          <div class="setting-desc">黑體清晰俐落、明體貼近紙本小六法、思源宋體（內建，各平台一致）、匯文仿宋、獅尾四季春（網路字型，首次選用需下載）</div>
+          <div class="setting-desc">獅尾四季春首次選用需下載</div>
         </div>
         <div class="seg-group" id="segFont">
           <button class="seg-btn" data-val="sans">黑體</button>
@@ -267,7 +256,7 @@
       <div class="setting-row" style="align-items:flex-start;">
         <div>
           <div class="setting-label">條文關鍵字加粗</div>
-          <div class="setting-desc">任何字型都適用：<b class="kw kw-logic">法律效果（但書、視為、準用、推定、例外）</b>、<b class="kw kw-time">日期或時間</b></div>
+          <div class="setting-desc"><b class="kw kw-logic">法律效果（但書、視為、準用、推定、例外）</b>、<b class="kw kw-time">日期或時間</b></div>
         </div>
         <div class="kw-toggle-group" id="kwCatGroup">
           <button class="filter-chip" data-kw="logic">法律效果</button>
@@ -278,7 +267,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">加粗程度</div>
-          <div class="setting-desc">關鍵字與條文中的加粗字：「粗」略粗於內文；「較粗」再粗一級，仍不搶眼</div>
+          
         </div>
         <div class="seg-group" id="segKwWeight">
           <button class="seg-btn" data-val="bold"><b style="font-weight:600">粗</b></button>
@@ -296,7 +285,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">行距（<span id="lineHeightVal">1.50</span>）</div>
-          <div class="setting-desc">行距越小，一頁能看到越多條文</div>
+          
         </div>
         <input type="range" id="lineHeightSlider" min="1.2" max="2" step="0.05" value="1.5" style="width:160px;">
       </div>
@@ -304,7 +293,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">排版方向</div>
-          <div class="setting-desc">直排＝條文、編章節與判解等面板改直書（比較法維持橫排）</div>
+          <div class="setting-desc">比較法維持橫排</div>
         </div>
         <div class="seg-group" id="directionGroup">
           <button class="seg-btn active" data-direction="horizontal">橫排</button>
@@ -315,22 +304,23 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">顯示項次標號（① ② ③）</div>
-          <div class="setting-desc">多項條文自動標示項次，方便記憶與作答引用</div>
+          
         </div>
         <input type="checkbox" id="chkParaNums" checked style="width:20px;height:20px;">
       </div>
 
       <div class="setting-block">
-        <div class="setting-label">十色螢光筆代表意義（可自訂）</div>
-        <div class="setting-desc">每種顏色代表的意義會顯示在畫線工具、筆記整理與匯出講義中</div>
+        <div class="setting-label">螢光筆意義</div>
+        
         <div class="color-label-grid" id="colorLabelGrid"></div>
         <button class="btn-secondary" id="btnResetColorLabels" style="margin-top:8px;">恢復預設意義</button>
       </div>
 
+      <div class="setting-row"><div><div class="setting-label">RSS</div><div class="setting-desc">開啟時跳出</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
       <div class="setting-row">
         <div>
-          <div class="setting-label">安裝 App / 全法典離線快取</div>
-          <div class="setting-desc" id="offlineCacheDesc">將全部法規完整快取於本機（約 50 MB），無網路也能閱讀</div>
+          <div class="setting-label">快取離線</div>
+          <div class="setting-desc" id="offlineCacheDesc">全部法規約 50 MB</div>
           <div class="cache-progress" id="cacheProgress"><div id="cacheProgressBar"></div></div>
           <div class="setting-desc" id="cacheStatusDesc"></div>
         </div>
@@ -563,7 +553,6 @@
   <script src="./js/palette.js"></script>
   <script src="./js/core-laws.js"></script>
   <script src="./js/labor-laws.js"></script>
-  <script src="./js/edition-switch.js"></script>
   <script src="./js/attach.js"></script>
   <script src="./js/storage.js"></script>
   <script src="./js/crossref.js"></script>
