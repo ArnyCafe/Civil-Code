@@ -30,11 +30,11 @@ function decorateNews(root){
     const url=link?link.href:(el.tagName==='A'?el.href:'');
     const meta=(el.querySelector('.news-item-meta')||{}).textContent||'';
     const bar=document.createElement('div');bar.className='expand-bar';
-    bar.innerHTML='<button type="button" data-exp="collect">＋收進我的法典</button><button type="button" data-exp="pending">站方待收</button>';
+    bar.innerHTML='<button type="button" data-exp="collect">＋收進我的法典</button><button type="button" data-exp="pending">建議</button>';
     bar.addEventListener('click',e=>{
       e.preventDefault();e.stopPropagation();
       const item={title:title.trim(),summary:sums.trim().slice(0,500),url,date:meta.split('・')[0]||'',source:meta};
-      if(e.target.dataset.exp==='pending'){S().addPendingCase(item);toast('已加入站方待收清單');}
+      if(e.target.dataset.exp==='pending'){S().addPendingCase(item);toast('已加入建議收錄清單');}
       else{const k=askMount(currentKey()?lawLabel(currentKey()).replace('第','').replace('條',''):'民法184');if(k){S().addUserCase(k,item);toast('已收進我的法典：'+lawLabel(k));}}
     });
     el.appendChild(bar);
@@ -44,11 +44,11 @@ function decorateNews(root){
   if(body&&!body.querySelector('.expand-pending-box')){
     const box=document.createElement('div');box.className='expand-pending-box';
     const render=()=>{const list=S().state.pendingCases||[];
-      box.innerHTML='<b>站方待收清單（'+list.length+'）</b> '+(list.length?'<button type="button" data-exp="copy">複製清單交辦</button> <button type="button" data-exp="clear">清空</button>':'')+
+      box.innerHTML='<div class="expand-note">認為值得收錄請按『建議』，亦可先收進自己法典。</div><b>建議收錄清單（'+list.length+'）</b> '+(list.length?'<button type="button" data-exp="copy">複製清單交辦</button> <button type="button" data-exp="clear">清空</button>':'')+
       list.map(x=>'<div class="expand-row"><span>'+esc(x.title)+(x.url?' <a href="'+esc(x.url)+'" target="_blank" rel="noopener">連結↗</a>':'')+'</span><button type="button" data-del="'+x.id+'">✕</button></div>').join('');
       box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S().removePendingCase(b.dataset.del);render();});
-      const cp=box.querySelector('[data-exp="copy"]');if(cp)cp.onclick=()=>{const txt=list.map((x,i)=>(i+1)+'. '+x.title+'\n'+(x.summary||'')+'\n'+(x.url||'')).join('\n\n');navigator.clipboard&&navigator.clipboard.writeText(txt);toast('待收清單已複製，可貼給湯圓批次收錄');};
-      const cl=box.querySelector('[data-exp="clear"]');if(cl)cl.onclick=()=>{if(confirm('清空待收清單？')){[...list].forEach(x=>S().removePendingCase(x.id));render();}};
+      const cp=box.querySelector('[data-exp="copy"]');if(cp)cp.onclick=()=>{const txt=list.map((x,i)=>(i+1)+'. '+x.title+'\n'+(x.summary||'')+'\n'+(x.url||'')).join('\n\n');navigator.clipboard&&navigator.clipboard.writeText(txt);toast('建議清單已複製，可貼給湯圓批次收錄');};
+      const cl=box.querySelector('[data-exp="clear"]');if(cl)cl.onclick=()=>{if(confirm('清空建議收錄清單？')){[...list].forEach(x=>S().removePendingCase(x.id));render();}};
     };
     body.prepend(box);render();
     box.addEventListener('click',()=>setTimeout(render,50));
