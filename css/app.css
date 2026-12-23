@@ -2609,6 +2609,9 @@ mark.phl { cursor:pointer; }
 .news-details summary{cursor:pointer;color:var(--accent,#8f2a20);font-size:13.5px}
 .news-content{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13.5px;line-height:1.7;background:rgba(143,42,32,.04);border:1px solid var(--border,#e7dcc4);border-radius:8px;padding:10px 12px;max-height:50vh;overflow:auto}
 .news-link{display:inline-block;margin-top:4px;font-size:13px;color:var(--accent,#8f2a20)}
+.news-cat{display:inline-block;padding:0 6px;border:1px solid var(--border,#cbbfa5);border-radius:8px;font-size:11px;line-height:1.6}
+.news-cat-head{font-size:14px;margin:10px 0 2px}
+.news-links{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:2px}
 .news-more{margin-top:14px}
 .news-more>summary{cursor:pointer;font-weight:700;color:var(--accent,#8f2a20);padding:6px 0}
 .draft-banner{display:block;width:calc(100% - 16px);margin:8px;padding:9px 12px;text-align:left;border:1px solid #c98a2d;background:#fdf3dd;color:#6b4a08;border-radius:9px;cursor:pointer;font-size:14px;line-height:1.5}
