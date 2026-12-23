@@ -147,13 +147,106 @@ def build_alias(laws):
 REF = re.compile(r"前[二三四五]?條|第([" + NUM + r"]+)條(?:之([" + NUM + r"]+))?")
 # 兩個條號之間只有這些字（項、款、頓號、及、或、至…）時，視為同一法規之列舉
 CONT = re.compile(r"^(?:第[" + NUM + r"]+(?:項|款|目)(?:前段|後段|但書)?|前段|後段|但書|[、，及或與至和暨並]|之[" + NUM + r"]+)*$")
+# 列舉延續：前一錨點（法名／罪章／條號）與本條號之間是頓號列舉
+# （如「刑法公共危險罪章、詐欺背信及重利罪、第二百三十一條之一」、
+#   「第一百條第二項之預備內亂罪、第一百零一條」），視為同一法規。
+CONT2 = re.compile(r"^(?:[^。；：\n、]{0,24}、|第[" + NUM + r"]+(?:項|款|目)(?:前段|後段|但書)?|[，及或與至和暨並]|之[" + NUM + r"]+|前段|後段|但書|之罪|罪|章)*$")
+CHAP_REF = re.compile(r"第([" + NUM + r"]+)(章|編|節)(?:之([" + NUM + r"]+))?")
+NAME_SUFFIX = ("法", "條例", "通則", "規則", "辦法", "細則", "準則", "標準", "規範", "要點", "綱要", "注意事項")
 
 
-def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None):
-    """parent：法規命令之母法 id；命令中之「本法／本條例」指母法。"""
+def build_name_index(laws):
+    """裸列法名連結用索引：全名（及刑法／民法／憲法）→ (id, 首條 id)，
+    另建各法編章節首條與「○○罪章」對照。回傳 (name_re, name_map, chap_map, crime_chap)。
+    chap_map: {(law_id, '章', n, sub): 首條 id}；crime_chap: {'妨害投票罪章': (law_id, 首條 id)}"""
+    name_map = {}
+    chap_map = {}
+    crime_chap = {}
+    for law in laws:
+        arts = [it for it in law["items"] if it["t"] == "A"]
+        if not arts:
+            continue
+        first = arts[0]["id"]
+        name = law["name"]
+        if len(name) >= 3 and name.endswith(NAME_SUFFIX):
+            name_map.setdefault(name, (law["id"], first))
+        # 編章節 → 其後第一條
+        pending = []
+        for it in law["items"]:
+            if it["t"] == "C":
+                x = re.sub(r"\s+", "", it["x"])
+                m = re.match(r"第([" + NUM + r"]+)(編|章|節)(?:之([" + NUM + r"]+))?(.*)$", x)
+                if m:
+                    key = (law["id"], m.group(2), cn2int(m.group(1)),
+                           cn2int(m.group(3)) if m.group(3) else 0)
+                    pending.append((key, m.group(4)))
+            elif it["t"] == "A" and pending:
+                for key, title in pending:
+                    chap_map.setdefault(key, it["id"])
+                    if key[1] == "章" and title.endswith("罪"):
+                        crime_chap.setdefault(title + "章", (law["id"], it["id"]))
+                pending = []
+    for a, lid in (("刑法", "crim"), ("民法", "civil"), ("憲法", "const")):
+        if any(l["id"] == lid for l in laws):
+            name_map.setdefault(a, (lid, "1"))
+    names = sorted(name_map, key=lambda s: -len(s))
+    name_re = re.compile("|".join(re.escape(s) for s in names)) if names else None
+    return name_re, name_map, chap_map, crime_chap
+
+
+def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None, name_idx=None):
+    """parent：法規命令之母法 id；命令中之「本法／本條例」指母法。
+    name_idx：build_name_index 結果；有給時另連結裸列法名（→該法首條）、
+    「○○罪章」與「法名第X章」（→該章首條），此類連結標記第 5 欄 1，
+    不計入被引用反向連結，避免灌爆首條。"""
+    # 錨點事件：(start, end, kind, payload)；kind: name/chap/crime/art
+    events = []
+    if name_idx:
+        name_re, name_map, chap_map, crime_chap = name_idx
+        if name_re:
+            for m in name_re.finditer(c):
+                lid, first = name_map[m.group(0)]
+                rest = c[m.end():m.end() + 12]
+                if re.match(r"第[" + NUM + r"]+條", rest):
+                    continue  # 法名＋條號由條號事件處理（span 含法名）
+                cm = CHAP_REF.match(rest)
+                if cm:
+                    key = (lid, cm.group(2), cn2int(cm.group(1)),
+                           cn2int(cm.group(3)) if cm.group(3) else 0)
+                    if key in chap_map:
+                        events.append((m.start(), m.end() + cm.end(), "chap",
+                                       (lid, chap_map[key])))
+                        continue
+                if rest.startswith(("施行細則", "施行法", "細則")):
+                    continue  # 未收錄之子法全名，不誤連母法
+                events.append((m.start(), m.end(), "name", (lid, first)))
+        for title, (lid, first) in crime_chap.items():
+            for m in re.finditer(re.escape(title), c):
+                s = m.start()
+                # 「刑法妨害投票罪章」整段連結（法名錨點會被覆蓋去重）
+                for a in ("中華民國刑法", "刑法"):
+                    if c[max(0, s - len(a)):s] == a:
+                        s -= len(a)
+                        break
+                events.append((s, m.end(), "crime", (lid, first)))
+    for m in REF.finditer(c):
+        events.append((m.start(), m.end(), "art", m))
+    events.sort(key=lambda e: (e[0], -(e[1] - e[0])))
+
     out = []
     last_end, last_law = -1, None
-    for m in REF.finditer(c):
+    occupied_until = -1
+    for ev_start, ev_end, kind, payload in events:
+        if kind != "art":
+            lid, first = payload
+            if ev_start < occupied_until:
+                continue
+            occupied_until = ev_end
+            last_end, last_law = ev_end, lid
+            if lid != law_id and f"{lid}:{first}" in valid:
+                out.append([ev_start, ev_end, lid, first, 1])
+            continue
+        m = payload
         if m.group(0).startswith("前"):
             if prev_id:
                 out.append([m.start(), m.end(), law_id, prev_id])
@@ -163,18 +256,22 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None):
         if n is None:
             continue
         aid = str(n) + (f"-{cn2int(m.group(2))}" if m.group(2) else "")
-        pre = c[max(0, m.start() - 24):m.start()]
+        pre = c[max(0, m.start() - 48):m.start()]
         target, start = None, m.start()
         for a, lid in aliases:
             if pre.endswith(a):
                 target, start = lid, m.start() - len(a)
                 break
         if target is None:
-            if last_end >= 0 and CONT.match(c[last_end:m.start()]):
+            between = c[last_end:m.start()] if last_end >= 0 else ""
+            if last_end >= 0 and CONT.match(between):
                 if last_law is None:  # 接續未收錄法規之列舉（如「施行細則第四十條至第四十八條」）：同樣不連結
                     last_end = m.end()
                     continue
                 target = last_law
+            elif (last_law and len(between) <= 80 and ("、" in between or "至" in between)
+                    and CONT2.match(between)):
+                target = last_law  # 頓號列舉延續同一法規（如罪章列舉後之條號）
             elif re.search(r"(法|條例|規則|細則|辦法|準則|標準)$", pre) and not re.search(r"本(法|條例|規則|細則|辦法|準則|標準)$", pre):
                 # 「○○法施行細則第X條」等未收錄法規：不連結，也不延續
                 last_end, last_law = m.end(), None
@@ -190,9 +287,17 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None):
                             continue
                         target = parent
         last_end, last_law = m.end(), target
+        occupied_until = max(occupied_until, m.end())
         if f"{target}:{aid}" in valid:
             out.append([start, m.end(), target, aid])
-    return out
+    out.sort(key=lambda r: (r[0], r[1]))
+    # 去除重疊（保留先開始、較長者）
+    dedup, until = [], -1
+    for r in sorted(out, key=lambda r: (r[0], -(r[1] - r[0]))):
+        if r[0] >= until:
+            dedup.append(r)
+            until = r[1]
+    return sorted(dedup, key=lambda r: r[0])
 
 
 def main():
@@ -257,8 +362,12 @@ def main():
         if parent and parent != "-":
             law["parent"] = parent
 
-    # 新法規（及環境變數 RELINK 列出之既有法規）：產生法條互連
-    relink = [laws[x] for x in os.environ.get("RELINK", "").split(",") if x in laws and x not in {l["id"] for l in new}]
+    # 新法規（及環境變數 RELINK 列出之既有法規，RELINK=ALL 為全站）：產生法條互連
+    name_idx = build_name_index(list(laws.values()))
+    if os.environ.get("RELINK") == "ALL":
+        relink = [l for l in laws.values() if l["id"] not in {x["id"] for x in new}]
+    else:
+        relink = [laws[x] for x in os.environ.get("RELINK", "").split(",") if x in laws and x not in {l["id"] for l in new}]
     for law in new + relink:
         for it in law["items"]:
             it.pop("r", None)
@@ -266,7 +375,7 @@ def main():
         for it in law["items"]:
             if it["t"] != "A":
                 continue
-            r = find_refs(it["c"], law["id"], None, prev, aliases, valid, law.get("parent") or PARENTS.get(law["name"]))
+            r = find_refs(it["c"], law["id"], None, prev, aliases, valid, law.get("parent") or PARENTS.get(law["name"]), name_idx)
             r = [x for x in r if not (x[2] == law["id"] and x[3] == it["id"])]
             if r:
                 it["r"] = r
@@ -279,7 +388,10 @@ def main():
             if it["t"] != "A":
                 continue
             src_key = f"{l['id']}:{it['id']}"
-            for _, _, tl, ta in it.get("r", []):
+            for ref in it.get("r", []):
+                if len(ref) > 4:
+                    continue  # 裸列法名／罪章連結不計被引用，避免灌爆首條
+                _, _, tl, ta = ref[:4]
                 k = f"{tl}:{ta}"
                 if k != src_key:
                     back.setdefault(k, [])
