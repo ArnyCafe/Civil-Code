@@ -39,6 +39,7 @@
     habeas
     local_gov
   政治參與與轉型正義
+    anti_infiltration
     law_d0020049
     law_d0020062
     law_a0030296
@@ -248,6 +249,7 @@
         law_f0050003
         law_d0040008
     人民團體與宗教禮俗
+      temple_supervise
       law_d0050091
       law_d0050100
       law_d0050103
@@ -454,6 +456,8 @@
         mol_blf_org
         mol_osha_org
       財團法人與基金會計
+        mol_fl093383
+        mol_fl092798
         mol_fl091622
         mol_fl091623
         mol_fl093381
@@ -508,6 +512,7 @@
           law_d0050125
       藥事
         pharm
+        medical_device
         law_l0030066
         law_l0030010
         law_l0030023
