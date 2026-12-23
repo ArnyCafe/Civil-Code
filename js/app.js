@@ -4875,12 +4875,65 @@
     else if (type === 'pdf') openPdfViewer(key, id);
   }
 
+  function pdfDataUrlToBlob(dataUrl) {
+    const m = /^data:([^;,]*)?(;base64)?,([\s\S]*)$/.exec(dataUrl || '');
+    if (!m) return null;
+    const mime = m[1] && m[1] !== 'application/octet-stream' ? m[1] : 'application/pdf';
+    let bytes;
+    if (m[2]) {
+      const bin = atob(m[3].replace(/\s/g, ''));
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(decodeURIComponent(m[3]));
+    }
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+
+  function showPdfOpenFallback(url, title) {
+    const old = document.getElementById('pdfOpenFallback');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'pdfOpenFallback';
+    box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;';
+    box.innerHTML = `<div style="background:#fff;color:#111;border-radius:14px;padding:22px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+      <div style="font-size:32px">📄</div>
+      <div style="font-weight:700;margin:8px 0;word-break:break-all">${Engine.escapeHTML(title || 'PDF 附件')}</div>
+      <a href="${url}" target="_blank" rel="noopener" style="display:block;background:#1e3a5f;color:#fff;text-decoration:none;border-radius:10px;padding:13px;font-size:17px;margin:14px 0 8px">開啟 PDF</a>
+      <a href="${url}" download="${Engine.escapeHTML((title || 'attachment') + '.pdf')}" style="display:block;color:#1e3a5f;text-decoration:none;padding:8px">下載 PDF</a>
+      <button type="button" style="border:0;background:none;color:#666;padding:8px;font-size:15px">關閉</button></div>`;
+    box.querySelector('button').onclick = () => box.remove();
+    box.addEventListener('click', (e) => { if (e.target === box) box.remove(); });
+    document.body.appendChild(box);
+  }
+
   function openPdfViewer(key, id) {
+    // iOS Safari：window.open 必須在點擊當下同步呼叫，先非同步讀 IndexedDB 再開會被擋。
+    const w = window.open('', '_blank');
+    if (w) { try { w.document.write('<title>PDF</title><p style="font-family:sans-serif;padding:20px">載入 PDF 中…</p>'); w.document.close(); } catch (_) {} }
+    const meta = Storage.listFor('attachments', key).find((a) => a.id === id);
     Attach.get(id).then((rec) => {
-      if (!rec || !rec.data) { showToast('此裝置尚無 PDF 內容，請同步'); return; }
-      const w = window.open('', '_blank');
-      if (w) { w.document.write(`<title>PDF</title><iframe src="${rec.data}" style="border:0;width:100vw;height:100vh"></iframe>`); w.document.close(); }
-      else showToast('瀏覽器擋下新分頁，請允許彈出視窗');
+      if (!rec || !rec.data) {
+        if (w) w.close();
+        showToast('此裝置尚無 PDF 內容，請同步');
+        return;
+      }
+      let url = null;
+      try {
+        const blob = pdfDataUrlToBlob(rec.data);
+        if (blob) url = URL.createObjectURL(blob);
+      } catch (_) {}
+      if (!url) url = rec.data;
+      if (w && !w.closed) {
+        w.location.href = url;
+      } else {
+        // 新分頁被擋（iOS PWA 常見）：給使用者親手點的連結，仍是使用者手勢。
+        showPdfOpenFallback(url, meta ? meta.title : 'PDF 附件');
+      }
+      if (url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+    }).catch(() => {
+      if (w) w.close();
+      showToast('PDF 讀取失敗，請再試一次');
     });
   }
 
