@@ -84,22 +84,32 @@
     if (loadingPromises.has(lawId)) return loadingPromises.get(lawId);
 
     const p = (async () => {
-      let data = null;
-      if (location.protocol !== 'file:') {
-        try {
-          const res = await fetch(`./data/laws/${lawId}.json`);
-          if (res.ok) data = await res.json();
-        } catch (_) {}
+      try {
+        let data = null;
+        if (location.protocol !== 'file:') {
+          // 一次短暫網路/SW 失敗不應讓該法整段工作階段都載不進來：
+          // 失敗後以 cache-bust 重試一次，再退回 .js 備援。
+          for (const suffix of ['', `?t=${Date.now()}`]) {
+            try {
+              const res = await fetch(`./data/laws/${lawId}.json${suffix}`, { cache: 'no-cache' });
+              if (res.ok) { data = await res.json(); break; }
+            } catch (_) {}
+          }
+        }
+        if (!data) {
+          try {
+            await loadScript(`./data/laws/${lawId}.js`);
+            data = global.__LAW_DATA__ && global.__LAW_DATA__[lawId];
+          } catch (_) {}
+        }
+        if (!data) throw new Error('法規資料暫時載入不了，請檢查網路後再點一次。');
+        const hydrated = hydrateLaw(data);
+        lawCache.set(lawId, hydrated);
+        return hydrated;
+      } finally {
+        // 成功或失敗都清掉 in-flight 紀錄，失敗不快取，下次點擊可重試。
+        loadingPromises.delete(lawId);
       }
-      if (!data) {
-        await loadScript(`./data/laws/${lawId}.js`);
-        data = global.__LAW_DATA__ && global.__LAW_DATA__[lawId];
-      }
-      if (!data) throw new Error(`找不到法規：${lawId}`);
-      const hydrated = hydrateLaw(data);
-      lawCache.set(lawId, hydrated);
-      loadingPromises.delete(lawId);
-      return hydrated;
     })();
 
     loadingPromises.set(lawId, p);
