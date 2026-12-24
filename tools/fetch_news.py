@@ -123,7 +123,6 @@ SOURCES = [
     ('mol', '勞動部新聞公告', mol, True),
     ('lawdb', '全國法規資料庫法規新訊', lawdb, False),
     ('moj', '法務部最新消息', moj, False),
-    ('lawbank', '法源法律新聞（勞動）', lawbank, True),
 ]
 
 def main():
