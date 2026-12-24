@@ -1785,7 +1785,7 @@
     app.pendingSel = { lawId, artId, start: offsets.start, end: offsets.end, text };
 
     // Instant Highlighter Mode on desktop mouseup
-    if (app.hlMode && isPointerUp && !app.isCoarsePointer) {
+    if (app.hlMode && (isPointerUp || app.isCoarsePointer)) {
       commitPendingHighlight(app.hlPresetColor, false);
       return;
     }
@@ -2501,6 +2501,8 @@
         <button class="snippet-btn" data-drawer-insert="mindmap-skel">🌳 本條心智圖</button>
         <button class="snippet-btn" data-drawer-insert="image">🖼 圖片</button>
         <button class="snippet-btn" data-drawer-insert="issue">💡 問題意識</button>
+        <button class="snippet-btn" id="btnNoteRecord">🎙 錄音</button>
+        <button class="snippet-btn" id="btnNoteCopy">📋 複製筆記</button>
       </div>
       ${Storage.listFor('attachments', key).length ? `<div class="att-grid" id="drawerAttGrid">${Storage.listFor('attachments', key).map((a) => `
         <button class="att-tile" data-open-att="${a.id}" data-art-key="${key}" data-att-type="${a.type}">
@@ -2554,6 +2556,8 @@
     });
 
     $('btnSaveDrawerNote').addEventListener('click', () => saveNoteNow(false));
+    $('btnNoteRecord')?.addEventListener('click', (e) => { if (window.SixLawsExpand?.toggleRecord) window.SixLawsExpand.toggleRecord(key, e.currentTarget); else showToast('錄音模組未載入'); });
+    $('btnNoteCopy')?.addEventListener('click', () => Engine.copyTextSafe(area.value || '').then((ok) => showToast(ok ? '已複製筆記' : '複製失敗')));
     let autoTimer = null;
     area.addEventListener('input', () => {
       $('noteSaveStatus').textContent = '編輯中...';
@@ -3647,6 +3651,10 @@
     $('btnTouchHlCancel').addEventListener('click', () => {
       window.getSelection().removeAllRanges();
       hideSelectionUI();
+    });
+    $('btnTouchHlCopy')?.addEventListener('click', () => {
+      if (app.pendingSel) Engine.copyTextSafe(app.pendingSel.text).then((ok) => showToast(ok ? '已複製選取文字' : '複製失敗'));
+      window.getSelection().removeAllRanges(); hideSelectionUI();
     });
     $('btnHlCopy').addEventListener('click', () => {
       if (app.pendingSel) {
