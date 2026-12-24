@@ -335,10 +335,16 @@
     $('btnToggleTitles').classList.toggle('active', !!s.showTitles);
     $('btnToggleDeleted').classList.toggle('active', !s.hideDeleted);
     $('btnToggleStickies').classList.toggle('active', s.showStickies !== false);
-    $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
     elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
-    elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
-    document.documentElement.classList.toggle('hide-shizi', s.showStudyChips === false);
+    // v240 判解類晶片各開關（舊 showStudyChips=false 遷移為憲釋關）
+    const chipShow = Object.assign({}, s.chipShow || {});
+    if (s.showStudyChips === false && chipShow.rulings === undefined) chipShow.rulings = false;
+    document.querySelectorAll('[data-chip-toggle]').forEach((b) => {
+      const k = b.dataset.chipToggle, on = chipShow[k] !== false;
+      b.classList.toggle('active', on);
+      document.documentElement.classList.toggle('hide-chip-' + k, !on);
+    });
+    document.documentElement.classList.toggle('hide-shizi', chipShow.rulings === false);
     elReadingContainer.classList.toggle('compact-cards', !!s.compactCards);
     $('btnToggleCompact').classList.toggle('active', !!s.compactCards);
     $('fontSizeSlider').value = s.fontSize || 17;
@@ -5126,10 +5132,13 @@
       Storage.updateSettings({ showStickies: Storage.getSettings().showStickies === false });
       applySettingsToDOM();
     });
-    $('btnToggleStudy').addEventListener('click', () => {
-      Storage.updateSettings({ showStudyChips: Storage.getSettings().showStudyChips === false });
+    document.querySelectorAll('[data-chip-toggle]').forEach((b) => b.addEventListener('click', () => {
+      const st = Storage.getSettings(), cs = Object.assign({}, st.chipShow || {});
+      if (st.showStudyChips === false && cs.rulings === undefined) cs.rulings = false;
+      cs[b.dataset.chipToggle] = cs[b.dataset.chipToggle] === false;
+      Storage.updateSettings({ chipShow: cs, showStudyChips: true });
       applySettingsToDOM();
-    });
+    }));
 
     // Color label editor
     $('btnSettingsModal').addEventListener('click', renderColorLabelGrid);

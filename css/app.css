@@ -2684,3 +2684,16 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 /* v239 顯示開關：釋字只隱藏憲釋晶片與面板入口，不動其他晶片 */
 .hide-shizi .study-chip[data-study-toggle="rulings"], .hide-shizi .side-entry[data-side-view="rulings"] { display: none !important; }
 .hide-titles .article-subject, .hide-deleted .article-card.is-deleted, .hide-stickies .sticky-layer { display: none !important; }
+
+/* v240 判解類晶片各開關 */
+.hide-chip-book .study-chip[data-study-toggle="book"], .hide-chip-book .side-entry[data-side-view="book"] { display:none !important; }
+.hide-chip-rulings .study-chip[data-study-toggle="rulings"], .hide-chip-rulings .side-entry[data-side-view="rulings"] { display:none !important; }
+.hide-chip-grand .study-chip[data-study-toggle="grand"], .hide-chip-grand .side-entry[data-side-view="grand"] { display:none !important; }
+.hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"] { display:none !important; }
+.hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
+.hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
+.hide-chip-uflb .study-chip[data-study-toggle="uflb"], .hide-chip-uflb .side-entry[data-side-view="uflb"] { display:none !important; }
+.hide-chip-regs .study-chip[data-study-toggle="regs"], .hide-chip-regs .side-entry[data-side-view="regs"] { display:none !important; }
+.hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }
+.hide-chip-scope .study-chip[data-study-toggle="scope"], .hide-chip-scope .side-entry[data-side-view="scope"] { display:none !important; }
+.hide-chip-penalty .study-chip[data-study-toggle="penalty"], .hide-chip-penalty .side-entry[data-side-view="penalty"] { display:none !important; }
