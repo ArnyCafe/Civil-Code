@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v235（2026-12-24 20:30 更新）">
+  <meta name="app-build" content="v236（2026-12-24 20:53 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -58,21 +58,27 @@
                   </div>
                 </details>
       <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
-      <button class="icon-btn" id="btnNews" title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span></button>
-      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
-              <span>🧠</span><span class="btn-lbl">背誦</span>
-            </button>
-      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
       <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
               <span>Aa</span>
             </button>
-      <a class="icon-btn" href="./guide/" title="功能說明：三部對照、筆記、考題、背誦、比較法" style="text-decoration:none"><span>❓</span><span class="btn-lbl">使用說明</span></a>
       <div class="hl-mode-pill" id="hlModePill" title="開啟螢光筆模式：選取文字即自動畫上選定顏色">
               <button class="icon-btn" id="btnHlMode" style="height:28px;padding:0 6px;font-size:13px;">
                 <span>🖍</span><span class="btn-lbl">螢光筆</span>
               </button>
               <span class="dot-row" id="hlPresetDots"></span>
             </div>
+      
+      <details class="dd" id="ddMore">
+        <summary class="toggle-pill" title="RSS、背誦、朗讀、使用說明">更多</summary>
+        <div class="dd-menu right" style="display:flex;flex-direction:column;gap:4px;min-width:150px">
+      <button class="icon-btn" id="btnNews" title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span></button>
+      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
+              <span>🧠</span><span class="btn-lbl">背誦</span>
+            </button>
+      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
+          <button class="icon-btn" id="btnGuide" title="功能說明（不換頁，關閉即回原法條）"><span>❓</span><span class="btn-lbl">使用說明</span></button>
+        </div>
+      </details>
       <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
               <span>◫</span><span class="btn-lbl">條文側欄</span>
             </button>
@@ -220,7 +226,7 @@
       </div>
       <div class="setting-row"><div><div class="setting-label">同步、備份與 iPad 連線</div></div><button class="btn-secondary" id="btnSyncModal" title="同步、備份與 iPad 連線">☁️ 同步</button></div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 使用說明</a>　·　<a href="docs/fanli.html">📖 凡例</a></div>
+      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="./guide/" data-guide-open>📘 使用說明</a>　·　<a href="docs/fanli.html">📖 凡例</a></div>
 
       <div class="setting-row">
         <div>
@@ -573,5 +579,29 @@
   <script src="./js/labor-l2.js"></script>
   <script src="./js/tts.js"></script>
   <script src="./js/my-notes.js"></script>
+
+  <!-- 使用說明覆蓋面板：不換頁，底下法條與位置不動，關閉即回原處 -->
+  <div id="guideOverlay" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);flex-direction:column">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg,#f3ead8)">
+      <button id="btnGuideClose" class="toggle-pill" style="font-weight:700">← 回原法條</button>
+      <b>使用說明</b><span style="opacity:.7;font-size:13px">關閉後回到剛才的法條原位置</span>
+    </div>
+    <iframe id="guideFrame" title="使用說明" style="flex:1;width:100%;border:0;background:#f3ead8"></iframe>
+  </div>
+  <script>
+  (function(){
+    var ov=document.getElementById('guideOverlay'),fr=document.getElementById('guideFrame');
+    function open(e){if(e)e.preventDefault();if(!fr.src)fr.src='./guide/';ov.hidden=false;ov.style.display='flex';var d=document.getElementById('ddMore');if(d)d.removeAttribute('open');document.getElementById('btnGuideClose').focus();}
+    function close(){ov.hidden=true;ov.style.display='none';}
+    document.getElementById('btnGuide').addEventListener('click',open);
+    document.querySelectorAll('[data-guide-open]').forEach(function(a){a.addEventListener('click',open);});
+    document.getElementById('btnGuideClose').addEventListener('click',close);
+    ov.addEventListener('click',function(e){if(e.target===ov)close();});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)close();});
+    // 更多選單點選後自動收起
+    var dd=document.getElementById('ddMore');
+    if(dd)dd.addEventListener('click',function(e){if(e.target.closest('button'))dd.removeAttribute('open');});
+  })();
+  </script>
 </body>
 </html>
