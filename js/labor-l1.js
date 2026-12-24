@@ -158,7 +158,7 @@
   window.SixLawsLaborL1 = {
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     scenarios: SCENARIOS, synonymHits: synonymHits, plain: PLAIN,
-    version: 'L1（2026-12-24）'
+    version: 'L2（2026-12-24）'
   };
   if (!IS_LABOR) return;
 
@@ -208,14 +208,14 @@
   function injectUI() {
     document.body.classList.add('labor-l1');
     applyMode();
-    // 版號 L1 + 實務/專業切換（頁首）
+    // 版號 L2 + 實務/專業切換（頁首）
     var actions = document.querySelector('.topbar-actions');
     if (actions && !document.getElementById('laborModeSwitch')) {
       var sw = document.createElement('span');
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<span class="labor-ver" title="勞動六法版號">L1</span>' +
+        '<span class="labor-ver" title="勞動六法版號">L2</span>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);

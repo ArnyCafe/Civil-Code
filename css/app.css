@@ -2654,3 +2654,26 @@ mark.phl { cursor:pointer; }
 body.labor-pro .labor-plain{display:none}
 body.labor-practical .study-chip.chip-foreign{display:none}
 .news-effective{font-weight:700;color:var(--accent)}
+
+/* 勞動六法 L2 候選：只在勞動版 labor-l2.js 注入的元素生效 */
+.labor-l2-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid var(--border,#e7dcc4)}
+.labor-l2-bar button{border:1px solid var(--border,#cbbfa5);background:var(--bg,#fff);color:inherit;border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer}
+.labor-l2-bar button:hover{border-color:var(--accent);color:var(--accent)}
+.labor-l2-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:1300;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px 14px}
+.labor-l2-card{background:var(--bg,#fff);color:inherit;border-radius:14px;max-width:860px;width:100%;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.labor-l2-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border,#e7dcc4);font-size:17px}
+.labor-l2-x{border:0;background:none;font-size:16px;cursor:pointer;color:inherit}
+.labor-l2-body{padding:12px 18px 18px;overflow:auto}
+.labor-l2-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.labor-l2-q{flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--border,#cbbfa5);border-radius:8px;font-size:14px;background:var(--bg,#fff);color:inherit}
+.labor-l2-chip{border:1px solid var(--border,#cbbfa5);background:none;color:inherit;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;text-decoration:none}
+.labor-l2-chip.active{background:var(--accent);color:#fff;border-color:transparent}
+.labor-l2-row{display:block;width:100%;text-align:left;border:0;border-bottom:1px dotted var(--border,#ddd);background:none;color:inherit;padding:9px 2px;font-size:14px;cursor:pointer;line-height:1.55}
+.labor-l2-row2{border-bottom:1px dotted var(--border,#ddd);padding:9px 2px;font-size:14px;line-height:1.55}
+.labor-l2-tag{background:rgba(30,58,95,.1);border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.labor-l2-sub{color:var(--text-muted,#777);font-size:13px}
+.labor-l2-note{font-size:13px;color:var(--text-muted,#777);margin-bottom:10px;line-height:1.6}
+.labor-l2-empty{padding:18px 4px;color:var(--text-muted,#777);font-size:14px;line-height:1.7}
+.labor-l2-term{border-bottom:1px dotted var(--border,#ddd);padding:9px 2px;font-size:14.5px;line-height:1.65}
+.labor-term{border-bottom:1px dashed var(--accent);cursor:pointer}
+.labor-term:hover{background:rgba(30,58,95,.12)}
