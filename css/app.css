@@ -2692,8 +2692,4 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 .hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"] { display:none !important; }
 .hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
 .hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
-.hide-chip-uflb .study-chip[data-study-toggle="uflb"], .hide-chip-uflb .side-entry[data-side-view="uflb"] { display:none !important; }
-.hide-chip-regs .study-chip[data-study-toggle="regs"], .hide-chip-regs .side-entry[data-side-view="regs"] { display:none !important; }
 .hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }
-.hide-chip-scope .study-chip[data-study-toggle="scope"], .hide-chip-scope .side-entry[data-side-view="scope"] { display:none !important; }
-.hide-chip-penalty .study-chip[data-study-toggle="penalty"], .hide-chip-penalty .side-entry[data-side-view="penalty"] { display:none !important; }
