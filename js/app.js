@@ -2064,7 +2064,7 @@
   // Law <select> with 786 options is heavy DOM; render only the selected
   // law up front and populate the full list on first focus/pointerdown.
   function lawSelectHTML(id, selectedId, extra = '') {
-    const sel = app.lawMap.get(selectedId);
+    const sel = app.lawMap.get(selectedId) || app.catalog[0];
     return `<select id="${id}" class="select-input" ${extra}>`
       + (sel ? `<option value="${sel.id}" selected>${Engine.escapeHTML(sel.name)}</option>` : '')
       + '</select>';
@@ -2238,8 +2238,17 @@
   }
 
   async function renderPeekTab() {
-    // 法條對照只在使用者點法條連結或主動選取時顯示目標，不自動挑另一部法。
+    // 法條對照：尚無對照目標時，先帶入中央目前條文（可直接改法規/條號，
+    // ⇄ 對調也立刻可見可用）；點法條連結則對照該條。
     let key = app.peekCursor >= 0 ? app.peekHistory[app.peekCursor] : null;
+    if (!key) {
+      const central = centralArticleKey() || app.sideKey;
+      if (central) {
+        app.peekHistory = [central];
+        app.peekCursor = 0;
+        key = central;
+      }
+    }
     if (!key) {
       const curLawId = app.currentLaw ? app.currentLaw.id : (app.catalog[0] && app.catalog[0].id);
       elDrawerBody.innerHTML = `
@@ -2377,15 +2386,16 @@
       $('compareArtInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpCompare(); });
       $('btnComparePrev')?.addEventListener('click', () => { if (prevArt) peekArticle(lawId, prevArt.id); });
       $('btnCompareNext')?.addEventListener('click', () => { if (nextArt) peekArticle(lawId, nextArt.id); });
-      $('btnCompareSwap')?.addEventListener('click', () => {
+      $('btnCompareSwap')?.addEventListener('click', async () => {
         if (!app.currentLaw) return;
-        const mainLawId = app.currentLaw.id;
-        // Find top visible article in main pane
-        const firstVisible = Array.from(elReadingContainer.querySelectorAll('.article-card'))
-          .find((c) => c.getBoundingClientRect().bottom > 120);
-        const mainArtId = firstVisible ? firstVisible.dataset.artId : (app.currentLaw._artList[0] && app.currentLaw._artList[0].id);
-        openLaw(lawId, effArtId);
-        if (mainArtId) peekArticle(mainLawId, mainArtId);
+        const central = centralArticleKey();
+        const [mainLawId, mainArtId] = central ? central.split(':') : [app.currentLaw.id, app.currentArtId];
+        // 先把中央原條文放進對照，再讓中央跳到對照條文；順序不可顛倒，
+        // 否則 openLaw 重繪後 peek 會被蓋掉、看起來像互換不見。
+        if (mainLawId && mainArtId) await peekArticle(mainLawId, mainArtId);
+        await openLaw(lawId, effArtId);
+        app.drawerTab = 'peek';
+        renderDrawer();
       });
       $('btnPeekCopy')?.addEventListener('click', () => copyArticleText(lawId, effArtId, false));
 
