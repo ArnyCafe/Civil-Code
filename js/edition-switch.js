@@ -1,29 +1,33 @@
 /* ==========================================================================
-   SixLawsEditionSwitch - 「大｜勞動｜小」三部切換鈕（共用邏輯，只寫一處）
+   SixLawsEditionSwitch - 「大｜勞動｜小｜勞小」切換鈕（共用邏輯，只寫一處）
    大六法（根目錄）、勞動六法（/labor/，殼由 sync_labor_shell.py 產生）、
-   小六法（/m/）同讀本檔；差別只在介面與選擇呈現資料，資料同一份。
+   小六法（/m/）、勞動小六法（/ml/，可獨立安裝）同讀本檔；
+   差別只在介面與選擇呈現資料，資料同一份。上方切換不精簡（定版）。
    切換盡量保留目前條文：大/勞動 hash 為 #lawId:artId，
    小六法 hash 為 #law/lawId/artId，互轉。目標為勞動六法而該法規不在
    勞動範圍時，回勞動六法首頁並提示，不空白、不錯誤。
    ========================================================================== */
 (function (global) {
   const path = location.pathname;
-  const current = global.__EDITION__ === 'labor' || /\/labor\/?$/.test(path) || /\/labor\//.test(path)
-    ? 'labor'
-    : (/\/m\/?$/.test(path) || /\/m\//.test(path) ? 'small' : 'big');
-  // 法典根目錄：去掉尾端的 labor/ 或 m/
-  const root = path.replace(/\/(labor|m)\/?$/, '/').replace(/\/(labor|m)\/[^/]*$/, '/')
+  const current = global.__EDITION__ === 'labor-small' || /\/ml\/?$/.test(path) || /\/ml\//.test(path)
+    ? 'small-labor'
+    : global.__EDITION__ === 'labor' || /\/labor\/?$/.test(path) || /\/labor\//.test(path)
+      ? 'labor'
+      : (/\/m\/?$/.test(path) || /\/m\//.test(path) ? 'small' : 'big');
+  // 法典根目錄：去掉尾端的 labor/、m/ 或 ml/
+  const root = path.replace(/\/(labor|ml|m)\/?$/, '/').replace(/\/(labor|ml|m)\/[^/]*$/, '/')
     .replace(/\/[^/]*\.html?$/, '/');
   const EDITIONS = [
     { id: 'big', label: '大', title: '大六法（完整版）', href: root, color: '#1d3557' },
     { id: 'labor', label: '勞動', title: '勞動六法', href: root + 'labor/', color: '#14532d' },
-    { id: 'small', label: '小', title: '小六法（考用可筆記）', href: root + 'm/', color: '#8f2a20' },
+    { id: 'small', label: '小', title: '小六法（考用筆記，先精簡再自己加）', href: root + 'm/', color: '#8f2a20' },
+    { id: 'small-labor', label: '勞小', title: '勞動小六法（先全給再刪減）', href: root + 'ml/', color: '#14532d' },
   ];
 
   function currentArticle() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (!h) return null;
-    if (current === 'small') {
+    if (current === 'small' || current === 'small-labor') {
       const p = h.split('/');
       return p[0] === 'law' && p[1] ? { lid: p[1], aid: p[2] || null } : null;
     }
@@ -33,7 +37,7 @@
 
   function hashFor(target, art) {
     if (!art) return '';
-    return target === 'small'
+    return (target === 'small' || target === 'small-labor')
       ? '#law/' + encodeURIComponent(art.lid) + (art.aid ? '/' + encodeURIComponent(art.aid) : '')
       : '#' + encodeURIComponent(art.lid) + (art.aid ? ':' + encodeURIComponent(art.aid) : '');
   }

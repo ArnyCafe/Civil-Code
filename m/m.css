@@ -415,3 +415,24 @@ html[data-theme="dark"] .rc-row button.on { color: #111; }
 .fx-jump select, .fx-jump input { height: 38px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); padding: 0 8px; }
 .fx-jump button { padding: 8px 14px; border-radius: 9px; background: var(--pri); color: #fff; font-weight: 700; }
 .empty-hint { color: var(--mute); padding: 12px 0; }
+
+/* ---- v228/m38 小六法新目的定版 ---- */
+/* 勞動小六法色調（深綠，與小六法磚紅不同） */
+html[data-edition="labor"] { --pri: #14532d; --pri2: #1b6b3a; --acc: #b8860b; }
+html[data-edition="labor"][data-theme="dark"] { --pri: #9fd8b4; --pri2: #b7e6c8; --acc: #e3c878; }
+html[data-edition="labor"] .top { background: #14532d; }
+html[data-edition="labor"][data-theme="dark"] .top { background: #0c3524; }
+/* 字型選擇：黑體（預設）／明體／楷體／粗黑 */
+html[data-font="serif"] body { font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif; }
+html[data-font="kai"] body { font-family: "Kaiti TC", "BiauKai", "DFKai-SB", serif; }
+html[data-font="heavy"] body { font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; font-weight: 600; }
+html[data-font="heavy"] .ac { font-weight: 600; }
+/* 加強重點：畫線與條號更醒目 */
+html.emph-on mark.hl { font-weight: 700; border-bottom-width: 3px; }
+html.emph-on .ano { outline-width: 2px; }
+html.emph-on .ati { color: var(--fg); font-weight: 700; }
+/* 草橘黃＝分類（原缺樣式，補齊）；舊第六色樣式保留不刪 */
+mark.hl-grassorange { background: rgba(240,184,74,.55); border-bottom-color: #b97a12; }
+html[data-theme="dark"] mark.hl-grassorange { background: rgba(240,184,74,.32); border-bottom-color: #f0b84a; }
+#btnRecord.rec-on { background: #c0392b; color: #fff; border-color: #c0392b; }
+.note-audios audio { height: 36px; }
