@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-23 09:05",
+ "updatedAt": "2026-12-24 08:30",
  "sources": [
   {
    "id": "judicial",
@@ -417,6 +417,101 @@
    "fetchedAt": "2026-12-21 23:47",
    "error": "法源自動抓取被拒，其餘法源標題為搜尋索引取得，請以原文為準。",
    "items": [
+    {
+     "title": "最低工資月薪30,900元／時薪205元，2027-01-01生效（2027年勞動部新制第1項）",
+     "date": "2026-10-16",
+     "url": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032192/ch08/type1/gov82/num28/Eg.pdf",
+     "summary": "法依據：最低工資法第13條第1項，勞動部勞動條2字第1150148692號公告（行政院公報第32卷第192期，2026-10-16）。月薪29,500→30,900元、時薪196→205元，約220萬名勞工受惠，自2027-01-01生效。",
+     "labor": true,
+     "manual": true,
+     "source": "行政院公報",
+     "category": "法規新訊",
+     "rssDate": "2026-12-24",
+     "edition": "both",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "行政院公報公告全文",
+       "url": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032192/ch08/type1/gov82/num28/Eg.pdf"
+      }
+     ]
+    },
+    {
+     "title": "外送員每筆訂單基本報酬47.1元，2027-01-01生效（2027年勞動部新制第3項）",
+     "date": "2026-11-03",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=169231",
+     "summary": "法依據：外送員權益保障及外送平臺管理法第5條第1、2項，勞動部勞動關2字第1150144551號公告（2026-11-03）；施行細則第4條第2項定計算方式。保障金額45→47.1元，每筆不低於外送期間換算時薪最低工資1.25倍與47.1元之較高者，疊單逐筆計算，自2027-01-01生效。",
+     "labor": true,
+     "manual": true,
+     "source": "行政院公報",
+     "category": "法規新訊",
+     "rssDate": "2026-12-24",
+     "edition": "both",
+     "rssOrder": 2,
+     "links": [
+      {
+       "label": "行政院公報公告",
+       "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=169231"
+      }
+     ]
+    },
+    {
+     "title": "民法部分條文修正草案預告：性自主受侵害請求權時效停止進行",
+     "date": "2026-12-01",
+     "url": "https://www.lawbank.com.tw/news/NewsContent.aspx?NID=216079.00",
+     "summary": "法務部2026-12-01公告（法律字第11503512510號，預告至2026-12-31）。增訂第129條之1、之2時效停止進行／不完成，修正第197條故意侵害性自主損害賠償時效15年、情節重大20年，並配合修正債務不履行人格權侵害之準用範圍。",
+     "labor": false,
+     "manual": true,
+     "source": "法務部",
+     "category": "法規新訊",
+     "rssDate": "2026-12-24",
+     "edition": "full",
+     "rssOrder": 3,
+     "links": [
+      {
+       "label": "法務部公告草案全文（法源轉載）",
+       "url": "https://www.lawbank.com.tw/news/NewsContent.aspx?NID=216079.00"
+      }
+     ]
+    },
+    {
+     "title": "勞保局公布2家職業工會欠費不得預收保險費",
+     "date": "2026-12-23",
+     "url": "https://www.mol.gov.tw/1607/1632/2665/102805/post",
+     "summary": "大台南宗教服務、基隆市雕刻業2家職業工會欠繳勞保及災保費逾寬限期，移送行政執行、所屬被保險人暫行拒絕給付；法依據勞保條例施行細則第40條、災保法施行細則第36條，會員憑繳費證明仍可請領。",
+     "labor": true,
+     "manual": true,
+     "source": "勞工保險局",
+     "category": "司法新聞",
+     "rssDate": "2026-12-24",
+     "edition": "both",
+     "rssOrder": 4,
+     "links": [
+      {
+       "label": "勞動部／勞保局公告",
+       "url": "https://www.mol.gov.tw/1607/1632/2665/102805/post"
+      }
+     ]
+    },
+    {
+     "title": "台南殺警案二審改判無期徒刑，判決全文上網（臺灣高等法院臺南分院112年度矚上重訴字第1號）",
+     "date": "2026-12-18",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TNHM%2c112%2c%e7%9f%9a%e4%b8%8a%e9%87%8d%e8%a8%b4%2c1%2c20261218%2c1&ot=in",
+     "summary": "115-12-18判決，12-23全文公開。法院認犯罪情節最嚴重，惟重度酒精使用障礙症屬精神障礙、道德可非難性有限，依113年憲判字第8號及國際人權規範不得判死，改判無期徒刑。",
+     "labor": false,
+     "manual": true,
+     "source": "臺灣高等法院臺南分院",
+     "category": "司法新聞",
+     "rssDate": "2026-12-24",
+     "edition": "full",
+     "rssOrder": 5,
+     "links": [
+      {
+       "label": "臺南高分院112矚上重訴1判決全文",
+       "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TNHM%2c112%2c%e7%9f%9a%e4%b8%8a%e9%87%8d%e8%a8%b4%2c1%2c20261218%2c1&ot=in"
+      }
+     ]
+    },
     {
      "title": "外國人聘僱五項修正草案預告：審查標準、許可管理辦法、就業安定費數額表、外國技術人力辦法、轉換雇主程序準則",
      "date": "2026-12-21",

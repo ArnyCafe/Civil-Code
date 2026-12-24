@@ -37,6 +37,34 @@
    "rssDate": "2026-12-23",
    "edition": "full",
    "rssOrder": 9
+  },
+  {
+   "title": "合意終止勞動契約（資遣文件附註年終獎金非停止條件）",
+   "caseNo": "115年度台上字第1673號",
+   "court": "最高法院",
+   "date": "2026-11-26",
+   "gist": "資遣文件另行附註要求年終獎金，屬另行請求，不當然使合意終止附停止條件；合意終止有效。本案未審勞動基準法第11條第5款不能勝任工作。",
+   "arts": "民法§99、勞動基準法§11",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1673%2c20261126%2c1&ot=in",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-24",
+   "edition": "both",
+   "rssOrder": 6
+  },
+  {
+   "title": "收養兒少強制媒合服務案",
+   "caseNo": "115年憲判字第8號",
+   "court": "憲法法庭",
+   "date": "2026-12-11",
+   "gist": "兒童及少年福利與權益保障法第16條第1項本文就特定親等以外出養、父母或監護人已覓得適當收養人時仍強制媒合代覓，於此範圍違憲，自公告日起失效。",
+   "arts": "兒童及少年福利與權益保障法§16、憲法§23",
+   "url": "https://cons.judicial.gov.tw/docdata.aspx?fid=5260&id=361501",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-24",
+   "edition": "full",
+   "rssOrder": 7
   }
  ]
 }
