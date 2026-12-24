@@ -13,7 +13,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm39';
+  const BUILD = 'm40';
   const MODE = (window.__EDITION__ === 'labor-small' || /\/ml(\/|$)/.test(location.pathname)) ? 'labor' : 'small';
   const IS_LABOR = MODE === 'labor';
   const ED_NAME = IS_LABOR ? '勞動小六法' : '考用（筆記）小六法';
@@ -284,7 +284,7 @@
     if (tab === 'paper') return showPaper(a, +b || 1);
     if (tab === 'marks') return showMarks(a || 'mark', b || '');
     if (tab === 'more') return showMore();
-    if (tab === 'ir') return showIr();
+    if (tab === 'ir') return IS_LABOR ? showIr() : showSearch('');
     if (tab === 'home') return showHome();
     if (tab === 'review') return showMarks('hl', '');
     if (tab === 'laws') { const dh = defaultHash(); history.replaceState(null, '', '#' + dh); curHash = dh; const p = dh.split('/'); showLaw(p[1], p[2]); setTimeout(openLawPicker, 350); return; }
@@ -1747,7 +1747,7 @@
     for (const [k, v] of Object.entries(U.notes || {})) if (v && terms.every((t) => String(v).includes(t))) mine.push([k, '筆記', String(v)]);
     for (const [k, arr] of Object.entries(U.highlights || {})) for (const h of arr) if (terms.every((t) => (h.text || '').includes(t) || (h.note || '').includes(t))) mine.push([k, hlLabel(h.color), h.text || '']);
     if (mine.length) html += `<div class="sec-h">我的筆記與畫線（${mine.length}）</div><div class="list res">${mine.slice(0, 40).map(([k, kind, txt]) => { const [lid, art] = k.split(':'); return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}・${esc(kind)}</div><div class="sub">${markText(esc(txt.slice(0, 80)), q)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>`;
-    html += `<div class="sec-h">${IS_LABOR ? '判解・考題・函釋' : '判解・函釋'}</div><div class="list"><button class="row" data-go="ir"><div class="main"><div class="nm">🏛 以「${esc(q)}」查函釋／判決／憲釋／大法庭／裁決${IS_LABOR ? '／考題' : ''}</div><div class="sub">開啟查詢面板（關鍵字已帶入）</div></div><span class="chev">›</span></button></div>`;
+    if (IS_LABOR) html += `<div class="sec-h">判解・考題・函釋</div><div class="list"><button class="row" data-go="ir"><div class="main"><div class="nm">🏛 以「${esc(q)}」查函釋／判決／憲釋／大法庭／裁決${IS_LABOR ? '／考題' : ''}</div><div class="sub">開啟查詢面板（關鍵字已帶入）</div></div><span class="chev">›</span></button></div>`;
     if (window.__irKw !== undefined) window.__irKw = q;
     if (!html) html = '<div class="empty">沒有結果</div>';
     out.innerHTML = html;
@@ -2658,7 +2658,7 @@
       }
     };
   }
-  $('#btnIr').onclick = () => go('ir');
+  { const bi = $('#btnIr'); if (bi) { if (!IS_LABOR) bi.style.display = 'none'; else bi.onclick = () => go('ir'); } }
   function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
