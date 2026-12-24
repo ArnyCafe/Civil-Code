@@ -4,7 +4,7 @@
  *  - m/ 內的程式：先連網，失敗才用離線副本
  *  - ../data/、../icons/：先用離線副本；超過 12 小時以條件請求（ETag）檢查是否更新，資料流量極小
  */
-const VER = 'm38-ml1';
+const VER = 'm39-ml2';
 const DB = 'sixlaws-ml';
 const ST = 'files';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', '../m/m.css', '../m/m.js', '../js/palette.js', '../js/core-laws.js', '../js/labor-laws.js', '../js/edition-switch.js', '../js/uflb.js', '../js/ir-search.js', '../js/foreign.js', '../fonts/brand-shufa.woff2', '../fonts/brand-fangsong.woff2'];

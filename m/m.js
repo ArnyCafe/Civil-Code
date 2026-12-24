@@ -13,7 +13,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm38';
+  const BUILD = 'm39';
   const MODE = (window.__EDITION__ === 'labor-small' || /\/ml(\/|$)/.test(location.pathname)) ? 'labor' : 'small';
   const IS_LABOR = MODE === 'labor';
   const ED_NAME = IS_LABOR ? '勞動小六法' : '考用（筆記）小六法';
@@ -279,6 +279,7 @@
     if (tab !== 'paper') { if (paperH) { view.removeEventListener('click', paperH); paperH = null; } if (swipeOff) swipeOff(); }
     if (tab === 'law') return showLaw(a, b, c);
     if (tab === 'search') return showSearch(a || '');
+    if (IS_LABOR && (tab === 'exam' || tab === 'practice' || tab === 'paper')) { history.replaceState(null, '', '#home'); return showHome(); }
     if (tab === 'exam') return showExamList(a || 'all');
     if (tab === 'practice') return a === 'run' ? showPracticeRun() : showPractice();
     if (tab === 'paper') return showPaper(a, +b || 1);
@@ -402,22 +403,22 @@
     return html;
   }
   function showHome() {
-    setTitle('考用小六法');
+    setTitle(IS_LABOR ? '勞動小六法' : '考用小六法');
     view.innerHTML = homeHTML() + '<div class="sec-h">更多</div><div class="list">'
       + '<button class="row" id="homeRecite"><div class="main"><div class="nm">🧠 背誦模式</div><div class="sub">隱藏定義／要件／效果／日期數字，點開對照</div></div><span class="chev">›</span></button>'
-      + '<button class="row" data-go="practice"><div class="main"><div class="nm">🎯 考題練習模式</div><div class="sub">遮答案作答・錯題進不熟清單・可計時</div></div><span class="chev">›</span></button>'
-      + '<button class="row" data-go="exam/all"><div class="main"><div class="nm">📝 歷屆考題</div></div><span class="chev">›</span></button>'
+      + (IS_LABOR ? '' : '<button class="row" data-go="practice"><div class="main"><div class="nm">🎯 考題練習模式</div><div class="sub">遮答案作答・錯題進不熟清單・可計時</div></div><span class="chev">›</span></button>'
+      + '<button class="row" data-go="exam/all"><div class="main"><div class="nm">📝 歷屆考題</div></div><span class="chev">›</span></button>')
       + '<button class="row" data-go="marks/hidden"><div class="main"><div class="nm">隱藏條文清單</div></div><span class="chev">›</span></button>'
-      + '<a class="row" href="../guide/" style="text-decoration:none;color:inherit"><div class="main"><div class="nm">❓ 功能說明</div><div class="sub">小六法與勞動小六法・筆記・考題・背誦</div></div><span class="chev">›</span></a>'
+      + '<a class="row" href="../guide/" style="text-decoration:none;color:inherit"><div class="main"><div class="nm">❓ 功能說明</div><div class="sub">' + (IS_LABOR ? '勞動小六法・筆記・背誦' : '小六法與勞動小六法・筆記・考題・背誦') + '</div></div><span class="chev">›</span></a>'
       + '<button class="row" data-go="more"><div class="main"><div class="nm">⚙︎ 設定與備份</div></div><span class="chev">›</span></button></div>';
     const hr = $('#homeRecite');
     if (hr) hr.onclick = () => { const cfg = reciteCfg(); cfg.on = true; saveNow(); go(defaultHash()); };
     restoreScroll();
   }
   function lawListHTML() {
-    const sort = U.set.lawSort;
+    const sort = IS_LABOR && U.set.lawSort === 'hot' ? 'cat' : U.set.lawSort;
     let html = '';
-    html += `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button><button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button><button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
+    html += `<div class="seg"><button data-sort="cat" class="${sort === 'cat' ? 'on' : ''}">依分類</button>${IS_LABOR ? '' : `<button data-sort="hot" class="${sort === 'hot' ? 'on' : ''}">依考題數</button>`}<button data-sort="core" class="${sort === 'core' ? 'on' : ''}">核心六法</button></div>`;
     const recent = U.hist.slice(0, 3);
     if (recent.length && sort === 'cat') {
       html += `<div class="sec-h">最近閱讀</div><div class="list">${recent.map((k) => { const [lid, art] = k.split(':'); return S.lawMap.has(lid) && (!IS_LABOR || S.inSet.has(lid)) ? `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}</div></div><span class="chev">›</span></button>` : ''; }).join('')}</div>`;
@@ -594,7 +595,7 @@
       <div class="rc-row"><span>強調</span>${chip(cfg.emphDate, 'emphDate', '日期數字')}${chip(cfg.emphEff, 'emphEff', '法律效果')}
         ${chip(cfg.typing, 'typing', '打字作答')}
         <button data-rc="revealAll">全部揭曉</button><button data-rc="maskAll">重新遮罩</button>
-        <button data-go="marks/weak">不熟清單</button><button data-go="exam/wrong">錯題本</button></div>
+        <button data-go="marks/weak">不熟清單</button>${IS_LABOR ? '' : '<button data-go="exam/wrong">錯題本</button>'}</div>
       <div class="rc-hint">${cfg.mode === 'mask' ? (cfg.typing ? '在空格打字作答，Enter 核對；👁 看答案。' : '先腦中答，再點空格對照；答不出的條文點下方「不熟」收進清單。') : cfg.mode === 'key' ? '重要文字保留、其餘淡化，適合快速掃讀要件與效果。' : '全部顯示，日期與法律效果可強調標示。'}</div>
     </div>`;
   }
@@ -632,24 +633,24 @@
     const b = [];
     // 內容邊界（定版）：小六法預設只留憲釋；一般判解／大法庭／函釋／裁決／比較法
     // 不預放，設定加回後才出現。勞動小六法全放。
-    if (a.rc) b.push(showJudgments() ? `<button data-act="rul">⚖️ 判解 ${a.rc}</button>` : `<button data-act="rul">📜 憲釋</button>`);
+    if (!IS_LABOR && a.rc) b.push(showJudgments() ? `<button data-act="rul">⚖️ 判解 ${a.rc}</button>` : `<button data-act="rul">📜 憲釋</button>`);
     const g = S.grandBy && S.grandBy[k];
-    if (showJudgments() && g && g.length) b.push(`<button data-act="grand">🏛 大法庭 ${g.length}</button>`);
+    if (!IS_LABOR && showJudgments() && g && g.length) b.push(`<button data-act="grand">🏛 大法庭 ${g.length}</button>`);
     const iss = S.issues && S.issues[k];
-    if (iss && iss.length) b.push(`<button data-act="iss">💡 問題 ${iss.length}</button>`);
+    if (!IS_LABOR && iss && iss.length) b.push(`<button data-act="iss">💡 問題 ${iss.length}</button>`);
     const ex = S.refs[k];
     const uc = window.SixLawsUflb ? SixLawsUflb.countFor(k) : 0;
-    if (showJudgments() && uc) b.push(`<button data-act="uf">⚖ 裁決 ${uc}</button>`);
-    if (showJudgments()) b.push(`<button data-act="interp">🏛 函釋</button>`);
-    if (ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
+    if (!IS_LABOR && showJudgments() && uc) b.push(`<button data-act="uf">⚖ 裁決 ${uc}</button>`);
+    if (IS_LABOR || showJudgments()) b.push(`<button data-act="interp">🏛 函釋</button>`);
+    if (!IS_LABOR && ex && ex.length) b.push(`<button data-act="exam">📝 考題 ${ex.length}</button>`);
     const fx = window.SixLawsForeign && S.fxReady ? SixLawsForeign.countFor(lid, a.id) : 0;
-    if (showForeign() && fx) b.push(`<button data-act="fx">🌐 比較 ${fx}</button>`);
+    if (!IS_LABOR && showForeign() && fx) b.push(`<button data-act="fx">🌐 比較 ${fx}</button>`);
     b.push(`<button data-act="note">✎ 筆記${(U.photos[k] || []).length ? ' 📷' + U.photos[k].length : ''}${(U.pdfs[k] || []).length ? ' 📄' + U.pdfs[k].length : ''}${(U.audios[k] || []).length ? ' 🎙' + U.audios[k].length : ''}</button>`);
     const fl = U.flags[k] || {};
     b.push(`<button data-act="imp" class="${fl.imp ? 'on' : ''}">★ 重要</button>`);
     b.push(`<button data-act="weak" class="${fl.weak ? 'on' : ''}">不熟</button>`);
     b.push(`<button data-act="custom">✎ 新法${U.customArts[k] ? '・對照' : ''}</button>`);
-    if (showReason() && (S.lawMap.get(lid) || {}).hasHistory) b.push(`<button data-act="hist">沿革・理由</button>`);
+    if ((IS_LABOR || showReason()) && (S.lawMap.get(lid) || {}).hasHistory) b.push(`<button data-act="hist">沿革・理由</button>`);
     b.push(U.hidden[k] ? `<button data-act="unhide">還原顯示</button>` : `<button data-act="hide">隱藏</button>`);
     return b.join('');
   }
@@ -737,7 +738,7 @@
       const d = curLaw.data, l = S.lawMap.get(lid);
       const items = d.items || [];
       const hiddenN = Object.keys(U.hidden).filter((k) => k.startsWith(lid + ':')).length;
-      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}${hiddenN ? `・已隱藏 ${hiddenN} 條（書籤頁可還原）` : ''} <button class="pill" id="btnCustomNew" style="font-size:13px;padding:3px 10px">＋ 自訂新條文</button> <button class="pill" id="btnRecite" style="font-size:13px;padding:3px 10px">🧠 背誦${reciteCfg().on ? '中' : ''}</button>${IS_LABOR ? ` <button class="pill" id="btnHideLaw" style="font-size:13px;padding:3px 10px">${U.hiddenLaws[lid] ? '還原整部顯示' : '隱藏整部'}</button>` : ''}</div>` + reciteBarHTML();
+      let html = `<div class="lawhead"><b>${esc(d.name)}</b>　${d.modifiedDate ? '修正 ' + fmtDate(d.modifiedDate) : ''}・${l.activeCount || ''} 條${!IS_LABOR && S.cnt.get(lid) ? '・考題引用 ' + S.cnt.get(lid) + ' 次' : ''}${hiddenN ? `・已隱藏 ${hiddenN} 條（書籤頁可還原）` : ''} <button class="pill" id="btnCustomNew" style="font-size:13px;padding:3px 10px">＋ 自訂新條文</button> <button class="pill" id="btnRecite" style="font-size:13px;padding:3px 10px">🧠 背誦${reciteCfg().on ? '中' : ''}</button>${IS_LABOR ? ` <button class="pill" id="btnHideLaw" style="font-size:13px;padding:3px 10px">${U.hiddenLaws[lid] ? '還原整部顯示' : '隱藏整部'}</button>` : ''}</div>` + reciteBarHTML();
       const parts = [];
       const news = (U.customNew[lid] || []).slice().sort((x, y) => artSortKey(x.id) - artSortKey(y.id));
       let ni = 0;
@@ -1715,7 +1716,7 @@
     for (const [k, v] of Object.entries(U.notes || {})) if (v && terms.every((t) => String(v).includes(t))) mine.push([k, '筆記', String(v)]);
     for (const [k, arr] of Object.entries(U.highlights || {})) for (const h of arr) if (terms.every((t) => (h.text || '').includes(t) || (h.note || '').includes(t))) mine.push([k, hlLabel(h.color), h.text || '']);
     if (mine.length) html += `<div class="sec-h">我的筆記與畫線（${mine.length}）</div><div class="list res">${mine.slice(0, 40).map(([k, kind, txt]) => { const [lid, art] = k.split(':'); return `<button class="row" data-go="law/${lid}/${art}"><div class="main"><div class="nm">${esc(artLabel(lid, art))}・${esc(kind)}</div><div class="sub">${markText(esc(txt.slice(0, 80)), q)}</div></div><span class="chev">›</span></button>`; }).join('')}</div>`;
-    html += `<div class="sec-h">判解・考題・函釋</div><div class="list"><button class="row" data-go="ir"><div class="main"><div class="nm">🏛 以「${esc(q)}」查函釋／判決／憲釋／大法庭／裁決／考題</div><div class="sub">開啟查詢面板（關鍵字已帶入）</div></div><span class="chev">›</span></button></div>`;
+    html += `<div class="sec-h">${IS_LABOR ? '判解・函釋' : '判解・考題・函釋'}</div><div class="list"><button class="row" data-go="ir"><div class="main"><div class="nm">🏛 以「${esc(q)}」查函釋／判決／憲釋／大法庭／裁決${IS_LABOR ? '' : '／考題'}</div><div class="sub">開啟查詢面板（關鍵字已帶入）</div></div><span class="chev">›</span></button></div>`;
     if (window.__irKw !== undefined) window.__irKw = q;
     if (!html) html = '<div class="empty">沒有結果</div>';
     out.innerHTML = html;
@@ -2374,7 +2375,7 @@
           : `<div class="set-row"><span>法規範圍</span>${seg('all', [[false, `國考 ${Array.from(S.cnt.keys()).filter((id) => S.lawMap.has(id)).length} 部`], [true, `全部 ${S.catalog.length} 部`]])}</div>`}
       </div>
       ${IS_LABOR ? `<div class="sec-h">勞動小六法：先全給，再刪減</div>
-      <div class="hint">勞動法條、函釋、裁決、判解預先全放。覺得不重要的法規，在該法頁首按「隱藏整部」；已隱藏者在此或選法清單下方還原，筆記畫線不刪。</div>
+      <div class="hint">勞動法條全放，條文旁只留函釋與沿革・理由；判解、裁決資料仍全收，可經頁首🏛查詢。覺得不重要的法規，在該法頁首按「隱藏整部」；已隱藏者在此或選法清單下方還原，筆記畫線不刪。</div>
       ${Object.keys(U.hiddenLaws).length ? `<div class="list">${Object.keys(U.hiddenLaws).filter((id) => S.lawMap.has(id)).map((id) => `<div class="set-row"><span>${esc(lawName(id))}</span><button class="pill" style="font-size:14px;padding:6px 14px" data-unhide-law-set="${esc(id)}">還原顯示</button></div>`).join('')}</div>` : ''}`
       : `<div class="sec-h">小六法內容：先精簡，再自己加</div>
       <div class="hint">預設只放條文、你的筆記重點畫線與憲釋（釋字＋憲法法庭判決）。需要參考資料時，逐項加回：</div>
@@ -2400,16 +2401,16 @@
       <div class="sec-h">離線下載（下載後無網路也能用）</div>
       <div class="list" id="offList">
         ${offRow('laws', IS_LABOR ? '勞動法典條文' : '國考法典條文', IS_LABOR ? '勞動法規全放' : '約 5 MB')}
-        ${offRow('exams', '歷屆國考考題', '約 7 MB')}
+        ${IS_LABOR ? '' : offRow('exams', '歷屆國考考題', '約 7 MB')}
         ${offRow('rul', IS_LABOR ? '勞動法典判解' : '國考法典判解', '約 18 MB')}
       </div>
       <div class="hint" id="offInfo">　</div>
       <button class="btn sec" id="btnClearOff">清除離線資料</button>
-      <div class="sec-h">功能說明</div><div class="hint"><a href="../guide/">開啟功能說明頁（三部對照、筆記、考題、背誦、比較法）</a></div>
+      <div class="sec-h">功能說明</div><div class="hint"><a href="../guide/">開啟功能說明頁（${IS_LABOR ? '勞動小六法、筆記、背誦' : '三部對照、筆記、考題、背誦、比較法'}）</a></div>
       <div class="sec-h">安裝到主畫面</div>
       <div class="hint">iPhone：Safari 開啟本頁 → 分享 → 加入主畫面。<br>Android：Chrome 選單 → 安裝應用程式／加到主畫面。</div>
       <div class="sec-h">關於</div>
-      <div class="hint">${BRAND3} ${BUILD}・資料更新 ${esc(S.updateDate)}${S.desktopBuild ? `・資料來源：大六法 ${esc(S.desktopBuild)}` : ''}<br>${IS_LABOR ? '勞動小六法：承載勞動六法的筆記、重點、畫線，勞動法條與函釋裁決預先全放，不重要自己隱藏整部（可還原）。' : '小六法：承載大六法的筆記、重點、畫線，先精簡再自己加；預設只放條文、筆記與憲釋，比較法、立法理由、一般判決在設定加回。'}<br>兩種小法典共用同一份筆記資料，並與大／勞動六法的筆記、畫線、書籤雙向合併（同裝置）；跨裝置仍用備份檔匯入合併。<br><a href="../">大六法</a>・<a href="../labor/">勞動六法</a>・<a href="../m/">小六法</a>・<a href="../ml/">勞動小六法</a></div>`;
+      <div class="hint">${BRAND3} ${BUILD}・資料更新 ${esc(S.updateDate)}${S.desktopBuild ? `・資料來源：大六法 ${esc(S.desktopBuild)}` : ''}<br>${IS_LABOR ? '勞動小六法：承載勞動六法的筆記、重點、畫線，勞動法條全放，條文旁只留函釋與沿革・理由，不重要自己隱藏整部（可還原）。' : '小六法：承載大六法的筆記、重點、畫線，先精簡再自己加；預設只放條文、筆記與憲釋，比較法、立法理由、一般判決在設定加回。'}<br>兩種小法典共用同一份筆記資料，並與大／勞動六法的筆記、畫線、書籤雙向合併（同裝置）；跨裝置仍用備份檔匯入合併。<br>${IS_LABOR ? '<a href="../labor/">勞動六法</a>・<a href="../ml/">勞動小六法</a>' : '<a href="../">大六法</a>・<a href="../labor/">勞動六法</a>・<a href="../m/">小六法</a>・<a href="../ml/">勞動小六法</a>'}</div>`;
     view.querySelectorAll('[data-set]').forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.set; let v = b.dataset.v;
@@ -2443,7 +2444,7 @@
   }
   function offRow(k, t, s) { return `<div class="set-row"><div><div>${t}</div><div class="sub" style="font-size:12px;color:var(--mute)" id="off-${k}">${s}</div></div><button class="pill" style="font-size:14px;padding:6px 14px" data-off="${k}">下載</button></div>`; }
   async function offUrls(k) {
-    if (k === 'laws') return ['index.json', 'taxonomy.json', 'search-index.json', 'issues.json', 'grand.json', 'exams/refs.json', ...S.set.map((id) => `laws/${id}.json`)];
+    if (k === 'laws') return ['index.json', 'taxonomy.json', 'search-index.json', 'issues.json', 'grand.json', ...(IS_LABOR ? [] : ['exams/refs.json']), ...S.set.map((id) => `laws/${id}.json`)];
     if (k === 'exams') { const idx = await loadExIndex(); return ['exams/index.json', 'exams/refs.json', ...idx.map((m) => `exams/${m.id}.json`)]; }
     if (k === 'rul') return S.set.filter((id) => (S.lawMap.get(id) || {}).rulingCount).map((id) => `rulings/${id}.json`);
     return [];
@@ -2540,18 +2541,19 @@
   const IR_TAG = ['🏛 函釋', '⚖️ 判決', '📜 憲釋', '🏛️ 大法庭', '⚖ 裁決', '📝 考題'];
   const IR = { kw: '', y1: '', y2: '', type: 'all', cat: '', res: null, shown: 0 };
   function showIr() {
+    if (IS_LABOR && IR.type === '5') IR.type = 'all';
     if (sQuery) IR.kw = sQuery;
-    setTitle('函釋・判決・裁決・考題查詢');
+    setTitle(IS_LABOR ? '函釋・判決・裁決查詢' : '函釋・判決・裁決・考題查詢');
     const cats = [];
     S.catalog.forEach((l) => { if (l.category && !cats.includes(l.category)) cats.push(l.category); });
     view.innerHTML = `<div class="irf">
       <input id="irY1" inputmode="numeric" placeholder="起年（民國或西元）" value="${esc(IR.y1)}">
       <input id="irY2" inputmode="numeric" placeholder="訖年" value="${esc(IR.y2)}">
       <select id="irCat"><option value="">全部科別</option>${cats.map((c) => `<option${IR.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '憲釋（釋字・憲判）'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決'], ['5', '考題']].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <select id="irTy">${[['all', '全部類型'], ['1', '判決・判例'], ['2', '憲釋（釋字・憲判）'], ['3', '大法庭'], ['0', '函釋'], ['4', '不當勞動行為裁決'], ...(IS_LABOR ? [] : [['5', '考題']])].map(([v, t]) => `<option value="${v}"${IR.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <input id="irKw" class="full" type="search" enterkeyhint="search" placeholder="關鍵字（空白分隔，可空白）" value="${esc(IR.kw)}">
       <button id="irGo">查詢</button></div>
-      <div class="ir-presets"><span>判解：</span><button data-irpreset="2">憲釋</button><button data-irpreset="3">大法庭</button><button data-irpreset="judge2012">判決（2012年後）</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、憲釋、大法庭、不當勞動行為裁決與考題；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
+      <div class="ir-presets"><span>判解：</span><button data-irpreset="2">憲釋</button><button data-irpreset="3">大法庭</button><button data-irpreset="judge2012">判決（2012年後）</button></div><div id="irOut"><div class="hint">可按年份、科別、類型與關鍵字查函釋、判決、憲釋、大法庭、不當勞動行為裁決${IS_LABOR ? '' : '與考題'}；每筆可展開全文，點標題前往所屬條文。<br>第一次查詢需下載索引，之後可離線。</div></div>`;
     $('#irGo').onclick = runIr;
     view.querySelectorAll('[data-irpreset]').forEach((b) => { b.onclick = () => {
       if (b.dataset.irpreset === 'judge2012') { $('#irTy').value = '1'; $('#irY1').value = '2012'; $('#irY2').value = '9999'; }
