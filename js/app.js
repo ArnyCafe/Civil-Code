@@ -2185,7 +2185,7 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const allEntries = [
       { view: 'history', icon: '📜', name: IS_LABOR ? '沿革・理由' : '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (art.ri ? `★${art.ri}` : '') },
+      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (impCountOf(lawId, art) ? `★${impCountOf(lawId, art)}` : '') },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
       ...(window.SixLawsUflb && SixLawsUflb.countFor(key) ? [{ view: 'uflb', icon: '⚖', name: '裁決', desc: '不當勞動行為裁決決定', n: SixLawsUflb.countFor(key) }] : []),
@@ -3944,14 +3944,19 @@
   // =========================================================================
   // 判解 / 大法庭 / 問題意識 / 名詞解釋
   // =========================================================================
-  // 釋字數＝憲判＋釋字（不含判例、大法庭）；判決數＝書冊判決＋判例（判例歸判決）
+  // 憲釋數＝計數檔（v235 已套掛載收斂、含 shizi 補掛去重，與面板一致；不再另加 shiziCountFor 以免重複，
+  // 也不用舊 art.rc/art.ri——那是收斂前數字）。判決數＝書冊判決＋判例（判例歸判決）
   function shiziCountOf(lawId, art, key) {
     const c = Study.rulingCountsFor(lawId, art.id);
-    return (c ? c.C : (art.rc || 0)) + Study.shiziCountFor(key, 'C');
+    return c ? c.C : 0;
   }
   function xianfaCountOf(lawId, art, key) {
     const c = Study.rulingCountsFor(lawId, art.id);
-    return (c ? c.CJ : 0) + Study.shiziCountFor(key, 'CJ');
+    return c ? c.CJ : 0;
+  }
+  function impCountOf(lawId, art) {
+    const c = Study.rulingCountsFor(lawId, art.id);
+    return c ? c.imp : 0;
   }
   function judgmentCountOf(lawId, art) {
     const c = Study.rulingCountsFor(lawId, art.id);
@@ -3962,7 +3967,7 @@
     const rc = shiziCountOf(lawId, art, key);
     const xc = xianfaCountOf(lawId, art, key);
     const rg = Study.grandCountFor(key);
-    const ri = art.ri || 0;
+    const ri = impCountOf(lawId, art);
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
     const ec = Exams.countFor(key);
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, art.id) : { valid: 0, obsolete: 0 };

@@ -98,11 +98,12 @@
     rulingCounts = (await loadData('./data/ruling-counts.json', './data/ruling-counts.js', '__RULING_COUNTS__')) || {};
     return rulingCounts;
   }
-  // [釋字C, 憲判CJ, 判例J, 大法庭G]；計數檔未載入時回 null（呼叫端以舊 rc 退回）
+  // [釋字C, 憲判CJ, 判例J, 大法庭G, 重要憲釋imp]：已套掛載收斂（KEEP）並含 shizi.json 補掛、去重，
+  // 與面板實際顯示一致（v235；舊計數未套收斂，刑訴§1 誤示憲釋2★1）。計數檔未載入時回 null。
   function rulingCountsFor(lawId, artId) {
     if (!rulingCounts) return null;
-    const v = (rulingCounts[lawId] || {})[artId] || [0, 0, 0, 0];
-    return { C: v[0] || 0, CJ: v[1] || 0, J: v[2] || 0, G: v[3] || 0 };
+    const v = (rulingCounts[lawId] || {})[artId] || [0, 0, 0, 0, 0];
+    return { C: v[0] || 0, CJ: v[1] || 0, J: v[2] || 0, G: v[3] || 0, imp: v[4] || 0 };
   }
 
   function getIssues(key) {
