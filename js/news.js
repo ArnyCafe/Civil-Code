@@ -62,6 +62,9 @@
       (i.summary ? '<div class="news-sum">' + esc(i.summary) + '</div>' : '') +
       (i.gist ? '<div class="news-sum">' + esc(i.gist) + '</div>' : '') +
       (i.arts ? '<div class="news-sum">相關條文：' + esc(i.arts) + '</div>' : '') +
+      // 勞動六法 L1：有資料才顯示，不猜生效日/雇主應辦事項
+      (IS_LABOR && (i.effectiveDate || i.effective || i['生效日']) ? '<div class="news-sum news-effective">生效日：' + esc(i.effectiveDate || i.effective || i['生效日']) + '</div>' : '') +
+      (IS_LABOR && (i.employerAction || i.action || i['雇主要做什麼']) ? '<div class="news-sum news-action">雇主要做什麼：' + esc(i.employerAction || i.action || i['雇主要做什麼']) + '</div>' : '') +
       linksHTML(i);
     if (i.content) {
       return '<div class="news-item">' + inner +

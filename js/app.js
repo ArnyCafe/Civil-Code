@@ -823,12 +823,14 @@
     elSidebarBody.innerHTML = parts.join('') + lawExamTocHTML();
   }
   function lawExamTocHTML() {
+    if (IS_LABOR) return '';
     const n = app.currentLaw && window.SixLawsExams ? SixLawsExams.lawCount(app.currentLaw.id) : 0;
     return n ? `<button class="toc-item lvl-0 toc-exam" data-law-exam-open="1">📝 考古題（${n} 題）</button>` : '';
   }
 
   // ---- 各法條文最後的「考古題」分頁 ----
   async function appendLawExamTab(law) {
+    if (IS_LABOR) return;
     if (!window.SixLawsExams || elReadingContainer.querySelector('.law-exam-tab')) return;
     const sec = document.createElement('section');
     sec.className = 'law-exam-tab';
@@ -2110,7 +2112,7 @@
   const SIDE_VIEW_LABEL = {
     home: '本條資料', history: '舊法／理由', rulings: '釋字', grand: '大法庭',
     book: '判決', issues: '問題', exams: '考題', foreign: '比較法',
-    interp: '函釋', regs: '命令', scope: '適用範圍', uflb: '不當勞動行為裁決'
+    interp: '函釋', regs: '命令', penalty: '裁罰・期限', scope: '適用範圍', uflb: '不當勞動行為裁決'
   };
 
   // 本條資料：法規名＋條號＋該條已有資料入口；點入口在側欄內顯示該項資料。
@@ -2181,19 +2183,26 @@
     }
 
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
-    const entries = [
-      { view: 'history', icon: '📜', name: '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: art.ri ? `★${art.ri}` : '' },
+    const allEntries = [
+      { view: 'history', icon: '📜', name: IS_LABOR ? '沿革・理由' : '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
+      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (art.ri ? `★${art.ri}` : '') },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
       ...(window.SixLawsUflb && SixLawsUflb.countFor(key) ? [{ view: 'uflb', icon: '⚖', name: '裁決', desc: '不當勞動行為裁決決定', n: SixLawsUflb.countFor(key) }] : []),
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
-      { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, artId) : 0 },
+      { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0 },
       { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
-      { view: 'regs', icon: '📜', name: '命令', desc: '引用本條之法規命令', n: window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, artId) : 0 },
+      { view: 'regs', icon: '📜', name: IS_LABOR ? '子法' : '命令', desc: '引用本條之法規命令', n: window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0 },
+      { view: 'penalty', icon: '⚠', name: '裁罰・期限', desc: '本法罰則與申請/通報期限條文', n: 0 },
       { view: 'issues', icon: '💡', name: '問題', desc: '問題意識與爭點', n: Study.getIssues(key).length + Storage.listFor('userIssues', key).length },
-      { view: 'scope', icon: '🧭', name: '適用範圍', desc: '本條適用範圍整理', n: window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, artId) : 0 }
+      { view: 'scope', icon: '🧭', name: '適用範圍', desc: '本條適用範圍整理', n: window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0 }
     ];
+    // 勞動六法 L1：函釋→子法→判決/裁決→裁罰期限→沿革理由；考題拿掉，比較法僅專業版
+    const entries = IS_LABOR
+      ? ['interp', 'regs', 'scope', 'book', 'uflb', 'rulings', 'grand', 'penalty', 'issues',
+         ...((window.SixLawsLaborL1 && SixLawsLaborL1.mode() === 'pro') ? ['foreign'] : []), 'history']
+          .map((v) => allEntries.find((e) => e.view === v)).filter(Boolean)
+      : allEntries.filter((e) => e.view !== 'penalty');
     const note = Storage.getNote(key);
     const linksN = (art.r ? art.r.length : 0) + (art.b ? art.b.length : 0) + Storage.getCustomLinksFor(key).length;
     elDrawerBody.innerHTML = head + `
@@ -2702,6 +2711,13 @@
     }
 
     const sections = [];
+    if (IS_LABOR && window.SixLawsLaborL1) {
+      const syn = SixLawsLaborL1.synonymHits(q);
+      if (syn.length) {
+        sections.push('<div class="search-group-title">🧭 實務情境</div>' + syn.map((e) =>
+          `<button class="search-item" data-search-go="${e.law}:${e.art}"><div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(e.label)}</span></div><div class="search-item-snippet">先看情境相關條文，再看下方搜尋結果</div></button>`).join(''));
+      }
+    }
     const parsedQ = Engine.parseMultiQuery(q);
     const isMulti = parsedQ.includes.length > 1 || parsedQ.excludes.length > 0;
     const primaryTok = parsedQ.includes[0] || q.toLowerCase();
@@ -3696,7 +3712,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L1（2026-12-24）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -3948,7 +3964,23 @@
     const fx = window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0;
     const bk = judgmentCountOf(lawId, art);
     const uc = window.SixLawsUflb ? SixLawsUflb.countFor(key) : 0;
-    if (!rc && !xc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk && !uc) return '';
+    if (!rc && !xc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk && !uc && !IS_LABOR) return '';
+    if (IS_LABOR) {
+      // 勞動六法 L1 實務順序：函釋→子法→判決/裁決（憲釋/大法庭併入）→裁罰期限→沿革理由（條文旁理由鈕）
+      // 考題/星級入口拿掉（資料不刪）；比較法僅專業版（CSS 控制顯示）
+      return `<div class="study-row">
+      ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
+      ${rgc ? chip('regs', '📜 子法', rgc) : ''}
+      ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
+      ${bk ? chip('book', '📕 判決', bk) : ''}
+      ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
+      ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : ''}
+      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${chip('penalty', '⚠ 裁罰・期限', 0)}
+      ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
+      ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx).replace('class="study-chip', 'class="study-chip chip-foreign') : ''}
+    </div>`;
+    }
     return `<div class="study-row">
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 判決', bk) : ''}
@@ -4005,6 +4037,15 @@
         filter, hideAbolished: app.hideAbolished,
         marks: (no) => Storage.getRulingMark(no)
       });
+    }
+    if (panel === 'penalty') {
+      // 裁罰與期限聚合：本法罰則/期限相關條文（依主旨與條文關鍵字），點選對照閱讀
+      const law = await Engine.loadLaw(lawId);
+      const hits = (law.items || []).filter((it) => it.t === 'A' && !it.d &&
+        (/罰則|罰鍰|公布|期限|期間/.test(it.ti || '') || /處新臺幣[^。]{0,30}罰鍰/.test(it.c || '')));
+      if (!hits.length) return '<div class="empty-hint" style="padding:10px;">本法未查得罰則或期限條文。</div>';
+      return '<div class="fk-kind">【本法裁罰與期限條文】（' + hits.length + '）</div>' + hits.map((it) =>
+        `<button class="search-item" data-peek-law="${lawId}" data-peek-art="${it.id}"><div class="search-item-head"><span class="search-item-law">第 ${Engine.escapeHTML(it.id)} 條</span>${it.ti ? `<span class="search-item-title">【${Engine.escapeHTML(it.ti)}】</span>` : ''}</div><div class="search-item-snippet">${Engine.escapeHTML((it.c || '').slice(0, 72).replace(/\n/g, ' '))}…</div></button>`).join('');
     }
     if (panel === 'uflb') { if (!window.SixLawsUflb) return ''; await SixLawsUflb.load(); return SixLawsUflb.panelHTML(key); }
     if (panel === 'issues') return Study.renderIssuesHTML(key, Storage.listFor('userIssues', key));
