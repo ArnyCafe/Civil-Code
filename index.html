@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v236（2026-12-24 20:53 更新）">
+  <meta name="app-build" content="v237（2026-12-24 21:05 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -57,7 +57,7 @@
                   <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 釋字</button>
                   </div>
                 </details>
-      <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
+      <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">條文</button>
       <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
               <span>Aa</span>
             </button>
@@ -68,19 +68,15 @@
               <span class="dot-row" id="hlPresetDots"></span>
             </div>
       
-      <details class="dd" id="ddMore">
-        <summary class="toggle-pill" title="RSS、背誦、朗讀、使用說明">更多</summary>
-        <div class="dd-menu right" style="display:flex;flex-direction:column;gap:4px;min-width:150px">
-      <button class="icon-btn" id="btnNews" title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span></button>
+      
+      <button class="icon-btn" id="btnNews" title="新聞：重要釋令、司法新聞、精選判決"><span class="btn-lbl">新聞</span></button>
       <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
               <span>🧠</span><span class="btn-lbl">背誦</span>
             </button>
-      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
-          <button class="icon-btn" id="btnGuide" title="功能說明（不換頁，關閉即回原法條）"><span>❓</span><span class="btn-lbl">使用說明</span></button>
-        </div>
-      </details>
-      <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
-              <span>◫</span><span class="btn-lbl">條文側欄</span>
+      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）" aria-label="朗讀">🔊</button>
+          <button class="icon-btn" id="btnGuide" title="功能說明（不換頁，關閉即回原法條）"><span>？</span></button>
+        <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
+              <span class="btn-lbl">側欄</span>
             </button>
     </div>
   </header>

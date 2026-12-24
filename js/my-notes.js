@@ -128,8 +128,8 @@
     const btn = document.createElement('button');
     btn.className = 'icon-btn'; btn.id = 'btnMyTitles';
     btn.title = '我的標題・集中筆記・疑問';
-    btn.innerHTML = '<span>🧭</span><span class="btn-lbl">我的標題</span>';
-    bar.appendChild(btn);
+    btn.innerHTML = '<span class="btn-lbl">核心</span>';
+    bar.insertBefore(btn, document.querySelector('#btnGuide'));
     const panel = document.createElement('div');
     panel.id = 'myTitlesPanel';
     panel.style.cssText = 'display:none;position:fixed;top:56px;right:12px;z-index:1200;width:min(480px,94vw);max-height:84vh;overflow:auto;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ccc);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.25);padding:14px';

@@ -2677,3 +2677,6 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 .labor-l2-term{border-bottom:1px dotted var(--border,#ddd);padding:9px 2px;font-size:14.5px;line-height:1.65}
 .labor-term{border-bottom:1px dashed var(--accent);cursor:pointer}
 .labor-term:hover{background:rgba(30,58,95,.12)}
+
+/* v237 頁首收窄 */
+.topbar{gap:4px;padding:0 6px}.topbar-actions{gap:2px}.topbar .icon-btn,.topbar .toggle-pill{padding:0 5px;min-width:0;font-size:13px}.omni-search-wrap{max-width:300px}
