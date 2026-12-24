@@ -152,7 +152,7 @@
     const lines = s.split('\n').map((l) => l.replace(/^[ \t\u3000]+|[ \t\u3000]+$/g, '')).filter(Boolean);
     const out = [];
     for (const l of lines) {
-      if (out.length && !RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) out[out.length - 1] += l;
+      if (out.length && ((!RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) || /^[，。、；：）」』]$/.test(l))) out[out.length - 1] += l;
       else out.push(l);
     }
     return out.join('\n')
@@ -319,7 +319,7 @@
       if (!subj) subj = String(x.body || '').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (subj.length > 90) subj = subj.slice(0, 90) + '…';
       const q = /[？?]$/.test(subj) ? subj : `「${subj}」應如何認定或處理？`;
-      let body = String(x.body || '').replace(/\s*:::[\s\S]*$/, '').trim();
+      let body = joinPara(String(x.body || '').replace(/\s*:::[\s\S]*$/, '')).trim();
       if (body.length > 420) body = body.slice(0, 420) + '…（全文見函釋面板）';
       const head = [x.unit, x.no, x.date].filter(Boolean).join(' ');
       return { q, a: `【${head}】${body}`, tag: '函釋' };
