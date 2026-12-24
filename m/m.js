@@ -2518,7 +2518,7 @@
     const s = String(t == null ? '' : t).replace(/\r/g, '').replace(/\s*:::\s*$/, '');
     const out = [];
     for (const l of s.split('\n').map((x) => x.replace(/^[ \t\u3000]+|[ \t\u3000]+$/g, '')).filter(Boolean)) {
-      if (out.length && !RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) out[out.length - 1] += l; else out.push(l);
+      if (out.length && ((!RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) || /^[，。、；：）」』]$/.test(l))) out[out.length - 1] += l; else out.push(l);
     }
     return out.join('\n').replace(RE_SP, '').replace(/[ \t]+(?=[，。、；：」）？！])/g, '')
       .replace(/([。；：])[ \t]*((?:[一二三四五六七八九十]+、)|(?:[（(][一二三四五六七八九十]+[)）]))/g, '$1\n$2').replace(/[ \t]{2,}/g, ' ');
