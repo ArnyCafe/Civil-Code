@@ -523,6 +523,9 @@
 
     if (app.sidebarTab === 'laws') renderLawsList();
     else if (app.sidebarTab === 'toc') renderLawTOC();
+    else if (app.sidebarTab === 'problems' && window.SixLawsLaborL1 && SixLawsLaborL1.renderProblemsSidebar) {
+      SixLawsLaborL1.renderProblemsSidebar(elSidebarBody);
+    }
     else if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) {
       app.indexView = app.sidebarTab;
       if (app.currentLaw) app.indexLawId = app.currentLaw.id;
@@ -2731,8 +2734,8 @@
     if (IS_LABOR && window.SixLawsLaborL1) {
       const syn = SixLawsLaborL1.synonymHits(q);
       if (syn.length) {
-        sections.push('<div class="search-group-title">🧭 實務情境</div>' + syn.map((e) =>
-          `<button class="search-item" data-search-go="${e.law}:${e.art}"><div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(e.label)}</span></div><div class="search-item-snippet">先看情境相關條文，再看下方搜尋結果</div></button>`).join(''));
+        sections.push('<div class="search-group-title">🧭 實務問題</div>' + syn.map((e) =>
+          `<button class="search-item" data-search-go="${e.law}:${e.art}"><div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(e.label)}</span></div><div class="search-item-snippet">先看問題的解決法條，再看下方搜尋結果</div></button>`).join(''));
       }
     }
     const parsedQ = Engine.parseMultiQuery(q);
@@ -2964,9 +2967,11 @@
       updateBackdrop();
     });
 
-    // Sidebar Tabs
-    document.querySelectorAll('.sidebar-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
+    // Sidebar Tabs（委派：勞動版注入的「問題」分頁亦可點）
+    document.querySelector('.sidebar-tabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.sidebar-tab');
+      if (!btn) return;
+      {
         app.sidebarTab = btn.dataset.stab;
         renderSidebar();
         const viewOfTab = { book: 'book', shizi: 'rulings', xianfa: 'rulings', grand: 'grand', exams: 'exams' };
@@ -2976,7 +2981,7 @@
           const cur = explicitArticleKey();
           if (cur) openArticleData(cur, viewOfTab[app.sidebarTab]);
         }
-      });
+      }
     });
 
     elSidebarLawFilter.addEventListener('input', () => renderLawsList());
@@ -3729,7 +3734,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L2（2026-12-24）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L3（2026-12-24）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
