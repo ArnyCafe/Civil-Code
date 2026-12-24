@@ -338,6 +338,7 @@
     $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
     elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
     elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
+    document.documentElement.classList.toggle('hide-shizi', s.showStudyChips === false);
     elReadingContainer.classList.toggle('compact-cards', !!s.compactCards);
     $('btnToggleCompact').classList.toggle('active', !!s.compactCards);
     $('fontSizeSlider').value = s.fontSize || 17;

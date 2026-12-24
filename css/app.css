@@ -2680,3 +2680,7 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 
 /* v237 頁首收窄 */
 .topbar{gap:4px;padding:0 6px}.topbar-actions{gap:2px}.topbar .icon-btn,.topbar .toggle-pill{padding:0 5px;min-width:0;font-size:13px}.omni-search-wrap{max-width:300px}
+
+/* v239 顯示開關：釋字只隱藏憲釋晶片與面板入口，不動其他晶片 */
+.hide-shizi .study-chip[data-study-toggle="rulings"], .hide-shizi .side-entry[data-side-view="rulings"] { display: none !important; }
+.hide-titles .article-subject, .hide-deleted .article-card.is-deleted, .hide-stickies .sticky-layer { display: none !important; }

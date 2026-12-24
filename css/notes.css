@@ -21,7 +21,6 @@
 
 /* ---------- 條文下方：判解 / 大法庭 / 問題意識 ---------- */
 .study-row { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 9px; }
-.hide-study-chips .study-row { display: none; }
 .study-chip {
   display: inline-flex; align-items: center; gap: 4px;
   height: 26px; padding: 0 10px; border-radius: 13px;
