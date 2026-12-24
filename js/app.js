@@ -335,9 +335,16 @@
     $('btnToggleTitles').classList.toggle('active', !!s.showTitles);
     $('btnToggleDeleted').classList.toggle('active', !s.hideDeleted);
     $('btnToggleStickies').classList.toggle('active', s.showStickies !== false);
-    $('btnToggleStudy').classList.toggle('active', s.showStudyChips !== false);
     elReadingContainer.classList.toggle('hide-stickies', s.showStickies === false);
-    elReadingContainer.classList.toggle('hide-study-chips', s.showStudyChips === false);
+    // v240 判解類晶片各開關（舊 showStudyChips=false 遷移為憲釋關）
+    const chipShow = Object.assign({}, s.chipShow || {});
+    if (s.showStudyChips === false && chipShow.rulings === undefined) chipShow.rulings = false;
+    document.querySelectorAll('[data-chip-toggle]').forEach((b) => {
+      const k = b.dataset.chipToggle, on = chipShow[k] !== false;
+      b.classList.toggle('active', on);
+      document.documentElement.classList.toggle('hide-chip-' + k, !on);
+    });
+    document.documentElement.classList.toggle('hide-shizi', chipShow.rulings === false);
     elReadingContainer.classList.toggle('compact-cards', !!s.compactCards);
     $('btnToggleCompact').classList.toggle('active', !!s.compactCards);
     $('fontSizeSlider').value = s.fontSize || 17;
@@ -516,6 +523,9 @@
 
     if (app.sidebarTab === 'laws') renderLawsList();
     else if (app.sidebarTab === 'toc') renderLawTOC();
+    else if (app.sidebarTab === 'problems' && window.SixLawsLaborL1 && SixLawsLaborL1.renderProblemsSidebar) {
+      SixLawsLaborL1.renderProblemsSidebar(elSidebarBody);
+    }
     else if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) {
       app.indexView = app.sidebarTab;
       if (app.currentLaw) app.indexLawId = app.currentLaw.id;
@@ -2064,7 +2074,7 @@
   // Law <select> with 786 options is heavy DOM; render only the selected
   // law up front and populate the full list on first focus/pointerdown.
   function lawSelectHTML(id, selectedId, extra = '') {
-    const sel = app.lawMap.get(selectedId);
+    const sel = app.lawMap.get(selectedId) || app.catalog[0];
     return `<select id="${id}" class="select-input" ${extra}>`
       + (sel ? `<option value="${sel.id}" selected>${Engine.escapeHTML(sel.name)}</option>` : '')
       + '</select>';
@@ -2185,7 +2195,7 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const allEntries = [
       { view: 'history', icon: '📜', name: IS_LABOR ? '沿革・理由' : '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (art.ri ? `★${art.ri}` : '') },
+      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (impCountOf(lawId, art) ? `★${impCountOf(lawId, art)}` : '') },
       { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
       ...(window.SixLawsUflb && SixLawsUflb.countFor(key) ? [{ view: 'uflb', icon: '⚖', name: '裁決', desc: '不當勞動行為裁決決定', n: SixLawsUflb.countFor(key) }] : []),
@@ -2238,8 +2248,17 @@
   }
 
   async function renderPeekTab() {
-    // 法條對照只在使用者點法條連結或主動選取時顯示目標，不自動挑另一部法。
+    // 法條對照：尚無對照目標時，先帶入中央目前條文（可直接改法規/條號，
+    // ⇄ 對調也立刻可見可用）；點法條連結則對照該條。
     let key = app.peekCursor >= 0 ? app.peekHistory[app.peekCursor] : null;
+    if (!key) {
+      const central = centralArticleKey() || app.sideKey;
+      if (central) {
+        app.peekHistory = [central];
+        app.peekCursor = 0;
+        key = central;
+      }
+    }
     if (!key) {
       const curLawId = app.currentLaw ? app.currentLaw.id : (app.catalog[0] && app.catalog[0].id);
       elDrawerBody.innerHTML = `
@@ -2377,15 +2396,16 @@
       $('compareArtInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpCompare(); });
       $('btnComparePrev')?.addEventListener('click', () => { if (prevArt) peekArticle(lawId, prevArt.id); });
       $('btnCompareNext')?.addEventListener('click', () => { if (nextArt) peekArticle(lawId, nextArt.id); });
-      $('btnCompareSwap')?.addEventListener('click', () => {
+      $('btnCompareSwap')?.addEventListener('click', async () => {
         if (!app.currentLaw) return;
-        const mainLawId = app.currentLaw.id;
-        // Find top visible article in main pane
-        const firstVisible = Array.from(elReadingContainer.querySelectorAll('.article-card'))
-          .find((c) => c.getBoundingClientRect().bottom > 120);
-        const mainArtId = firstVisible ? firstVisible.dataset.artId : (app.currentLaw._artList[0] && app.currentLaw._artList[0].id);
-        openLaw(lawId, effArtId);
-        if (mainArtId) peekArticle(mainLawId, mainArtId);
+        const central = centralArticleKey();
+        const [mainLawId, mainArtId] = central ? central.split(':') : [app.currentLaw.id, app.currentArtId];
+        // 先把中央原條文放進對照，再讓中央跳到對照條文；順序不可顛倒，
+        // 否則 openLaw 重繪後 peek 會被蓋掉、看起來像互換不見。
+        if (mainLawId && mainArtId) await peekArticle(mainLawId, mainArtId);
+        await openLaw(lawId, effArtId);
+        app.drawerTab = 'peek';
+        renderDrawer();
       });
       $('btnPeekCopy')?.addEventListener('click', () => copyArticleText(lawId, effArtId, false));
 
@@ -2714,8 +2734,8 @@
     if (IS_LABOR && window.SixLawsLaborL1) {
       const syn = SixLawsLaborL1.synonymHits(q);
       if (syn.length) {
-        sections.push('<div class="search-group-title">🧭 實務情境</div>' + syn.map((e) =>
-          `<button class="search-item" data-search-go="${e.law}:${e.art}"><div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(e.label)}</span></div><div class="search-item-snippet">先看情境相關條文，再看下方搜尋結果</div></button>`).join(''));
+        sections.push('<div class="search-group-title">🧭 實務問題</div>' + syn.map((e) =>
+          `<button class="search-item" data-search-go="${e.law}:${e.art}"><div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(e.label)}</span></div><div class="search-item-snippet">先看問題的解決法條，再看下方搜尋結果</div></button>`).join(''));
       }
     }
     const parsedQ = Engine.parseMultiQuery(q);
@@ -2947,9 +2967,11 @@
       updateBackdrop();
     });
 
-    // Sidebar Tabs
-    document.querySelectorAll('.sidebar-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
+    // Sidebar Tabs（委派：勞動版注入的「問題」分頁亦可點）
+    document.querySelector('.sidebar-tabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.sidebar-tab');
+      if (!btn) return;
+      {
         app.sidebarTab = btn.dataset.stab;
         renderSidebar();
         const viewOfTab = { book: 'book', shizi: 'rulings', xianfa: 'rulings', grand: 'grand', exams: 'exams' };
@@ -2959,7 +2981,7 @@
           const cur = explicitArticleKey();
           if (cur) openArticleData(cur, viewOfTab[app.sidebarTab]);
         }
-      });
+      }
     });
 
     elSidebarLawFilter.addEventListener('input', () => renderLawsList());
@@ -3712,7 +3734,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L2（2026-12-24）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L3（2026-12-24）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -3934,14 +3956,19 @@
   // =========================================================================
   // 判解 / 大法庭 / 問題意識 / 名詞解釋
   // =========================================================================
-  // 釋字數＝憲判＋釋字（不含判例、大法庭）；判決數＝書冊判決＋判例（判例歸判決）
+  // 憲釋數＝計數檔（v235 已套掛載收斂、含 shizi 補掛去重，與面板一致；不再另加 shiziCountFor 以免重複，
+  // 也不用舊 art.rc/art.ri——那是收斂前數字）。判決數＝書冊判決＋判例（判例歸判決）
   function shiziCountOf(lawId, art, key) {
     const c = Study.rulingCountsFor(lawId, art.id);
-    return (c ? c.C : (art.rc || 0)) + Study.shiziCountFor(key, 'C');
+    return c ? c.C : 0;
   }
   function xianfaCountOf(lawId, art, key) {
     const c = Study.rulingCountsFor(lawId, art.id);
-    return (c ? c.CJ : 0) + Study.shiziCountFor(key, 'CJ');
+    return c ? c.CJ : 0;
+  }
+  function impCountOf(lawId, art) {
+    const c = Study.rulingCountsFor(lawId, art.id);
+    return c ? c.imp : 0;
   }
   function judgmentCountOf(lawId, art) {
     const c = Study.rulingCountsFor(lawId, art.id);
@@ -3952,7 +3979,7 @@
     const rc = shiziCountOf(lawId, art, key);
     const xc = xianfaCountOf(lawId, art, key);
     const rg = Study.grandCountFor(key);
-    const ri = art.ri || 0;
+    const ri = impCountOf(lawId, art);
     const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
     const ec = Exams.countFor(key);
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, art.id) : { valid: 0, obsolete: 0 };
@@ -5110,10 +5137,13 @@
       Storage.updateSettings({ showStickies: Storage.getSettings().showStickies === false });
       applySettingsToDOM();
     });
-    $('btnToggleStudy').addEventListener('click', () => {
-      Storage.updateSettings({ showStudyChips: Storage.getSettings().showStudyChips === false });
+    document.querySelectorAll('[data-chip-toggle]').forEach((b) => b.addEventListener('click', () => {
+      const st = Storage.getSettings(), cs = Object.assign({}, st.chipShow || {});
+      if (st.showStudyChips === false && cs.rulings === undefined) cs.rulings = false;
+      cs[b.dataset.chipToggle] = cs[b.dataset.chipToggle] === false;
+      Storage.updateSettings({ chipShow: cs, showStudyChips: true });
       applySettingsToDOM();
-    });
+    }));
 
     // Color label editor
     $('btnSettingsModal').addEventListener('click', renderColorLabelGrid);

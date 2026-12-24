@@ -2630,23 +2630,22 @@ mark.phl { cursor:pointer; }
 .labor-ver{font-size:11px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:1px 5px;margin-right:4px}
 .labor-mode-switch button{border:1px solid var(--border,#cbbfa5);background:none;color:inherit;border-radius:7px;padding:3px 8px;font-size:12.5px;cursor:pointer}
 .labor-mode-switch button.active{background:var(--accent);color:#fff;border-color:transparent}
-.labor-scenario-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid var(--border,#e7dcc4);background:var(--bg-subtle,rgba(0,0,0,.03))}
-.labor-scenario-bar-title{font-size:12px;font-weight:700;color:var(--text-muted)}
-.labor-scenario-bar button{border:1px solid var(--border,#cbbfa5);background:var(--bg,#fff);color:inherit;border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer}
-.labor-scenario-bar button:hover{border-color:var(--accent);color:var(--accent)}
-.labor-scenario-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:1200;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px 14px}
-.labor-scenario-card{background:var(--bg,#fff);color:var(--text,#222);border-radius:14px;max-width:620px;width:100%;max-height:84vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.3)}
-.labor-scenario-head{display:flex;align-items:baseline;gap:10px;padding:14px 16px 8px}
-.labor-scenario-head b{font-size:18px}
-.labor-scenario-head span{font-size:12.5px;color:var(--text-muted)}
-.labor-scenario-x{margin-left:auto;border:0;background:none;font-size:16px;cursor:pointer;color:inherit}
-.labor-scenario-body{padding:4px 16px 16px}
-.labor-scenario-sec{font-size:12px;font-weight:700;color:var(--text-muted);margin:12px 0 6px}
-.labor-q{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--border,#e7dcc4);background:none;color:inherit;border-radius:10px;padding:10px 12px;margin-bottom:6px;font-size:14.5px;cursor:pointer}
-.labor-q:hover{border-color:var(--accent)}
-.labor-q-src{flex:none;font-size:12px;color:var(--accent)}
-.labor-law-row{display:flex;flex-wrap:wrap;gap:6px}
-.labor-law-chip{border:1px solid var(--border,#cbbfa5);background:none;color:inherit;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+.labor-bar-title{font-size:12px;font-weight:700;color:var(--text-muted)}
+/* 勞動六法 L3「問題」分頁與條文反向連結 */
+.labor-problems-head{font-size:14px;font-weight:700;padding:10px 12px 4px}
+.labor-problems-head span{display:block;font-size:12px;font-weight:400;color:var(--text-muted);margin-top:2px}
+.labor-problems-q{width:calc(100% - 24px);margin:6px 12px;padding:7px 10px;border:1px solid var(--border,#cbbfa5);border-radius:8px;font-size:14px;background:var(--bg,#fff);color:inherit}
+.labor-problems-group{font-size:12px;font-weight:700;color:var(--text-muted);padding:12px 12px 4px}
+.labor-problem{display:block;width:calc(100% - 24px);margin:0 12px 6px;text-align:left;border:1px solid var(--border,#e7dcc4);background:none;color:inherit;border-radius:10px;padding:9px 11px;cursor:pointer}
+.labor-problem:hover{border-color:var(--accent)}
+.labor-problem.highlight{border-color:var(--accent);background:rgba(143,42,32,.07)}
+.labor-problem-q{display:block;font-size:14px;line-height:1.55}
+.labor-problem-src{display:block;font-size:12px;color:var(--accent);margin-top:3px}
+.labor-problems-empty{padding:16px 12px;color:var(--text-muted);font-size:14px}
+.labor-article-problems{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px}
+.labor-article-problems-head{font-size:11.5px;font-weight:700;color:var(--accent)}
+.labor-article-problems button{border:1px solid var(--border,#cbbfa5);background:none;color:inherit;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;text-align:left}
+.labor-article-problems button:hover{border-color:var(--accent);color:var(--accent)}
 .labor-plain{border-left:3px solid var(--accent);background:rgba(143,42,32,.05);border-radius:0 8px 8px 0;padding:8px 12px;margin:6px 0 8px;font-size:13.5px;line-height:1.65}
 .labor-plain-head{font-size:11.5px;font-weight:700;color:var(--accent);margin-bottom:2px}
 .labor-plain-err{color:#92400e}
@@ -2677,3 +2676,19 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 .labor-l2-term{border-bottom:1px dotted var(--border,#ddd);padding:9px 2px;font-size:14.5px;line-height:1.65}
 .labor-term{border-bottom:1px dashed var(--accent);cursor:pointer}
 .labor-term:hover{background:rgba(30,58,95,.12)}
+
+/* v237 頁首收窄 */
+.topbar{gap:4px;padding:0 6px}.topbar-actions{gap:2px}.topbar .icon-btn,.topbar .toggle-pill{padding:0 5px;min-width:0;font-size:13px}.omni-search-wrap{max-width:300px}
+
+/* v239 顯示開關：釋字只隱藏憲釋晶片與面板入口，不動其他晶片 */
+.hide-shizi .study-chip[data-study-toggle="rulings"], .hide-shizi .side-entry[data-side-view="rulings"] { display: none !important; }
+.hide-titles .article-subject, .hide-deleted .article-card.is-deleted, .hide-stickies .sticky-layer { display: none !important; }
+
+/* v240 判解類晶片各開關 */
+.hide-chip-book .study-chip[data-study-toggle="book"], .hide-chip-book .side-entry[data-side-view="book"] { display:none !important; }
+.hide-chip-rulings .study-chip[data-study-toggle="rulings"], .hide-chip-rulings .side-entry[data-side-view="rulings"] { display:none !important; }
+.hide-chip-grand .study-chip[data-study-toggle="grand"], .hide-chip-grand .side-entry[data-side-view="grand"] { display:none !important; }
+.hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"] { display:none !important; }
+.hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
+.hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
+.hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }

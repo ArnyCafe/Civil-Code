@@ -1,6 +1,7 @@
-/* 勞動六法 L1（2026-12-24）：實務任務導向呈現層。
+/* 勞動六法 L1–L3（2026-12-24）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
-   資料共用一份，不複製法條；情境問題只標法源條號，連結跳回既有條文。 */
+   資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
+   每題標明解決法條；條文卡片反向連結相關問題，雙向可達。 */
 (function () {
   var IS_LABOR = window.__EDITION__ === 'labor' || /\/labor(\/|$)/.test(location.pathname);
   var MODE_KEY = 'sixlaws.laborMode'; // 'practical'（實務版，預設）| 'pro'（專業版）
@@ -23,8 +24,8 @@
     });
   }
 
-  // 八情境：常見問題（口語）→ 法源條號；法源清單列主要法規
-  var SCENARIOS = [
+  // 問題分組：常見問題（口語）→ 解決法條（L3 取消情境入口，改列「問題」分頁）
+  var PROBLEM_GROUPS = [
     { id: 'hire', name: '僱用與契約', desc: '試用期、定期契約、派遣、競業禁止',
       laws: [['labor_std', '勞動基準法'], ['emp_serv', '就業服務法'], ['labor_pen', '勞工退休金條例']],
       qs: [
@@ -102,20 +103,20 @@
       ] }
   ];
 
-  // 口語同義詞：搜尋先給情境，再給條文（app.js renderOmniSearch 取用）
+  // 口語同義詞：搜尋先給實務問題的解決法條，再給條文（app.js renderOmniSearch 取用）
   var SYNONYMS = [
-    { words: ['被開除', '被炒', '開除', '炒魷魚', '解僱', '資遣', '被fire', 'fire'], scenario: 'fire', label: '解僱與離職', law: 'labor_std', art: '11' },
-    { words: ['加班沒給錢', '加班費', '沒給加班', '加班'], scenario: 'wage', label: '工資工時', law: 'labor_std', art: '24' },
-    { words: ['懷孕被調職', '懷孕', '孕婦', '產假'], scenario: 'leave', label: '休假請假', law: 'gender_work', art: '11' },
-    { words: ['不給特休', '特休', '年假'], scenario: 'leave', label: '休假請假', law: 'labor_std', art: '38' },
-    { words: ['試用期'], scenario: 'hire', label: '僱用與契約', law: 'labor_std', art: '11' },
-    { words: ['競業'], scenario: 'hire', label: '僱用與契約', law: 'labor_std', art: '9-1' },
-    { words: ['職災', '工傷', '受傷'], scenario: 'injury', label: '職災與保險', law: 'labor_std', art: '59' },
-    { words: ['調解'], scenario: 'dispute', label: '勞資爭議', law: 'labor_disp', art: '9' },
-    { words: ['工會', '打壓'], scenario: 'union', label: '工會與團協', law: 'labor_union', art: '35' },
-    { words: ['勞檢', '勞動檢查', '罰鍰', '被罰'], scenario: 'inspect', label: '檢查與裁罰', law: 'labor_insp', art: '15' },
-    { words: ['退休金', '退休'], scenario: 'fire', label: '解僱與離職', law: 'labor_std', art: '53' },
-    { words: ['育嬰', '留停'], scenario: 'leave', label: '休假請假', law: 'gender_work', art: '16' }
+    { words: ['被開除', '被炒', '開除', '炒魷魚', '解僱', '資遣', '被fire', 'fire'], label: '解僱與離職', law: 'labor_std', art: '11' },
+    { words: ['加班沒給錢', '加班費', '沒給加班', '加班'], label: '工資工時', law: 'labor_std', art: '24' },
+    { words: ['懷孕被調職', '懷孕', '孕婦', '產假'], label: '休假請假', law: 'gender_work', art: '11' },
+    { words: ['不給特休', '特休', '年假'], label: '休假請假', law: 'labor_std', art: '38' },
+    { words: ['試用期'], label: '僱用與契約', law: 'labor_std', art: '11' },
+    { words: ['競業'], label: '僱用與契約', law: 'labor_std', art: '9-1' },
+    { words: ['職災', '工傷', '受傷'], label: '職災與保險', law: 'labor_std', art: '59' },
+    { words: ['調解'], label: '勞資爭議', law: 'labor_disp', art: '9' },
+    { words: ['工會', '打壓'], label: '工會與團協', law: 'labor_union', art: '35' },
+    { words: ['勞檢', '勞動檢查', '罰鍰', '被罰'], label: '檢查與裁罰', law: 'labor_insp', art: '15' },
+    { words: ['退休金', '退休'], label: '解僱與離職', law: 'labor_std', art: '53' },
+    { words: ['育嬰', '留停'], label: '休假請假', law: 'gender_work', art: '16' }
   ];
   function synonymHits(q) {
     if (!IS_LABOR || !q) return [];
@@ -123,6 +124,24 @@
     return SYNONYMS.filter(function (e) {
       return e.words.some(function (w) { return s.indexOf(w.toLowerCase()) >= 0; });
     });
+  }
+
+  var LAW_NAMES = {
+    labor_std: '勞動基準法', gender_work: '性別平等工作法',
+    labor_occ_ins: '勞工職業災害保險及保護法', osha: '職業安全衛生法',
+    labor_disp: '勞資爭議處理法', labor_inc: '勞動事件法',
+    labor_union: '工會法', coll_agree: '團體協約法', labor_insp: '勞動檢查法'
+  };
+  // 問題清單攤平：id 供條文反向連結定位；law/art 為解決法條
+  var PROBLEMS = [];
+  PROBLEM_GROUPS.forEach(function (g) {
+    g.qs.forEach(function (q) {
+      PROBLEMS.push({ id: 'p' + (PROBLEMS.length + 1), group: g.name,
+        q: q[0], law: q[1], art: q[2], lawName: LAW_NAMES[q[1]] || q[1] });
+    });
+  });
+  function problemsFor(law, art) {
+    return PROBLEMS.filter(function (p) { return p.law === law && p.art === art; });
   }
 
   // 勞基法核心條文白話要點（實務版）：要點／常見錯誤／檢查清單
@@ -157,8 +176,9 @@
 
   window.SixLawsLaborL1 = {
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
-    scenarios: SCENARIOS, synonymHits: synonymHits, plain: PLAIN,
-    version: 'L2（2026-12-24）'
+    problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
+    synonymHits: synonymHits, plain: PLAIN,
+    version: 'L3（2026-12-24）'
   };
   if (!IS_LABOR) return;
 
@@ -168,54 +188,82 @@
     });
   }
   function go(law, art) {
-    closeScenario();
     location.hash = '#' + law + (art ? ':' + art : '');
     // hash 未變時 hashchange 不觸發，補送一次讓 app 開啟
     window.dispatchEvent(new HashChangeEvent('hashchange'));
+    if (window.innerWidth <= 860) {
+      var sb = document.getElementById('sidebar');
+      if (sb) sb.classList.add('collapsed');
+      var bd = document.getElementById('mobileBackdrop');
+      if (bd) bd.classList.remove('show');
+    }
   }
 
-  var scenarioEl = null;
-  function closeScenario() { if (scenarioEl) { scenarioEl.remove(); scenarioEl = null; } }
-  function openScenario(id) {
-    var sc = SCENARIOS.find(function (s) { return s.id === id; });
-    if (!sc) return;
-    closeScenario();
-    scenarioEl = document.createElement('div');
-    scenarioEl.className = 'labor-scenario-backdrop';
-    scenarioEl.innerHTML =
-      '<div class="labor-scenario-card" role="dialog" aria-modal="true" aria-label="' + esc(sc.name) + '">' +
-      '<div class="labor-scenario-head"><b>' + esc(sc.name) + '</b><span>' + esc(sc.desc) + '</span>' +
-      '<button type="button" class="labor-scenario-x" aria-label="關閉">✕</button></div>' +
-      '<div class="labor-scenario-body">' +
-      '<div class="labor-scenario-sec">常見問題</div>' +
-      sc.qs.map(function (q) {
-        return '<button type="button" class="labor-q" data-go-law="' + esc(q[1]) + '" data-go-art="' + esc(q[2]) + '">' +
-          esc(q[0]) + '<span class="labor-q-src">第 ' + esc(q[2]) + ' 條 ›</span></button>';
-      }).join('') +
-      '<div class="labor-scenario-sec">主要法源</div><div class="labor-law-row">' +
-      sc.laws.map(function (l) {
-        return '<button type="button" class="labor-law-chip" data-go-law="' + esc(l[0]) + '">' + esc(l[1]) + '</button>';
-      }).join('') + '</div></div></div>';
-    document.body.appendChild(scenarioEl);
-    scenarioEl.addEventListener('click', function (e) {
-      if (e.target === scenarioEl || e.target.closest('.labor-scenario-x')) { closeScenario(); return; }
+  // 「問題」分頁：列出全部問題，每題標明解決法條，點選跳該條文
+  function renderProblemsSidebar(body, highlightId) {
+    if (!body) return;
+    body.innerHTML =
+      '<div class="labor-problems-head">實務問題（' + PROBLEMS.length + ' 題）' +
+      '<span>點問題跳到解決法條；條文旁亦可連回問題</span></div>' +
+      '<input type="search" class="labor-problems-q" placeholder="🔎 篩問題：加班、資遣、特休…" aria-label="篩選問題">' +
+      '<div class="labor-problems-list"></div>';
+    var list = body.querySelector('.labor-problems-list');
+    var input = body.querySelector('.labor-problems-q');
+    function render() {
+      var kw = (input.value || '').replace(/\s/g, '');
+      var html = '';
+      PROBLEM_GROUPS.forEach(function (g) {
+        var items = PROBLEMS.filter(function (p) {
+          return p.group === g.name &&
+            (!kw || (p.q + p.lawName + '第' + p.art + '條').replace(/\s/g, '').indexOf(kw) >= 0);
+        });
+        if (!items.length) return;
+        html += '<div class="labor-problems-group">' + esc(g.name) + '</div>' + items.map(function (p) {
+          return '<button type="button" class="labor-problem' +
+            (p.id === highlightId ? ' highlight' : '') + '" data-problem-id="' + esc(p.id) +
+            '" data-go-law="' + esc(p.law) + '" data-go-art="' + esc(p.art) + '">' +
+            '<span class="labor-problem-q">' + esc(p.q) + '</span>' +
+            '<span class="labor-problem-src">解決法條：' + esc(p.lawName) + '第 ' + esc(p.art) + ' 條 ›</span></button>';
+        }).join('');
+      });
+      list.innerHTML = html || '<div class="labor-problems-empty">沒有符合的問題，換個關鍵字試試。</div>';
+      if (highlightId) {
+        var el = list.querySelector('[data-problem-id="' + highlightId + '"]');
+        if (el) el.scrollIntoView({ block: 'center' });
+      }
+    }
+    input.addEventListener('input', render);
+    list.addEventListener('click', function (e) {
       var b = e.target.closest('[data-go-law]');
       if (b) go(b.dataset.goLaw, b.dataset.goArt || null);
     });
+    render();
   }
-  window.SixLawsLaborL1.openScenario = openScenario;
+  function openProblemsTab(highlightId) {
+    injectUI();
+    document.querySelectorAll('.sidebar-tab').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.stab === 'problems');
+    });
+    var fw = document.getElementById('sidebarFilterWrap');
+    if (fw) fw.style.display = 'none';
+    var sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('collapsed');
+    renderProblemsSidebar(document.getElementById('sidebarBody'), highlightId || null);
+  }
+  window.SixLawsLaborL1.renderProblemsSidebar = renderProblemsSidebar;
+  window.SixLawsLaborL1.openProblems = openProblemsTab;
 
   function injectUI() {
     document.body.classList.add('labor-l1');
     applyMode();
-    // 版號 L2 + 實務/專業切換（頁首）
+    // 版號 L3 + 實務/專業切換（頁首）
     var actions = document.querySelector('.topbar-actions');
     if (actions && !document.getElementById('laborModeSwitch')) {
       var sw = document.createElement('span');
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<span class="labor-ver" title="勞動六法版號">L2</span>' +
+        '<span class="labor-ver" title="勞動六法版號">L3</span>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);
@@ -225,21 +273,17 @@
       });
       applyMode();
     }
-    // 情境入口列（主區上方，法典目錄退第二層仍在左欄）
-    var main = document.getElementById('mainPane');
-    if (main && !document.getElementById('laborScenarioBar')) {
-      var bar = document.createElement('nav');
-      bar.id = 'laborScenarioBar';
-      bar.className = 'labor-scenario-bar';
-      bar.setAttribute('aria-label', '勞動實務情境入口');
-      bar.innerHTML = '<span class="labor-scenario-bar-title">情境</span>' + SCENARIOS.map(function (s) {
-        return '<button type="button" data-scenario="' + esc(s.id) + '" title="' + esc(s.desc) + '">' + esc(s.name) + '</button>';
-      }).join('');
-      main.insertBefore(bar, main.firstChild);
-      bar.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-scenario]');
-        if (b) openScenario(b.dataset.scenario);
-      });
+    // 「問題」分頁（左欄，法典／目錄之後）：取代已取消的情境入口列
+    var tabs = document.querySelector('.sidebar-tabs');
+    if (tabs && !tabs.querySelector('[data-stab="problems"]')) {
+      var tab = document.createElement('button');
+      tab.className = 'sidebar-tab';
+      tab.dataset.stab = 'problems';
+      tab.title = '左欄列出實務問題與解決法條；點問題跳條文，條文旁可連回問題';
+      tab.textContent = '問題';
+      var toc = tabs.querySelector('[data-stab="toc"]');
+      if (toc && toc.nextSibling) tabs.insertBefore(tab, toc.nextSibling);
+      else tabs.appendChild(tab);
     }
     // 拿掉不合對象入口（資料不刪）：考題分頁、背誦、查詢類型考題
     document.querySelectorAll('.sidebar-tab[data-stab="exams"]').forEach(function (el) { el.remove(); });
@@ -271,12 +315,36 @@
     });
   }
 
+  // 條文反向連結：本條能解決的問題列在條文卡片上，點選回「問題」分頁定位
+  function injectArticleProblems(root) {
+    (root || document).querySelectorAll('.article-card[data-art-key]').forEach(function (card) {
+      if (card.querySelector('.labor-article-problems')) return;
+      var parts = String(card.dataset.artKey || '').split(':');
+      var items = problemsFor(parts[0], parts[1]);
+      if (!items.length) return;
+      var box = document.createElement('div');
+      box.className = 'labor-article-problems';
+      box.innerHTML = '<span class="labor-article-problems-head">本條解決的問題</span>' + items.map(function (p) {
+        return '<button type="button" data-problem-link="' + esc(p.id) + '">' + esc(p.q) + '</button>';
+      }).join('');
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-problem-link]');
+        if (b) openProblemsTab(b.dataset.problemLink);
+      });
+      var body = card.querySelector('.article-body');
+      if (body) card.insertBefore(box, body);
+      else card.appendChild(box);
+    });
+  }
+
   function boot() {
     injectUI();
     injectPlain(document);
+    injectArticleProblems(document);
     var rc = document.getElementById('readingContainer');
     if (rc && window.MutationObserver) {
-      new MutationObserver(function () { injectPlain(rc); }).observe(rc, { childList: true, subtree: false });
+      new MutationObserver(function () { injectPlain(rc); injectArticleProblems(rc); })
+        .observe(rc, { childList: true, subtree: false });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

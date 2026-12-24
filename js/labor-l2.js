@@ -296,14 +296,14 @@
   }
 
   function injectBar(){
-    var bar=document.getElementById('laborScenarioBar');
+    var bar=document.getElementById('mainPane');
     if(!bar||document.getElementById('laborL2Bar'))return;
     var nav=document.createElement('nav');nav.id='laborL2Bar';nav.className='labor-l2-bar';
     nav.setAttribute('aria-label','勞動六法強化入口');
-    nav.innerHTML='<span class="labor-scenario-bar-title">強化</span>'+
+    nav.innerHTML='<span class="labor-bar-title">強化</span>'+
       [['notes','📝 筆記總覽'],['issues','💡 問題意識'],['terms','📖 名詞解釋'],['cases','⚖️ 判決關鍵字'],['interp','🏛 函釋索引']]
       .map(function(x){return '<button type="button" data-l2="'+x[0]+'">'+x[1]+'</button>';}).join('');
-    bar.after(nav);
+    bar.insertBefore(nav,bar.firstChild);
     nav.addEventListener('click',function(e){
       var b=e.target.closest('[data-l2]');if(!b)return;
       ({notes:openNotes,issues:openIssues,terms:openTerms,cases:openCases,interp:openInterp})[b.dataset.l2]();
