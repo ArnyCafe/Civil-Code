@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L14（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L15（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -12,24 +12,12 @@
    民法僱傭（§482–489）節錄置個別勞動關係首位，子法跟母法、歸位不明列「其他」。 */
 (function () {
   var IS_LABOR = window.__EDITION__ === 'labor' || /\/labor(\/|$)/.test(location.pathname);
-  var MODE_KEY = 'sixlaws.laborMode'; // 'practical'（實務版，預設）| 'pro'（專業版）
-
-  function mode() {
-    try { return localStorage.getItem(MODE_KEY) === 'pro' ? 'pro' : 'practical'; }
-    catch (_) { return 'practical'; }
-  }
-  function setMode(m) {
-    try { localStorage.setItem(MODE_KEY, m === 'pro' ? 'pro' : 'practical'); } catch (_) {}
-    applyMode();
-  }
-  function applyMode() {
+  // L15：移除實務／專業切換，固定原實務版單一呈現；清除舊版儲存值與 class。
+  function applySinglePresentation() {
     if (!IS_LABOR) return;
-    document.body.classList.toggle('labor-pro', mode() === 'pro');
-    document.body.classList.toggle('labor-practical', mode() !== 'pro');
-    document.querySelectorAll('[data-labor-mode]').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.laborMode === mode());
-      b.setAttribute('aria-pressed', b.dataset.laborMode === mode() ? 'true' : 'false');
-    });
+    try { localStorage.removeItem('sixlaws.laborMode'); } catch (_) {}
+    document.body.classList.remove('labor-pro', 'labor-practical');
+    document.querySelectorAll('#laborModeSwitch [data-labor-mode]').forEach(function (b) { b.remove(); });
   }
 
   // 問題分組：常見問題（口語）→ 解決法條（L3 取消情境入口，改列「問題」分頁）
@@ -283,7 +271,7 @@
     return c == null ? p.a : c;
   }
 
-  // 勞基法核心條文白話要點（實務版）：要點／常見錯誤／檢查清單
+  // 勞基法核心條文白話要點：要點／常見錯誤／檢查清單
   // 只寫條文本身可確認的內容；函釋結論另由既有函釋面板聚合，不在此杜撰。
   var PLAIN = {
     '9': { p: '繼續性工作應為不定期契約；定期契約只限臨時、短期、季節、特定性工作。', e: '常見錯誤：用「一年一聘」包裝繼續性工作，仍可能被認定不定期契約。', c: '檢查：工作性質是否繼續性？契約有無明定起訖與事由？' },
@@ -314,10 +302,10 @@
   };
 
   window.SixLawsLaborL1 = {
-    isLabor: IS_LABOR, mode: mode, setMode: setMode,
+    isLabor: IS_LABOR,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L14（2026-12-25）'
+    version: 'L15（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -556,9 +544,10 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L14（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L15（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
+      'L15：條文手寫畫布 iPad 定位與 Pencil／觸控筆跡修正；移除實務／專業切換，固定單一呈現；＋選單補回自增連結入口。' +
       'L14：問題、考題移出條文，條文旁入口點開左欄顯示；顯示選單全選／全不選；說明精簡。' +
       'L13 綜合報告修正；L12 目錄起迄與 iPad 版面；L11 試用報告修正；' +
       'L10 勞動問題 142 題；L9 司法／行政分頁；L7 七分類；L6 考題分頁；L4 問答 300 則。</div></div></div>';
@@ -615,24 +604,18 @@
         if (tb && tb.dataset.stab !== 'problems') window.__laborTabTouchedAt = Date.now();
       }, true);
     }
-    applyMode();
-    // 版號 L10 + 實務/專業切換（頁首）；點版號看版本資訊
+    applySinglePresentation();
+    // 版號（頁首）；點版號看版本資訊
     var actions = document.querySelector('.topbar-actions');
-    if (actions && !document.getElementById('laborModeSwitch')) {
+    if (actions && !document.getElementById('laborVersionWrap')) {
       var sw = document.createElement('span');
-      sw.id = 'laborModeSwitch';
-      sw.className = 'labor-mode-switch';
+      sw.id = 'laborVersionWrap';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L14</button>' +
-        '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
-        '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L15</button>';
       actions.insertBefore(sw, actions.firstChild);
       sw.addEventListener('click', function (e) {
-        if (e.target.closest('.labor-ver')) { showVersion(); return; }
-        var b = e.target.closest('[data-labor-mode]');
-        if (b) setMode(b.dataset.laborMode);
+        if (e.target.closest('.labor-ver')) showVersion();
       });
-      applyMode();
     }
     // 「問題」分頁（左欄，法典／目錄之後）：取代已取消的情境入口列
     var tabs = document.querySelector('.sidebar-tabs');
@@ -677,7 +660,7 @@
     }
   }
 
-  // 實務版白話要點：勞基法核心條文卡片注入（專業版以 CSS 隱藏）
+  // 白話要點：勞基法核心條文卡片注入
   function injectPlain(root) {
     (root || document).querySelectorAll('.article-card[data-art-key^="labor_std:"]').forEach(function (card) {
       if (card.querySelector('.labor-plain')) return;

@@ -2532,10 +2532,9 @@
       { view: 'issues', icon: '💡', name: '問題', desc: IS_LABOR ? '問題意識與爭點（函釋自動問題另列）' : '問題意識與爭點', n: (IS_LABOR && Study.issueCounts ? Study.issueCounts(key).real : Study.getIssues(key).length) + Storage.listFor('userIssues', key).length, extra: IS_LABOR && Study.issueCounts && Study.issueCounts(key).auto ? `函釋自動${Study.issueCounts(key).auto}` : '' },
       { view: 'scope', icon: '🧭', name: '適用範圍', desc: '本條適用範圍整理', n: window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0 }
     ];
-    // 勞動六法 L1：函釋→子法→判決/裁決→裁罰期限→沿革理由；考題拿掉，比較法僅專業版
+    // 勞動六法：函釋→子法→判決/裁決→裁罰期限→沿革理由；單一呈現，不設實務／專業切換
     const entries = IS_LABOR
-      ? ['interp', 'regs', 'scope', 'book', 'uflb', 'rulings', 'grand', 'penalty', 'issues',
-         ...((window.SixLawsLaborL1 && SixLawsLaborL1.mode() === 'pro') ? ['foreign'] : []), 'history']
+      ? ['interp', 'regs', 'scope', 'book', 'uflb', 'rulings', 'grand', 'penalty', 'issues', 'history']
           .map((v) => allEntries.find((e) => e.view === v)).filter(Boolean)
       : allEntries.filter((e) => e.view !== 'penalty');
     const note = Storage.getNote(key);
@@ -4102,7 +4101,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L14（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L15（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -5606,6 +5605,7 @@
     else if (kind === 'pdf') { app.insertTarget = key; $('pdfFileInput').click(); }
     else if (kind === 'issue') openIssueForm(key);
     else if (kind === 'note') openInspector(key, 'note');
+    else if (kind === 'link') openInspector(key, 'links');
   }
 
   async function renderAttachmentForExport(meta, rec) {
