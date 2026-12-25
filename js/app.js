@@ -971,9 +971,22 @@
       const ai = (app.currentLaw.items || []).findIndex((it) => it.t === 'A' && it.id === app.currentArtId);
       chapters.forEach((c, i) => { if (ai >= 0 && c.idx <= ai) curIdx = i; });
     }
+    const items = app.currentLaw.items || [];
+    const fmtArt = (id) => { const p = String(id).split('-'); return p.length > 1 ? `第${p[0]}條之${p[1]}` : `第${p[0]}條`; };
+    const rangeOf = (c, i) => {
+      let end = items.length;
+      for (let j = i + 1; j < chapters.length; j++) { if (chapters[j].indent <= c.indent) { end = chapters[j].idx; break; } }
+      let first = null, last = null;
+      for (let k = c.idx; k < end && k < items.length; k++) { if (items[k].t === 'A') { if (!first) first = items[k].id; last = items[k].id; } }
+      if (!first) return '';
+      if (first === last) return fmtArt(first);
+      const plain = (id) => !String(id).includes('-');
+      return plain(first) && plain(last) ? `第${first}–${last}條` : `${fmtArt(first)}–${fmtArt(last)}`;
+    };
     const parts = chapters.map((c, i) => {
       const lvl = Math.min(3, Math.max(0, uniqueIndents.indexOf(c.indent)));
-      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}</button>`;
+      const rg = rangeOf(c, i);
+      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}${rg ? `<span class="toc-range">${rg}</span>` : ''}</button>`;
     });
     elSidebarBody.innerHTML = parts.join('') + lawExamTocHTML();
   }
@@ -3934,20 +3947,40 @@
       });
     }
 
+    // 觸控裝置：title 提示無效且長按干擾，改 aria-label（桌機保留 hover 提示）
+    if (app.isCoarsePointer) {
+      const stripTitles = (root) => {
+        const els = root.querySelectorAll ? root.querySelectorAll('[title]') : [];
+        els.forEach((el) => { if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.getAttribute('title')); el.removeAttribute('title'); });
+      };
+      stripTitles(document);
+      let tipTimer = null;
+      new MutationObserver(() => { clearTimeout(tipTimer); tipTimer = setTimeout(() => stripTitles(document), 400); })
+        .observe(document.body, { childList: true, subtree: true });
+    }
+
     // Text Selection Listeners (Mac mouseup + iPad selectionchange)
     elReadingContainer.addEventListener('mouseup', () => {
       setTimeout(() => inspectCurrentSelection(true), 20);
     });
+    let selPointerDown = false;
+    document.addEventListener('pointerdown', () => { selPointerDown = true; }, true);
+    document.addEventListener('pointerup', () => { selPointerDown = false; }, true);
+    document.addEventListener('pointercancel', () => { selPointerDown = false; }, true);
     document.addEventListener('selectionchange', () => {
       clearTimeout(selDebounce);
-      selDebounce = setTimeout(() => {
+      // 螢光模式＋觸控：等選取穩定（650ms 且手指已放開）才上色，避免只畫到第一詞
+      const wait = (app.hlMode && app.isCoarsePointer) ? 650 : 140;
+      const fire = () => {
+        if (selPointerDown) { selDebounce = setTimeout(fire, 300); return; }
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) {
           hideSelectionUI();
         } else if (app.isCoarsePointer || window.innerWidth <= 900) {
           inspectCurrentSelection(false);
         }
-      }, 140);
+      };
+      selDebounce = setTimeout(fire, wait);
     });
 
     // Highlight Popover & Touch Bar Color Pickers

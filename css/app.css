@@ -2715,7 +2715,7 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
   body.labor-l1 .topbar .btn-lbl{display:none!important}
   body.labor-l1 .omni-search-wrap{min-width:0}
 }
-@media (max-width:640px){
+@media (max-width:760px){
   body.labor-l1{--topbar-h:98px}
   body.labor-l1 .brand,body.labor-l1 .labor-ver{display:none!important}
   body.labor-l1 .topbar{flex-wrap:wrap;height:calc(var(--topbar-h) + var(--safe-top));align-content:center;row-gap:4px}
@@ -2727,7 +2727,7 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
 
 /* v252 大六法窄寬（500px）：工具列兩列不重疊、標誌與速查可用、左右欄不疊蓋條文。
    第一列 ☰＋標誌＋速查（速查吃滿剩餘寬），第二列其餘按鈕橫向捲動。 */
-@media (max-width:640px){
+@media (max-width:760px){
   :root{--topbar-h:98px}
   .topbar{flex-wrap:wrap;height:calc(var(--topbar-h) + var(--safe-top));align-content:center;row-gap:4px;column-gap:6px;padding-left:calc(6px + var(--safe-left));padding-right:calc(6px + var(--safe-right))}
   .brand{display:flex;flex:0 0 auto;align-items:center}
@@ -2742,10 +2742,14 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
   .sidebar{width:min(300px,84vw)}
   .sidebar.collapsed{width:min(300px,84vw)}
 }
-@media (max-width:640px){
+@media (max-width:760px){
   .search-dropdown{position:fixed;top:calc(var(--topbar-h) + var(--safe-top) + 6px);left:8px;right:8px;min-width:0;width:auto}
 }
 
 /* v253 範圍／前N條中間條文小字連結 */
 .xref-mids{font-size:.72em;margin-left:2px;white-space:nowrap;}
 .xref-mids .xref-mid{padding:0 2px;border:1px solid currentColor;border-radius:4px;text-decoration:none;opacity:.85;}
+
+/* v254 目錄起迄條號；iOS 輸入框 16px 防自動放大（不禁縮放） */
+.toc-range{float:right;margin-left:8px;font-size:.78em;font-weight:400;color:var(--text-muted);white-space:nowrap}
+@media (pointer:coarse){input,textarea,select{font-size:16px!important}}
