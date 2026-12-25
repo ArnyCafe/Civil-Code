@@ -48,9 +48,30 @@
 
   // 同一函釋在來源中可能重複收錄（不同 id、相同日期字號主旨），顯示時去重
   const dedupCache = new Map();
+  // L13 勞動版函釋誤掛覆寫（呈現層；大六法維持原掛載）：
+  // 工作規則審核要點修正函只掛勞基法第70條（移除第20/30/54條、災保法第84條配合修正掛載）；
+  // 身障獎勵「情節重大」函移除勞基法第21條（附件七款之一，改掛獎勵辦法第13條，見 labor-l2）；
+  // 僱用安定公告跨檔誤植就業保險法第12條移除。
+  const IS_LABOR = window.__EDITION__ === 'labor';
+  function laborMisMount(lid, artId, x) {
+    if (!IS_LABOR) return false;
+    const s = x.subject || '';
+    if (/修正「工作規則審核要點」/.test(s)) return !(lid === 'labor_std' && artId === '70');
+    if (/進用身心障礙者工作績優機關.*獎勵辦法.*違反勞動法令情節重大/.test(s)) return lid === 'labor_std' && artId === '21';
+    if (/1150517244/.test(x.no || '')) return lid === 'emp_ins';
+    return false;
+  }
   function idsFor(lid, artId) {
     const d = data(lid);
-    const raw = (d && d.arts && d.arts[artId]) || [];
+    let raw = (d && d.arts && d.arts[artId]) || [];
+    if (IS_LABOR && d) {
+      raw = raw.filter((id) => !laborMisMount(lid, artId, d.docs[id] || {}));
+      if (lid === 'labor_std' && artId === '70') {
+        Object.keys(d.docs).forEach((id) => {
+          if (/修正「工作規則審核要點」/.test(d.docs[id].subject || '') && !raw.includes(id)) raw = raw.concat(id);
+        });
+      }
+    }
     const ck = lid + ':' + artId;
     if (dedupCache.has(ck)) return dedupCache.get(ck);
     const seen = new Set();
@@ -185,7 +206,7 @@
       const pin = pinned.has(id);
       return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-hay="${hay}">
         <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
-          <div class="ip-subj">${esc(joinPara(x.subject || ''))}</div></summary>
+          <div class="ip-subj">${esc(joinPara(x.subject || ''))}${IS_LABOR && /1080130246/.test(x.no || '') ? '<div class="ip-note">編註：要旨所載「第24-1條」應為勞動基準法第24條第1項（延長工作時間之工資）；勞動基準法無第24條之1，本函說明四亦明載「第24條第1項」。</div>' : ''}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
       </details>`;

@@ -2695,6 +2695,8 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 .hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
 .hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
 .hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }
+.hide-chip-regs .study-chip[data-study-toggle="regs"], .hide-chip-regs .side-entry[data-side-view="regs"] { display:none !important; }
+.hide-chip-penalty .study-chip[data-study-toggle="penalty"], .hide-chip-penalty .side-entry[data-side-view="penalty"] { display:none !important; }
 
 /* v250 low fixes */
 .bk-stars li,.bk-src{overflow-wrap:anywhere;word-break:break-word}
@@ -2754,4 +2756,22 @@ body.labor-l1 input,body.labor-l1 select,body.labor-l1 textarea{font-size:16px!i
   body.labor-l1 .law-filter-bar>*{flex:0 0 auto}
   body.labor-l1 .law-filter-input{width:150px}
   body.labor-l1 .topbar-actions .btn-lbl{display:inline!important}
+}
+
+/* L13 勞動版 iPad 直向820速查框加寬、分割507工具列補版號/螢光/側欄 */
+@media (min-width:641px) and (max-width:900px){
+  body.labor-l1 .brand{flex:0 1 auto;min-width:0;overflow:hidden}
+  body.labor-l1 .brand-mid{display:none}
+  body.labor-l1 .omni-search-wrap{flex:1 1 240px;min-width:190px;max-width:340px}
+  body.labor-l1 .topbar-actions{flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  body.labor-l1 .topbar-actions::-webkit-scrollbar{display:none}
+  body.labor-l1 .labor-ver{flex:0 0 auto}
+}
+@media (max-width:640px){
+  /* 版號不隱藏；螢光筆與條文側欄排到動作列前段，不必捲到尾 */
+  body.labor-l1 .labor-ver{display:inline-block!important;flex:0 0 auto}
+  body.labor-l1 .topbar-actions #hlModePill{order:-2;flex:0 0 auto;display:flex!important}
+  body.labor-l1 .topbar-actions #btnToggleDrawer{order:-1;flex:0 0 auto;display:inline-flex!important;min-width:44px}
+  body.labor-l1 .topbar-actions>*{flex:0 0 auto}
+  body.labor-l1 .omni-search-wrap{flex:1 1 auto;min-width:120px}
 }

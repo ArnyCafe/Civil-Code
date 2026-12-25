@@ -38,9 +38,17 @@ out = sub(r'<div class="brand" title="[^"]*">.*?</div>',
           '<span class="brand-shufa">六法</span></div>', out)
 out = out.replace('placeholder="🌐 全法典速查：民184、釋字748、關鍵字 (⌘K)" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"',
                   'placeholder="🌐 勞動六法速查：勞基11、工會35、關鍵字 (⌘K)" aria-label="勞動六法速查" title="搜尋勞動六法：條號速跳、法規名稱、條文主旨與全文"')
+# L13：釋字開關補 data-chip-toggle（大六法殼缺此屬性，勞動版先修）
+out = out.replace('id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕"',
+                  'id="btnToggleStudy" data-chip-toggle="rulings" title="顯示或隱藏憲釋晶片（釋字＋憲法法庭）"')
+# L14：顯示選單全選／全不選（大六法殼 v256 已有；舊殼補上）
+if 'btnDisplayAll' not in out:
+    out = sub(r'(<div class="dd-menu right">)',
+              r'\1\n                  <button class="toggle-pill" id="btnDisplayAll" title="顯示選單全部開啟">全選</button>'
+              r'\n                  <button class="toggle-pill" id="btnDisplayNone" title="顯示選單全部關閉">全不選</button>', out)
 # 版號：勞動六法 L 系列（與大六法 V 分開遞增）
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 L12（2026-12-25）">', out)
+          '<meta name="app-build" content="勞動六法 L14（2026-12-25）">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)
