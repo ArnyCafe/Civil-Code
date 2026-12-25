@@ -106,8 +106,9 @@
     return { C: v[0] || 0, CJ: v[1] || 0, J: v[2] || 0, G: v[3] || 0, imp: v[4] || 0 };
   }
 
+  const IS_LABOR = global.__EDITION__ === 'labor';
   function getIssues(key) {
-    const base = (issues && issues[key]) || [];
+    let base = (issues && issues[key]) || [];
     const sz = (shiziIssues || []).filter((x) => (x.arts || []).includes(key))
       .map((x) => ({ q: x.q, a: x.a, tag: '釋字' }));
     const xf = (xianfaIssues || []).filter((x) => (x.arts || []).includes(key))
@@ -117,10 +118,18 @@
       const i = key.indexOf(':');
       if (i > 0) ip = global.SixLawsInterp.issuesFor(key.slice(0, i), key.slice(i + 1));
     }
+    if (!IS_LABOR) {
+      // v251（Arny 2026-12-25 定）：大六法包括勞動六法所有資料，但不收勞動法問題系列。
+      // 拿下說文解字系列（127則）與勞動函釋自動問題（17部勞動法規、4,256處）；
+      // 勞動版保留不動。著作權函釋自動問題、法律座談／爭點等一般系列照舊。
+      // 勞動版實務問題42題與常見問答300則本就只在勞動版載入，大六法無此內容。
+      base = base.filter((it) => it.tag !== '說文解字');
+      const laborInterp = ['labor_std', 'osha', 'gender_work', 'emp_serv', 'labor_ins', 'emp_ins', 'labor_pen', 'labor_union', 'coll_agree', 'labor_disp', 'labor_occ_ins', 'bully_complaint', 'mol_fl054051', 'mol_fl015045', 'gender_work_rules', 'civil_safety_health', 'welfare_fund'];
+      if (laborInterp.includes(key.slice(0, key.indexOf(':')))) ip = [];
+    }
     return base.concat(sz, xf, ip);
   }
   // L5（勞動版）：函釋自動問題與真問題意識分開；已不適用函釋的自動問題不列（Arny 2026-12-25 定）
-  const IS_LABOR = global.__EDITION__ === 'labor';
   function splitIssues(key) {
     const all = getIssues(key);
     const real = all.filter((it) => !it.auto);
