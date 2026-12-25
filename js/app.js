@@ -1119,7 +1119,8 @@
       const inLawInp2 = $('inLawFilterInput');
       if (inLawInp2) inLawInp2.placeholder = `🔎 只篩《${law.name}》：關鍵字`;
       const jumpInp = $('jumpArtInput');
-      if (jumpInp) jumpInp.placeholder = '本法跳條：184'; jumpInp.title = `只跳到《${law.name}》的條號（例如 184 或 191-3），按 Enter`;
+      if (jumpInp) { jumpInp.placeholder = IS_LABOR ? '本法跳條：24' : '本法跳條：184';
+        jumpInp.title = `只跳到《${law.name}》的條號（例如 ${IS_LABOR ? '24 或 9-1' : '184 或 191-3'}），按 Enter`; }
       $('currentLawName').innerHTML = Engine.escapeHTML(law.name)
         + (law.modifiedDate ? `<span class="law-title-date" title="最後修正／公布日期">（${formatDate(law.modifiedDate).replace(/ /g, '').replace(/修正$/, '')}）</span>` : '');
       $('currentLawMeta').textContent = `${law.activeCount} 條有效條文`
@@ -1160,6 +1161,16 @@
       // replaces instead of pushing an extra history entry.
       if (!opts.fromHash && (!isSameLaw || targetArtId)) {
         syncLocationHash(lawId, app.currentArtId, hadCurrentLaw ? 'push' : 'replace');
+      }
+      // L5：跳條後右欄本條資料與左欄索引跟隨新條文，不停留在舊條／舊資料模式
+      if (targetArtId) {
+        const tk = `${lawId}:${targetArtId}`;
+        if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey !== tk) {
+          app.sideKey = tk; app.sideView = 'home'; app.activeInspectorKey = tk;
+          app.sideCentralKey = tk; app.sideReturn = { key: tk, view: 'home' };
+          renderDrawer();
+        }
+        if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) renderSidebar();
       }
 
       if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) app.indexLawId = baseId;
@@ -1211,9 +1222,9 @@
       if (f === 'links' && Storage.getCustomLinksFor(key).length === 0) continue;
       if (f === 'stickies' && !Storage.listFor('stickies', key).length) continue;
       if (f === 'attachments' && !Storage.listFor('attachments', key).length) continue;
-      if (f === 'rulings' && !shiziCountOf(law.id, it, key)) continue;
+      if (f === 'rulings' && !shiziCountOf(law.id, it, key) && !xianfaCountOf(law.id, it, key)) continue;
       if (f === 'grand' && !Study.grandCountFor(key)) continue;
-      if (f === 'issues' && !Study.getIssues(key).length && !Storage.listFor('userIssues', key).length) continue;
+      if (f === 'issues' && !(Study.issueCounts ? (Study.issueCounts(key).real + Study.issueCounts(key).auto) : Study.getIssues(key).length) && !Storage.listFor('userIssues', key).length) continue; // L5：勞動版自動問題計入、已不適用不計
 
       if (parsedQ.includes.length || parsedQ.excludes.length) {
         const ti = getDisplayTitle(law.id, it.id, it.ti);
@@ -1677,6 +1688,14 @@
     if (card) {
       app.currentArtId = artId;
       syncLocationHash(app.currentVirtualId || law.id, artId, location.hash ? 'push' : 'replace');
+      // L5：同法跳條後右欄本條資料與左欄索引跟隨新條文（報告4/5）
+      const tk = `${law.id}:${artId}`;
+      if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey !== tk) {
+        app.sideKey = tk; app.sideView = 'home'; app.activeInspectorKey = tk;
+        app.sideCentralKey = tk; app.sideReturn = { key: tk, view: 'home' };
+        renderDrawer();
+      }
+      if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) renderSidebar();
       // content-visibility 讓未渲染卡片先以估計高度佔位，版面沉降後
       // 單次捲動會衝過目標條文（直達連結尤其明顯）。先瞬間定位，
       // 再於版面沉降後校正數次；使用者自行捲動即取消校正。
@@ -2089,8 +2108,11 @@
     const fill = () => {
       if (el.options.length > 1) return;
       const cur = el.value;
-      el.innerHTML = app.catalog.map((l) =>
-        `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`).join('');
+      const opt = (l) => `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`;
+      el.innerHTML = IS_LABOR
+        ? `<optgroup label="勞動法規">${app.catalog.filter((l) => app.laborSet.has(l.id)).map(opt).join('')}</optgroup>`
+          + `<optgroup label="其他法規">${app.catalog.filter((l) => !app.laborSet.has(l.id)).map(opt).join('')}</optgroup>`
+        : app.catalog.map(opt).join('');
       el.value = cur;
     };
     el.addEventListener('focus', fill);
@@ -2206,8 +2228,9 @@
       { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0 },
       { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
       { view: 'regs', icon: '📜', name: IS_LABOR ? '子法' : '命令', desc: '引用本條之法規命令', n: window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0 },
-      { view: 'penalty', icon: '⚠', name: '裁罰・期限', desc: '本法罰則與申請/通報期限條文', n: 0 },
-      { view: 'issues', icon: '💡', name: '問題', desc: '問題意識與爭點', n: Study.getIssues(key).length + Storage.listFor('userIssues', key).length },
+      { view: 'penalty', icon: '⚠', name: '裁罰・期限', desc: '引用本條的罰則與期限條文', n: penaltyFor(lawId, artId, law.items).length },
+      // L5 勞動版：數字為真問題意識，函釋自動問題另列於 extra
+      { view: 'issues', icon: '💡', name: '問題', desc: IS_LABOR ? '問題意識與爭點（函釋自動問題另列）' : '問題意識與爭點', n: (IS_LABOR && Study.issueCounts ? Study.issueCounts(key).real : Study.getIssues(key).length) + Storage.listFor('userIssues', key).length, extra: IS_LABOR && Study.issueCounts && Study.issueCounts(key).auto ? `函釋自動${Study.issueCounts(key).auto}` : '' },
       { view: 'scope', icon: '🧭', name: '適用範圍', desc: '本條適用範圍整理', n: window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0 }
     ];
     // 勞動六法 L1：函釋→子法→判決/裁決→裁罰期限→沿革理由；考題拿掉，比較法僅專業版
@@ -2222,7 +2245,7 @@
       ${app.sideReturn && app.sideReturn.key !== key ? '<div class="side-back-row"><button class="btn-secondary side-back" data-side-back="return">← 返回本條資料</button></div>' : ''}
       <div class="side-entries">
         ${entries.map((en) => `
-          <button class="side-entry${en.n ? ' has' : ' is-empty'}" data-side-view="${en.view}">
+          <button class="side-entry${(en.n || en.extra) ? ' has' : ' is-empty'}" data-side-view="${en.view}">
             <span class="side-entry-icon">${en.icon}</span>
             <span class="side-entry-main"><span class="side-entry-name">${Engine.escapeHTML(en.name)}</span>
             <span class="side-entry-desc">${Engine.escapeHTML(en.desc)}</span></span>
@@ -2724,7 +2747,7 @@
       // Scope guide: the four search boxes differ only by range.
       elSearchDropdown.innerHTML = `
         <div class="search-group-title">${IS_LABOR ? '🌐 勞動六法速查（這個框）' : '🌐 全法典速查（這個框）'}</div>
-        <div class="search-item-snippet" style="padding:2px 12px 8px;">民184 直接跳條、釋字748 查判解、關鍵字搜${IS_LABOR ? '勞動六法 ' + app.laborSet.size : '全部 ' + app.catalog.length} 部法典的主旨與全文</div>
+        <div class="search-item-snippet" style="padding:2px 12px 8px;">${IS_LABOR ? '勞基24 直接跳條、釋字494 查判解' : '民184 直接跳條、釋字748 查判解'}、關鍵字搜${IS_LABOR ? '勞動六法 ' + app.laborSet.size : '全部 ' + app.catalog.length} 部法典的主旨與全文</div>
         <div class="search-group-title">其他搜尋框的範圍</div>
         <div class="search-item-snippet" style="padding:2px 12px 4px;">📚 左側「找法規」：只篩法規名稱／簡稱</div>
         <div class="search-item-snippet" style="padding:2px 12px 4px;">🔎 條文上方「只篩本法條文」：只顯示目前這部法符合關鍵字的條文</div>
@@ -3737,7 +3760,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L4（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L5（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -3978,12 +4001,64 @@
     return (window.SixLawsBook ? SixLawsBook.countFor(lawId, art.id) : 0) + (c ? c.J : 0);
   }
 
+  // L5 裁罰・期限逐條：只列引用本條的罰則/期限條文（或本條本身即罰則），不再每條列全法清單
+  const _penCache = new Map();
+  function _cnNum(s) {
+    const d = { '零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9 };
+    if (/^\d+$/.test(s)) return Number(s);
+    let n = 0, cur = 0;
+    for (const ch of s) {
+      if (ch in d) cur = d[ch];
+      else if (ch === '十') { n += (cur || 1) * 10; cur = 0; }
+      else if (ch === '百') { n += (cur || 1) * 100; cur = 0; }
+      else return NaN;
+    }
+    return n + cur;
+  }
+  function _artRefs(text) {
+    const refs = new Set(); const re = /第([0-9一二三四五六七八九十百]+)條(?:之([0-9一二三四五六七八九十]+))?/g;
+    let m; const hits = [];
+    while ((m = re.exec(text || ''))) {
+      const a = _cnNum(m[1]), b = m[2] ? _cnNum(m[2]) : null;
+      if (!a) continue;
+      hits.push({ a, b, end: re.lastIndex });
+      refs.add(b ? `${a}-${b}` : String(a));
+    }
+    // 範圍「第X條至第Y條」展開；列舉續寫「、Y條」補入
+    for (let i = 0; i + 1 < hits.length; i++) {
+      const between = (text || '').slice(hits[i].end, hits[i + 1].end);
+      if (/至/.test(between) && !hits[i].b && !hits[i + 1].b && hits[i + 1].a - hits[i].a > 0 && hits[i + 1].a - hits[i].a <= 40)
+        for (let x = hits[i].a; x <= hits[i + 1].a; x++) refs.add(String(x));
+    }
+    const bare = /[、及]([0-9一二三四五六七八九十百]+)條(?:之([0-9一二三四五六七八九十]+))?/g;
+    while ((m = bare.exec(text || ''))) {
+      const a = _cnNum(m[1]), b = m[2] ? _cnNum(m[2]) : null;
+      if (a) refs.add(b ? `${a}-${b}` : String(a));
+    }
+    return refs;
+  }
+  function penaltyFor(lawId, artId, items) {
+    const law = items ? { id: lawId, items } : (app.currentLaw && app.currentLaw.id === lawId ? app.currentLaw : null);
+    if (!law) return [];
+    let cands = _penCache.get(lawId);
+    if (!cands || items) {
+      cands = (law.items || []).filter((it) => it.t === 'A' && !it.d &&
+        (/罰則|罰鍰|公布|期限|期間/.test(it.ti || '') || /處新臺幣[^。]{0,30}罰鍰/.test(it.c || '')))
+        .map((it) => ({ it, refs: _artRefs(it.c || '') }));
+      if (!items) _penCache.set(lawId, cands);
+    }
+    return cands.filter((c) => c.it.id === artId || c.refs.has(artId)).map((c) => c.it);
+  }
+
   function buildStudyRowHTML(lawId, art, key) {
     const rc = shiziCountOf(lawId, art, key);
     const xc = xianfaCountOf(lawId, art, key);
     const rg = Study.grandCountFor(key);
     const ri = impCountOf(lawId, art);
-    const iq = Study.getIssues(key).length + Storage.listFor('userIssues', key).length;
+    const iqC = Study.issueCounts ? Study.issueCounts(key) : { real: Study.getIssues(key).length, auto: 0 };
+    // L5 勞動版徽章口徑：真問題意識數（含我的）；函釋自動問題數在面板標題呈現
+    const iq = (IS_LABOR ? iqC.real : Study.getIssues(key).length) + Storage.listFor('userIssues', key).length;
+    const iqAuto = IS_LABOR ? iqC.auto : 0;
     const ec = Exams.countFor(key);
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, art.id) : { valid: 0, obsolete: 0 };
     const ic = icc.valid;
@@ -4006,8 +4081,8 @@
       ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
       ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : ''}
       ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
-      ${chip('penalty', '⚠ 裁罰・期限', 0)}
-      ${iq ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
+      ${penaltyFor(lawId, art.id).length ? chip('penalty', '⚠ 裁罰・期限', penaltyFor(lawId, art.id).length) : ''}
+      ${(iq || iqAuto) ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx).replace('class="study-chip', 'class="study-chip chip-foreign') : ''}
     </div>`;
     }
@@ -4071,10 +4146,9 @@
     if (panel === 'penalty') {
       // 裁罰與期限聚合：本法罰則/期限相關條文（依主旨與條文關鍵字），點選對照閱讀
       const law = await Engine.loadLaw(lawId);
-      const hits = (law.items || []).filter((it) => it.t === 'A' && !it.d &&
-        (/罰則|罰鍰|公布|期限|期間/.test(it.ti || '') || /處新臺幣[^。]{0,30}罰鍰/.test(it.c || '')));
-      if (!hits.length) return '<div class="empty-hint" style="padding:10px;">本法未查得罰則或期限條文。</div>';
-      return '<div class="fk-kind">【本法裁罰與期限條文】（' + hits.length + '）</div>' + hits.map((it) =>
+      const hits = penaltyFor(lawId, art.id, law.items);
+      if (!hits.length) return '<div class="empty-hint" style="padding:10px;">本條未查得直接相關的罰則或期限條文。</div>';
+      return '<div class="fk-kind">【本條相關裁罰與期限】（' + hits.length + '）</div>' + hits.map((it) =>
         `<button class="search-item" data-peek-law="${lawId}" data-peek-art="${it.id}"><div class="search-item-head"><span class="search-item-law">第 ${Engine.escapeHTML(it.id)} 條</span>${it.ti ? `<span class="search-item-title">【${Engine.escapeHTML(it.ti)}】</span>` : ''}</div><div class="search-item-snippet">${Engine.escapeHTML((it.c || '').slice(0, 72).replace(/\n/g, ' '))}…</div></button>`).join('');
     }
     if (panel === 'uflb') { if (!window.SixLawsUflb) return ''; await SixLawsUflb.load(); return SixLawsUflb.panelHTML(key); }

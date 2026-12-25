@@ -68,8 +68,12 @@ for x in dl:
     if not ds:
         ds=re.findall(r'於(?:民國)?(?:（[^）]*）)?(1\d\d|\d\d)年(\d{1,2})月(\d{1,2})日詢問程序終結',flat)
     if ds:
-        a,b,c=ds[-1]; date=f'{int(a)+1911}-{int(b):02d}-{int(c):02d}'
-        full=re.sub(r'中華民國\s*年\s*月\s*日',f'中華民國{int(a)}年{int(b)}月{int(c)}日',full)
+        a,b,c=(int(v) for v in ds[-1])
+        # L5：OCR 日期驗證（報告3）——民國年須在案號年至案號年+2、月1-12、日1-31，
+        # 不合者寧留空不產假日期（舊版產出 1921 年、45 月等錯誤日期）
+        if y<=a<=y+2 and 1<=b<=12 and 1<=c<=31:
+            date=f'{a+1911}-{b:02d}-{c:02d}'
+            full=re.sub(r'中華民國\s*年\s*月\s*日',f'中華民國{a}年{b}月{c}日',full)
     res.append(dict(key=key,no=no,y=y,id=x['id'],ocr=ocr,gist=gist,main=main,date=date,full=full,cites=cites(t),mainc=cites(main)))
 json.dump(res,open(f'{D}/parsed.json','w'),ensure_ascii=False)
 print(len(res),'gist',sum(1 for r in res if r['gist']),'main',sum(1 for r in res if r['main']),'date',sum(1 for r in res if r['date']))
