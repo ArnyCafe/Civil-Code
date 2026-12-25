@@ -79,7 +79,7 @@
     const cl = api.clusters();
     const openQ = Object.entries(d.q).filter(([, v]) => v && !v.done);
     let html = '<div style="display:flex;justify-content:space-between;align-items:center"><b>🧭 我的標題・集中筆記</b><button id="myClose" class="icon-btn">✕</button></div>'
-      + '<div style="font-size:13px;opacity:.8;margin:6px 0">散亂標題慢慢形成中心思想與關鍵字；點條文回法條，點關鍵字用大六法速查。</div>';
+      + '<div style="font-size:13px;opacity:.8;margin:6px 0">散亂標題慢慢形成中心思想與關鍵字；點條文回法條，點關鍵字用大六法速查。<br>舉例（民法第184條）：為何第1項前段不包括債權？什麼是純粹經濟上損失？有不純粹的嗎？「純粹」只是沒有其他考慮嗎？——照這樣把疑問拆成要件、概念、相對概念，寫進疑問筆記，再開標題連結本條。</div>';
     if (k) {
       const q = d.q[k] || {};
       html += `<div style="border:1px solid var(--border,#ccc);border-radius:8px;padding:10px;margin:8px 0"><b>${esc(lawLabel(k))}</b>`
