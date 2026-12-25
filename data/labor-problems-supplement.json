@@ -2,7 +2,7 @@
  "title": "臺灣勞動法補充題庫 100 題",
  "note": "答案為通說或一般說法，Arny 審查中，不代表其見解；使用者可修改自己的答案版本（只存本機）。",
  "count": 100,
- "refCount": 662,
+ "refCount": 656,
  "sourceCounts": {
   "通說／一般說法": 95,
   "官方來源": 3,
@@ -72,11 +72,6 @@
      "law": "civil",
      "lawName": "民法",
      "art": "482"
-    },
-    {
-     "law": "civil",
-     "lawName": "民法",
-     "art": "2"
     }
    ],
    "sourceType": "通說／一般說法",
@@ -110,11 +105,6 @@
      "law": "civil",
      "lawName": "民法",
      "art": "528"
-    },
-    {
-     "law": "civil",
-     "lawName": "民法",
-     "art": "2"
     }
    ],
    "sourceType": "通說／一般說法",
@@ -1655,11 +1645,6 @@
      "art": "30"
     },
     {
-     "law": "labor_std",
-     "lawName": "勞動基準法",
-     "art": "5"
-    },
-    {
      "law": "labor_inc",
      "lawName": "勞動事件法",
      "art": "35"
@@ -1706,11 +1691,6 @@
      "law": "labor_std",
      "lawName": "勞動基準法",
      "art": "30"
-    },
-    {
-     "law": "labor_std",
-     "lawName": "勞動基準法",
-     "art": "5"
     },
     {
      "law": "labor_inc",
@@ -2755,11 +2735,6 @@
     {
      "law": "osha",
      "lawName": "職業安全衛生法",
-     "art": "2"
-    },
-    {
-     "law": "osha",
-     "lawName": "職業安全衛生法",
      "art": "22-1"
     },
     {
@@ -3142,11 +3117,6 @@
      "law": "labor_std",
      "lawName": "勞動基準法",
      "art": "12"
-    },
-    {
-     "law": "labor_std",
-     "lawName": "勞動基準法",
-     "art": "4"
     },
     {
      "law": "labor_std",
