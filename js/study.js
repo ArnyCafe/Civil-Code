@@ -248,7 +248,7 @@
           <div class="ruling-head">
             <span class="rbadge ${tm.cls}">${tm.short || tm.name}</span>
             <a class="ruling-no" href="${esc(r.url || '#')}" target="_blank" rel="noopener" title="開啟官方全文">${esc(String(r.no || '').replace(/\s+/g, '').replace(/^最高法院(?=\d+年度台)/, ''))}</a>
-            <span class="ruling-date">${esc(r.date || '')}</span>
+            <span class="ruling-date">${esc(String(r.date || '').replace(/\s+/g, '').replace(/年0(\d)月/, '年$1月').replace(/月0(\d)日/, '月$1日'))}</span>
             ${imp ? `<span class="r-imp" title="${r.ty === 'CJ' || r.ty === 'G' ? '新制憲法法庭判決／大法庭裁定' : '編者標記之重要／常考解釋'}">重要</span>` : ''}
             ${ab ? '<span class="r-ab" title="此判例經最高法院決議不再援用">已廢止</span>' : ''}
             <span class="ruling-tools">

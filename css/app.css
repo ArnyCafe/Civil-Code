@@ -2745,3 +2745,7 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
 @media (max-width:640px){
   .search-dropdown{position:fixed;top:calc(var(--topbar-h) + var(--safe-top) + 6px);left:8px;right:8px;min-width:0;width:auto}
 }
+
+/* v253 範圍／前N條中間條文小字連結 */
+.xref-mids{font-size:.72em;margin-left:2px;white-space:nowrap;}
+.xref-mids .xref-mid{padding:0 2px;border:1px solid currentColor;border-radius:4px;text-decoration:none;opacity:.85;}

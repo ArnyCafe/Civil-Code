@@ -32,22 +32,22 @@
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
   for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice', 'starOv', 'pdfs', 'audios', 'hiddenLaws']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat', photoOrig: false, font: 'sans', emph: false, showForeign: false, showReason: false, showJudgments: false }, U.set);
-  // 螢光筆五色（2026-12-23 定版）：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類。
+  // 螢光筆五色（v253 與大六法統一同一套意義，儲存色值不動）：橘＝例外、綠＝要件、粉＝爭點、黃＝重點、橘黃＝分類。
   // 原第六自訂色已移除選項；舊第六色畫線資料不刪、仍顯示（HL_EXTRA 只供舊色標籤與底色查表）。
   // 畫線資料與桌機版同格式：highlights{ "lawId:artId": [{id,start,end,text,color,note,updatedAt}] }，
   // start/end 為條文原文（a.c）字元位置，color 為桌機色票 id，日後可與桌機互通合併。
   U.set.hlCustom = Object.assign({ color: 'purple', label: '自訂' }, U.set.hlCustom || {});
   U.practice.cfg = Object.assign({ law: '', year: '', type: 'all', n: 10, timer: 'off' }, U.practice.cfg || {});
   // 色票共用大六法 js/palette.js（SixLawsPalette.COLORS）；小六法只在呈現層
-  // 選五色並覆寫意義標籤（橙定義/綠爭點/粉紅實務見解/黃重點/草橘黃分類）。
+  // 選五色，意義與大六法 palette 相同（橘例外／綠要件／粉爭點／黃重點／橘黃分類）。
   const PAL = (window.SixLawsPalette && window.SixLawsPalette.COLORS) || [];
   const palOf = (id) => PAL.find((c) => c.id === id) || { id, name: id, bg: '' };
   const HL_FIXED = [
-    { ...palOf('orange'), name: '橙', label: '定義' },
-    { ...palOf('green'), name: '綠', label: '爭點' },
-    { ...palOf('pink'), name: '粉紅', label: '實務見解' },
+    { ...palOf('orange'), name: '橘', label: '例外' },
+    { ...palOf('green'), name: '綠', label: '要件' },
+    { ...palOf('pink'), name: '粉', label: '爭點' },
     { ...palOf('yellow'), name: '黃', label: '重點' },
-    { ...palOf('grassorange'), name: '草橘黃', label: '分類' }
+    { ...palOf('grassorange'), name: '橘黃', label: '分類' }
   ];
   const HL_EXTRA = ['red', 'purple', 'blue', 'cyan', 'lime', 'gray'].map((id) => ({ ...palOf(id) }));
   function hlColors() { return HL_FIXED.slice(); } // 五色定版：不再提供第六自訂色
@@ -1163,7 +1163,7 @@
       const id = 'au' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       await photoPut(id, dataUrl);
       (U.audios[st.k] = U.audios[st.k] || []).push({
-        id, title: (titleInp && titleInp.value.trim()) || '問題意識想頭',
+        id, title: (titleInp && titleInp.value.trim()) || '問題意識想法',
         bytes: blob.size, mime: blob.type, dur: Math.round((Date.now() - st.t0) / 1000), updatedAt: Date.now()
       });
       saveNow(); toast('已存錄音');
@@ -1379,7 +1379,7 @@
   }
   function openIssues(lid, a) {
     const list = (S.issues && S.issues[artKey(lid, a.id)]) || [];
-    openSheet(`💡 ${artLabel(lid, a.id)} 問題意識`, list.map((x) => `<div class="iss"><div class="q">${x.tag ? `<span class="pill">${esc(x.tag)}</span> ` : ''}${esc(x.q)}</div><div class="a">${esc(x.a)}</div></div>`).join('') + '<div class="hint">問題意識為學習整理，請以最新法令及官方判解全文為準。</div><button class="btn sec" id="issRec">🎙 錄一小段想頭（存進本條筆記）</button>');
+    openSheet(`💡 ${artLabel(lid, a.id)} 問題意識`, list.map((x) => `<div class="iss"><div class="q">${x.tag ? `<span class="pill">${esc(x.tag)}</span> ` : ''}${esc(x.q)}</div><div class="a">${esc(x.a)}</div></div>`).join('') + '<div class="hint">問題意識為學習整理，請以最新法令及官方判解全文為準。</div><button class="btn sec" id="issRec">🎙 錄一小段想法（存進本條筆記）</button>');
     $('#sheetBody').onclick = (e) => { if (e.target.id === 'issRec') openNote(lid, a, null); };
   }
   // 函釋（勞動小六法全放；小六法設定加回一般判決後才出現）：讀 data/interp/{lid}.json arts 掛載
@@ -1434,7 +1434,7 @@
         </div>
         <div class="pad">
           <div class="sec-h" style="padding-left:0">🎙 問題意識／筆記錄音</div>
-          <div class="note-audios">${(U.audios[k] || []).map((au) => `<div class="row" style="padding:10px 4px"><div class="main"><div class="nm" style="font-size:15px">${esc(au.title || '錄音')}</div><div class="sub">${au.dur ? au.dur + ' 秒・' : ''}${fmtBytes(au.bytes)}</div><audio data-audio="${esc(au.id)}" controls preload="none" style="width:100%;margin-top:6px"></audio></div><button class="pill" style="font-size:14px;padding:6px 14px" data-au-del="${esc(au.id)}">刪除</button></div>`).join('') || '<div class="hint" style="padding:0">尚無錄音。錄一小段想頭，存在本機、可離線播放，隨備份帶出。</div>'}</div>
+          <div class="note-audios">${(U.audios[k] || []).map((au) => `<div class="row" style="padding:10px 4px"><div class="main"><div class="nm" style="font-size:15px">${esc(au.title || '錄音')}</div><div class="sub">${au.dur ? au.dur + ' 秒・' : ''}${fmtBytes(au.bytes)}</div><audio data-audio="${esc(au.id)}" controls preload="none" style="width:100%;margin-top:6px"></audio></div><button class="pill" style="font-size:14px;padding:6px 14px" data-au-del="${esc(au.id)}">刪除</button></div>`).join('') || '<div class="hint" style="padding:0">尚無錄音。錄一小段想法，存在本機、可離線播放，隨備份帶出。</div>'}</div>
           <input id="auTitle" type="text" maxlength="40" placeholder="一句標題（如：競業禁止的獨立性？）" style="width:100%;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;margin:8px 0">
           <button class="btn sec" id="btnRecord">🎙 開始錄音</button>
         </div>
@@ -2276,7 +2276,7 @@
     const notes = {}, bookmarks = {};
     Object.entries(U.notes).forEach(([k, v]) => { notes[k] = { content: v, updatedAt: U.noteAt[k] || Date.now() }; });
     Object.entries(U.marks).forEach(([k, v]) => { bookmarks[k] = { updatedAt: v.t || Date.now() }; });
-    const colorLabels = { orange: '定義', green: '爭點', pink: '實務見解', yellow: '重點', grassorange: '分類' };
+    const colorLabels = { orange: '例外', green: '要件', pink: '爭點', yellow: '重點', grassorange: '分類' };
     if (U.set.hlCustom && U.set.hlCustom.color && !(U.set.hlCustom.color in colorLabels)) colorLabels[U.set.hlCustom.color] = U.set.hlCustom.label; // 舊第六色標籤保留
     return {
       version: 1, updatedAt: Date.now(),

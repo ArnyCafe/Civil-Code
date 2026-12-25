@@ -125,7 +125,7 @@
       `<div class="ip-note" style="margin-top:6px;">${esc(cat)}（${arr.length}）</div><ul class="ip-reglist">`
       + arr.map((c) => `<li><button class="ip-reg" data-open-basis="${esc(c.law)}">${esc(c.name)} ›</button></li>`).join('')
       + '</ul>').join('');
-    return `<details class="law-children"><summary>📜 本法之子法命令 ${list.length} 部</summary><div class="lc-body">${body}</div></details>`;
+    return `<details class="law-children"><summary>📂 本法之子法命令 ${list.length} 部</summary><div class="lc-body">${body}</div></details>`;
   }
 
   function regsCountFor(lid, artId) {
@@ -184,7 +184,7 @@
       const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
       const pin = pinned.has(id);
       return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-hay="${hay}">
-        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
+        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">📍</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
           <div class="ip-subj">${esc(joinPara(x.subject || ''))}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
@@ -241,7 +241,7 @@
     if (set.has(id)) set.delete(id); else set.add(id);
     savePins(set);
     item.classList.toggle('pinned', set.has(id));
-    b.textContent = set.has(id) ? '📌' : '📍';
+    b.textContent = '📍'; b.style.opacity = set.has(id) ? '1' : '0.45';
     b.title = set.has(id) ? '取消釘選' : '釘選到最前';
     const w = b.closest('.ip-wrap'); if (w) arrange(w);
   }, true);

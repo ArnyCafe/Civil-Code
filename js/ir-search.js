@@ -1,4 +1,4 @@
-/* 函釋／判決／考題查詢：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
+/* 查詢（函釋／判決／憲釋／大法庭／裁決／考題）：年份（民國或西元）＋關鍵字，索引 data/ir-search-*.json（分片，開啟查詢時才載入）
  * entry: [type 0函釋/1判決/2解釋/3大法庭/4裁決/5考題, yearCE, date, no, title, lawIdx, art, panel, text]
  * 考題（v136）索引 data/exam-search.json，選「考題」類型時才載入，不併入「全部」，既有類型筆數不變。 */
 (function () {
@@ -205,7 +205,7 @@
         : (e[8] && e[8].length > e[4].length ? e[8] : e[4]);
       return `<div class="ir-hit" data-ir-i="${i}">
             <div class="ir-hit-head" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}" title="${isExam && !e[7] ? '跳到相關條文' : '跳到所屬條文並開啟面板'}">
-            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 憲釋','🏛️ 大法庭','⚖ 裁決','📝 考題'][e[0]] || '判決'}</span>
+            <span class="ir-tag">${['📩 函釋','📕 判決','⚖️ 憲釋','🔨 大法庭','⚖ 裁決','🎯 考題'][e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(isExam ? e[4] + ' ' + e[3] : fixNo(e[3]))}</span>
             <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>${rel}

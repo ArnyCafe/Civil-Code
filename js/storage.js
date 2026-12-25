@@ -622,7 +622,7 @@
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     const snap = await getFullSnapshot(opts);
-    downloadFile(`六法全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
+    downloadFile(`六法釋義全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
     try { localStorage.setItem('sixlaws.lastBackupAt', new Date().toISOString()); } catch (_) {}
   }
 
@@ -650,7 +650,7 @@
     }
 
     const scopeLabel = onlyLawId && lawMap.get(onlyLawId) ? `（${lawMap.get(onlyLawId).name}）` : '（全部法典）';
-    const lines = [`# 六法全書學習筆記${scopeLabel}`, `匯出時間：${new Date().toLocaleString('zh-TW')}`, ''];
+    const lines = [`# 六法釋義全書學習筆記${scopeLabel}`, `匯出時間：${new Date().toLocaleString('zh-TW')}`, ''];
     if (byLaw.size === 0) {
       lines.push('> 尚無符合範圍的畫線、書籤、註解或自訂連結紀錄。');
     }
@@ -688,7 +688,7 @@
         }
         const ats = listFor('attachments', key);
         if (ats.length) {
-          lines.push('**附件：** ' + ats.map((a) => `${{ drawing: '🎨手繪圖', mindmap: '🧠心智圖', image: '🖼圖片' }[a.type] || a.type}「${a.title || ''}」`).join('、'));
+          lines.push('**附件：** ' + ats.map((a) => `${{ drawing: '🎨手繪圖', mindmap: '🌳心智圖', image: '🖼圖片' }[a.type] || a.type}「${a.title || ''}」`).join('、'));
         }
         const cl = getCustomLinksFor(key);
         if (cl.length) {
@@ -706,7 +706,7 @@
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     const fname = onlyLawId && lawMap.get(onlyLawId)
       ? `六法筆記_${lawMap.get(onlyLawId).name}_${stamp}.md`
-      : `六法全書_學習筆記_${stamp}.md`;
+      : `六法釋義全書_學習筆記_${stamp}.md`;
     downloadFile(fname, lines.join('\n'), 'text/markdown;charset=utf-8');
   }
 
@@ -777,7 +777,7 @@
       blocks.push(`<section><h2>${esc(lawName)}</h2>${cards}</section>`);
     }
 
-    const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>六法全書複習講義｜${esc(scopeLabel)}</title>
+    const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>六法釋義全書複習講義｜${esc(scopeLabel)}</title>
 <style>
   body{font-family:"PingFang TC","Noto Sans TC",sans-serif;max-width:860px;margin:0 auto;padding:28px 22px;background:#faf7f0;color:#222;line-height:1.75;}
   h1{color:#1e3a5f;border-bottom:2px solid #1e3a5f;padding-bottom:8px;margin-bottom:4px;}
@@ -798,7 +798,7 @@
   @media print{body{background:#fff;padding:0;} .no-print{display:none;}}
 </style></head><body>
   <div class="no-print" style="margin-bottom:14px;text-align:right;"><button onclick="window.print()" style="padding:7px 14px;border-radius:6px;background:#1e3a5f;color:#fff;border:none;cursor:pointer;font-size:14px;">🖨 列印 / 儲存為 PDF</button></div>
-  <h1>六法全書複習講義（${esc(scopeLabel)}）</h1>
+  <h1>六法釋義全書複習講義（${esc(scopeLabel)}）</h1>
   <div class="meta">匯出時間：${esc(new Date().toLocaleString('zh-TW'))}</div>
   ${blocks.length ? blocks.join('') : '<p>目前尚無畫線、書籤或筆記資料。</p>'}
 </body></html>`;

@@ -203,7 +203,7 @@
     </div>`;
   }
 
-  /** 條文卡片「📝 考題」面板：列出明文引用本條的歷屆考題 */
+  /** 條文卡片「🎯 考題」面板：列出明文引用本條的歷屆考題 */
   async function articlePanelHTML(key, getMark, lawName) {
     const r = await loadRefs();
     const list = (r[key] || []).slice();

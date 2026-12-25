@@ -519,6 +519,150 @@
     return out.sort((a, b) => a[0] - b[0]);
   }
 
+
+  // =========================================================================
+  // 引用連結補強（v253）：資料檔 art.r 只連範圍／並列的一端時，顯示層補齊。
+  // 範圍「第六條至第八條」中間條文以小字連結附在範圍後；「前二條／前三條」
+  // 展開多條；「第四十七條或第六十條」等並列兩端都連；施行細則／施行法
+  // 「本法第X條」指母法，不指細則自己。插入連結標 data-skip-offset，
+  // 不影響畫線字元位置。
+  // =========================================================================
+  const CN_NUM_RE = '[0-9零〇一二兩三四五六七八九十百千]+';
+  function cnToNum(str) {
+    const d = { '零': 0, '〇': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    if (/^\d+$/.test(str)) return Number(str);
+    if (/[十百千]/.test(str)) {
+      let n = 0, cur = 0;
+      for (const ch of str) {
+        if (ch in d) cur = d[ch];
+        else if (ch === '十') { n += (cur || 1) * 10; cur = 0; }
+        else if (ch === '百') { n += (cur || 1) * 100; cur = 0; }
+        else if (ch === '千') { n += (cur || 1) * 1000; cur = 0; }
+        else return NaN;
+      }
+      return n + cur;
+    }
+    let out = '';
+    for (const ch of str) { if (ch in d) out += d[ch]; else return NaN; }
+    return out ? Number(out) : NaN;
+  }
+  function augmentRefs(content, refs, ctx) {
+    if (!content || !ctx || !ctx.lawId) return refs || [];
+    const out = (refs || []).map((r) => r.slice());
+    const artIds = ctx.artIds || [];
+    const artSet = new Set(artIds);
+    const parentId = ctx.subordinate ? ctx.parentId : null;
+    const covered = (s, e) => out.some((r) => r[0] < e && r[1] > s);
+    const refAt = (s, e) => out.find((r) => r[0] < e && r[1] > s);
+    // 1) 施行細則／施行法「本法／本條例第X條」→ 母法（更正誤連自己者）
+    if (parentId) {
+      const re = new RegExp('本(?:法|條例)第(' + CN_NUM_RE + ')條(?:之(' + CN_NUM_RE + '))?', 'g');
+      let m;
+      while ((m = re.exec(content))) {
+        const n = cnToNum(m[1]), sub = m[2] ? cnToNum(m[2]) : null;
+        if (!n) continue;
+        const aid = String(n) + (sub ? '-' + sub : '');
+        const artStart = m.index + m[0].indexOf('第');
+        const hit = refAt(artStart, m.index + m[0].length);
+        if (hit) { if (hit[2] === ctx.lawId) { hit[2] = parentId; hit[3] = aid; } }
+        else out.push([artStart, m.index + m[0].length, parentId, aid]);
+      }
+    }
+    // 2) 一般「第X條（之Y）」漏連補上：並列／範圍續寫繼承前一連結的法規；
+    //    法規名稱在前者依名稱對照；本法不存在該條且為子法者指母法。
+    {
+      const re = new RegExp('第(' + CN_NUM_RE + ')條(?:之(' + CN_NUM_RE + '))?', 'g');
+      let m;
+      while ((m = re.exec(content))) {
+        const s0 = m.index, e0 = m.index + m[0].length;
+        if (covered(s0, e0)) continue;
+        const n = cnToNum(m[1]), sub = m[2] ? cnToNum(m[2]) : null;
+        if (!n) continue;
+        const aid = String(n) + (sub ? '-' + sub : '');
+        const before = content.slice(Math.max(0, s0 - 24), s0);
+        let lawId = null;
+        if (/本(?:法|條例)$/.test(before)) lawId = parentId || ctx.lawId;
+        if (!lawId) {
+          // 並列（、及或與）／範圍（至）續寫：繼承緊鄰前一連結的法規
+          let best = null;
+          for (const r of out) {
+            if (r[1] <= s0 && (!best || r[1] > best[1])) {
+              if (/^[、，及或與至\s]*$/.test(content.slice(r[1], s0))) best = r;
+            }
+          }
+          if (best) lawId = best[2];
+        }
+        if (!lawId && ctx.lawNames) {
+          for (let len = Math.min(20, before.length); len >= 2; len--) {
+            const name = before.slice(before.length - len);
+            if (ctx.lawNames.has(name)) { lawId = ctx.lawNames.get(name); break; }
+          }
+        }
+        if (!lawId) {
+          if (/(?:法|條例|細則|辦法|規則|通則)$/.test(before)) continue; // 他法名稱在前但對照不到，不誤連本法
+          lawId = ctx.lawId;
+        }
+        if (lawId === ctx.lawId && artSet.size && !artSet.has(aid)) {
+          if (parentId) lawId = parentId; else continue;
+        }
+        out.push([s0, e0, lawId, aid]);
+      }
+    }
+    // 3) 範圍「第X條至第Y條」：中間條文小字連結附於範圍後（過寬範圍改連「至」至中間條）
+    {
+      const re = new RegExp('第(' + CN_NUM_RE + ')條(?:之(' + CN_NUM_RE + '))?至(?:第)?(' + CN_NUM_RE + ')條(?:之(' + CN_NUM_RE + '))?', 'g');
+      let m;
+      while ((m = re.exec(content))) {
+        const a = cnToNum(m[1]), aSub = m[2] ? cnToNum(m[2]) : 0;
+        const b = cnToNum(m[3]), bSub = m[4] ? cnToNum(m[4]) : 0;
+        if (!a || !b || b < a) continue;
+        const startRef = refAt(m.index, m.index + 2);
+        const lawId = startRef ? startRef[2] : ctx.lawId;
+        const middles = [];
+        if (a === b) { for (let x = aSub + 1; x < bSub; x++) middles.push(`${a}-${x}`); }
+        else {
+          for (let x = a + 1; x < b; x++) middles.push(String(x));
+          for (let x = 1; x < bSub; x++) middles.push(`${b}-${x}`);
+          if (bSub && b - a >= 1 && !middles.includes(String(b))) middles.splice(b - a - 1, 0, String(b));
+        }
+        const end = m.index + m[0].length;
+        if (middles.length && middles.length <= 16) {
+          for (const mid of middles) out.push([end, end, lawId, mid, '第' + mid + '條']);
+        } else if (middles.length > 16) {
+          const zhi = content.indexOf('至', m.index);
+          if (zhi >= 0 && !covered(zhi, zhi + 1)) out.push([zhi, zhi + 1, lawId, middles[Math.floor(middles.length / 2)]]);
+        }
+      }
+    }
+    // 4) 「前N條／後N條」展開；「前條／後條」漏連補上（依本法條文順序）
+    {
+      const idx = artIds.indexOf(ctx.artId);
+      if (idx >= 0) {
+        const re = /(前|後)([二三四五六七八九十\d]*)條/g;
+        let m;
+        while ((m = re.exec(content))) {
+          const cnt = m[2] ? cnToNum(m[2]) : 1;
+          if (!cnt || cnt > 10) continue;
+          const targets = [];
+          for (let i = 1; i <= cnt; i++) {
+            const t = artIds[m[1] === '前' ? idx - i : idx + i];
+            if (t) targets.push(t);
+          }
+          if (!targets.length) continue;
+          const s0 = m.index, e0 = m.index + m[0].length;
+          const hit = refAt(s0, e0);
+          if (!hit) out.push([s0, e0, ctx.lawId, targets[0]]);
+          for (const t of targets) {
+            if (hit && hit[2] === ctx.lawId && hit[3] === t) continue;
+            if (!hit && t === targets[0]) continue;
+            out.push([e0, e0, ctx.lawId, t, '第' + t + '條']);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   /**
    * Render article content with BOTH inline cross-references AND multi-color highlights.
    * Uses exact boundary partitioning so overlapping highlights & cross-refs render cleanly
@@ -553,7 +697,16 @@
       // Collect boundary points inside [pStart, pEnd]
       const pts = new Set([pStart, pEnd]);
       const pRefs = [];
+      const pInserts = new Map();
       for (const r of refs) {
+        if (r[0] === r[1]) {
+          if (r[0] >= pStart && r[0] <= pEnd) {
+            pts.add(r[0]);
+            if (!pInserts.has(r[0])) pInserts.set(r[0], []);
+            pInserts.get(r[0]).push(r);
+          }
+          continue;
+        }
         if (r[1] > pStart && r[0] < pEnd) {
           const rs = Math.max(pStart, r[0]);
           const re = Math.min(pEnd, r[1]);
@@ -590,11 +743,14 @@
       }
 
       const sortedPts = Array.from(pts).sort((a, b) => a - b);
+      const insertHTML = (pos) => (pInserts.get(pos) || []).map((r) =>
+        `<sup class="xref-mids" data-skip-offset="1"><a class="xref-link xref-mid" data-law="${r[2]}" data-art="${r[3]}" href="#${r[2]}:${r[3]}" title="第${r[3]}條">${escapeHTML(r[4] || ('第' + r[3] + '條'))}</a></sup>`).join('');
       let segHTML = '';
       for (let i = 0; i < sortedPts.length - 1; i++) {
         const s = sortedPts[i];
         const e = sortedPts[i + 1];
         if (s >= e) continue;
+        segHTML += insertHTML(s);
         const sliceText = content.slice(s, e);
         let chunk = escapeHTML(sliceText);
         for (const k of pKws) {
@@ -633,6 +789,7 @@
 
         segHTML += chunk;
       }
+      segHTML += insertHTML(pEnd);
 
       htmlParts.push(`<span class="para-line${isBanner ? ' pending-banner' : ''}${isSubItem ? (/^[一二三四五六七八九十]+、/.test(trimmed) ? ' kuan' : ' mu') : ''}" data-pidx="${pIdx}">${paraBadge}${segHTML}</span>`);
     }
@@ -727,6 +884,7 @@
     highlightQueryHTML,
     renderSimpleDiff,
     renderArticleBodyHTML,
+    augmentRefs,
     keywordRanges,
     setKeywordCats,
     renderClozeBodyHTML,

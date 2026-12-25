@@ -123,7 +123,7 @@ async function toggleRecord(key,btn){
     recorder.onstop=async()=>{
       stream.getTracks().forEach(t=>t.stop());
       const blob=new Blob(chunks,{type:recorder.mimeType||'audio/mp4'});
-      const title=prompt('錄音標題（一句想頭）','')||'問題意識錄音';
+      const title=prompt('錄音標題（一句想法）','')||'問題意識錄音';
       const dataUrl=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(blob);});
       const meta=S().addTo('attachments',recKey,{type:'audio',title,seconds:Math.round((Date.now()-recStart)/1000),bytes:blob.size});
       await window.SixLawsAttach.put(meta.id,{type:'audio',data:dataUrl,mime:blob.type});
@@ -188,7 +188,7 @@ function decoratePanels(){
     });
     const bar=document.createElement('div');bar.className='expand-issue-bar';
     const words=ensureKeywords(key,false);
-    bar.innerHTML='<button type="button" data-exp="rec">🎙 錄一小段想頭</button> <button type="button" data-exp="kw">🏷 生成關鍵字</button> <button type="button" data-exp="map">🧠 筆記心智圖</button>'+
+    bar.innerHTML='<button type="button" data-exp="rec">🎙 錄一小段想法</button> <button type="button" data-exp="kw">🏷 生成關鍵字</button> <button type="button" data-exp="map">🧠 筆記心智圖</button>'+
       '<div class="expand-kws">'+words.map(w=>'<span class="expand-kw">'+esc(w)+'<button type="button" data-kwdel="'+esc(w)+'">✕</button></span>').join('')+(words.length?'<button type="button" data-exp="kwadd">＋</button>':'')+'</div>';
     // 錄音清單
     const audios=(S().state.attachments[key]||[]).filter(a=>a.type==='audio');

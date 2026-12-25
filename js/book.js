@@ -37,6 +37,40 @@
     return caseDates;
   }
 
+
+  // v253 民法第184條判解清洗（civil.json 過大無法推送，顯示層修正；資料檔同步修正版在工作目錄）：
+  // 106台上993 段落混入 106台上1148 全文，拆成兩則並更正雜字；106台上505 亂碼更正，藥名查無官方原文標待核。
+  function fixCivil184(d) {
+    const fk = d && d['184'] && d['184'].fk;
+    if (!fk) return;
+    const e993 = fk.find((x) => x.no === '106年度台上字第993號');
+    if (e993 && e993.t && e993.t.includes('0〇6台上1148〕') && !fk.some((x) => x.no === '106年度台上字第1148號')) {
+      const marker = '0〇6台上1148〕';
+      const idx = e993.t.indexOf(marker);
+      let t993 = e993.t.slice(0, idx);
+      let t1148 = e993.t.slice(idx + marker.length);
+      t993 = t993.replace('从^招牌', '系爭招牌').replace('（通知〉', '（通知）')
+        .replace('〔或固定、或隔離，至少應設置警告標示〉', '（或固定、或隔離，至少應設置警告標示）');
+      t1148 = t1148.replace(/眨低|贬低/g, '貶低').replace(/贬損|眨損/g, '貶損').replace('（賠償〉', '（賠償）');
+      const bd = e993.bd || [];
+      e993.bd = bd.filter((x) => x[1] <= idx);
+      const bd1148 = bd.filter((x) => x[0] >= idx + marker.length).map((x) => [x[0] - idx - marker.length, x[1] - idx - marker.length]);
+      e993.t = t993;
+      fk.splice(fk.indexOf(e993) + 1, 0, { k: e993.k || '裁判', no: '106年度台上字第1148號', t: t1148, bd: bd1148 });
+    }
+    const e505 = fk.find((x) => x.no === '106年度台上字第505號');
+    if (e505 && e505.t && e505.t.includes('^1161101')) {
+      e505.t = e505.t
+        .replace('系爭藥劑及^1161101^1*1^^均屬', '系爭藥劑及〔另一藥物，藥名待核〕均屬')
+        .replace('施用系爭藥劑及心1藥物', '施用系爭藥劑及〔另一藥物，藥名待核〕')
+        .replace('表示同意〈包括明示同意、默示同意、推定同意）', '表示同意（包括明示同意、默示同意、推定同意）')
+        .replace('「告知後同意法則〈0)0(^116时0「巾6(100115611丨〉」', '「告知後同意法則（informed consent）」')
+        .replace('保障病人之自主決定權〔人格權〉', '保障病人之自主決定權（人格權）')
+        .replace('修正前醫療法第58條〔現行醫療法第81條）', '修正前醫療法第58條（現行醫療法第81條）');
+      delete e505.bd;
+    }
+  }
+
   async function loadLaw(lawId) {
     await loadIndex();
     await loadCaseDates();
@@ -54,6 +88,7 @@
         for (const x of e.fk || []) if (!seen.has(x.k + '|' + x.no)) fk.push(x);
       }
     }
+    if (lawId === 'civil') fixCivil184(d);
     if (lawId === 'civil' && !stars) stars = (await load('./data/book/stars.json', '__BOOK_STARS__')) || { cases: {}, arts: {} };
     cache.set(lawId, d);
     return d;
@@ -230,7 +265,8 @@
   // 分類直接以性質為名：釋字／憲判／大法庭／判例／判決／裁定／決議，不用籠統名稱。
   function natureOf(no, text, k) {
     const s = String(no || '');
-    if (k === '解釋' || /釋字|院解字|院字第/.test(s)) return '釋字';
+    if (/院解字|院字第/.test(s)) return '院字';
+    if (k === '解釋' || /釋字/.test(s)) return '釋字';
     if (/憲判/.test(s)) return '憲判';
     if (/台上大|臺上大|台抗大|臺抗大|大法庭/.test(s)) return '大法庭';
     if (k === '判例') return '判例';
@@ -262,7 +298,7 @@
   }
   // 判例併入判決分類（原判例身分以標示保留）；排序：層次為先、日期為次
   // （法院層次最高→高等→地院→其他，同層次日期新→舊，再按地點北→南）；釋字以號碼排序。
-  const GROUP_ORDER = ['釋字', '憲判', '大法庭', '判決', '裁定', '決議'];
+  const GROUP_ORDER = ['釋字', '院字', '憲判', '大法庭', '判決', '裁定', '決議'];
   const PLACE_ORDER = ['台北', '新北', '士林', '基隆', '桃園', '新竹', '苗栗', '台中', '彰化', '南投', '雲林', '嘉義', '台南', '高雄', '橋頭', '屏東', '宜蘭', '花蓮', '台東', '澎湖', '金門', '連江', '馬祖'];
   function judgmentMeta(lawId, labels) {
     const label = (labels || []).find((s) => parseCase(s)) || (labels || [])[0] || '';
@@ -361,7 +397,7 @@
       const noHtml = r.srcMissing ? `${esc(r.no)}<span class="bk-cause">（未能尋獲判決）</span>`
         : /^https?:/.test(r.src || '') ? `<a class="bk-case-link" href="${esc(r.src)}" target="_blank" rel="noopener" title="司法院裁判書系統・判決全文">${esc(r.no)}</a>`
         : caseLink(lawId, r.no + (r.date ? ' ' + r.date : ''));
-      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
+      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(String(r.period).replace(/(\d{2,3})-(\d{2})-(\d{2})/g, '$1.$2.$3'))}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
       addItem(kind, html, [r.no], false);
     }
     const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
@@ -369,7 +405,7 @@
       || (b.meta.num - a.meta.num) || (a.seq - b.seq);
     for (const kind of ['判決', '裁定', '大法庭', '決議']) { const xs = groups.get(kind); if (xs) xs.sort(byLevelDate); }
     const interpNo = (x) => { const m = String((x.labels || []).join(' ')).match(/(?:釋字|院解字|院字)第([零〇一二三四五六七八九十百千\d]+)號/); return m ? cnNum(m[1]) : 0; };
-    const shizi = groups.get('釋字'); if (shizi) shizi.sort((a, b) => (interpNo(a) - interpNo(b)) || (a.seq - b.seq));
+    for (const gname of ['釋字', '院字']) { const xs = groups.get(gname); if (xs) xs.sort((a, b) => (interpNo(a) - interpNo(b)) || (a.seq - b.seq)); }
     const xianpan = groups.get('憲判');
     if (xianpan) xianpan.sort((a, b) => { const k = (x) => { const m = String((x.labels || []).join(' ')).match(/([零〇一二三四五六七八九\d]+)年憲判字第([零〇一二三四五六七八九\d]+)號/); return m ? cnNum(m[1]) * 1000 + cnNum(m[2]) : 0; }; return k(a) - k(b) || a.seq - b.seq; });
     const hasRef = !!(e && e.ref && e.ref.length);
@@ -384,9 +420,23 @@
       if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
       h += '<ol class="bk-notes fk-list">' + xs.map((x) => x.html).join('') + '</ol>';
     }
-    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）；《值得參考》為最高法院具有參考價值之裁判要旨（民事／刑事專區），點案號看司法院全文。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
+    const BOOK_NAME = { crim: '刑法', civ_proc: '民事訴訟法', crim_proc: '刑事訴訟法', const: '憲法', admin_lit: '行政訴訟法', company: '公司法', labor_std: '勞動法' };
+    const srcBook = lawId === 'civil'
+      ? '三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）'
+      : `三民書局《六法全書》2022年9月版${BOOK_NAME[lawId] ? `・《分科六法・${BOOK_NAME[lawId]}》` : ''}（掃描）`;
+    h += `<div class="bk-foot">來源：${srcBook}；《值得參考》為最高法院具有參考價值之裁判要旨（民事／刑事專區），點案號看司法院全文。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
     return h;
   }
 
-  window.SixLawsBook = { loadIndex, loadLaw, loadCaseDates, countFor, panelHTML, parseCase, fkGroup, caseLink };
+  function caseKeysFor(lawId, artId) {
+    const e = entry(lawId, artId);
+    const keys = new Set();
+    if (e) {
+      for (const n of e.notes || []) { const k = caseKey(n.src); if (k) keys.add(k); }
+      for (const x of e.fk || []) { const k = caseKey(x.no); if (k) keys.add(k); }
+    }
+    for (const r of refFor(lawId, artId)) { const k = caseKey(r.no); if (k) keys.add(k); }
+    return keys;
+  }
+  window.SixLawsBook = { loadIndex, loadLaw, loadCaseDates, countFor, panelHTML, parseCase, fkGroup, caseLink, caseKey, caseKeysFor };
 })();
