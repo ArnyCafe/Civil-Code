@@ -1,7 +1,8 @@
-/* 勞動六法 L1–L3（2026-12-24）：實務任務導向呈現層。
+/* 勞動六法 L1–L4（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
-   每題標明解決法條；條文卡片反向連結相關問題，雙向可達。 */
+   每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
+   L4 新增「問答」分頁（js/labor-faq.js，勞動部常見問答全收），與「問題」並存。 */
 (function () {
   var IS_LABOR = window.__EDITION__ === 'labor' || /\/labor(\/|$)/.test(location.pathname);
   var MODE_KEY = 'sixlaws.laborMode'; // 'practical'（實務版，預設）| 'pro'（專業版）
@@ -178,7 +179,7 @@
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L3（2026-12-24）'
+    version: 'L4（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -256,14 +257,14 @@
   function injectUI() {
     document.body.classList.add('labor-l1');
     applyMode();
-    // 版號 L3 + 實務/專業切換（頁首）
+    // 版號 L4 + 實務/專業切換（頁首）
     var actions = document.querySelector('.topbar-actions');
     if (actions && !document.getElementById('laborModeSwitch')) {
       var sw = document.createElement('span');
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<span class="labor-ver" title="勞動六法版號">L3</span>' +
+        '<span class="labor-ver" title="勞動六法版號">L4</span>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);
@@ -339,6 +340,12 @@
 
   function boot() {
     injectUI();
+    // L4「問答」分頁：只在勞動版動態載入（大六法/小六法不載）
+    if (!document.querySelector('script[src$="js/labor-faq.js"]')) {
+      var fs = document.createElement('script');
+      fs.src = './js/labor-faq.js';
+      document.head.appendChild(fs);
+    }
     injectPlain(document);
     injectArticleProblems(document);
     var rc = document.getElementById('readingContainer');

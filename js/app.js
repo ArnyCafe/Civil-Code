@@ -526,6 +526,9 @@
     else if (app.sidebarTab === 'problems' && window.SixLawsLaborL1 && SixLawsLaborL1.renderProblemsSidebar) {
       SixLawsLaborL1.renderProblemsSidebar(elSidebarBody);
     }
+    else if (app.sidebarTab === 'faq' && window.SixLawsLaborFaq && SixLawsLaborFaq.renderSidebar) {
+      SixLawsLaborFaq.renderSidebar(elSidebarBody);
+    }
     else if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) {
       app.indexView = app.sidebarTab;
       if (app.currentLaw) app.indexLawId = app.currentLaw.id;
@@ -3734,7 +3737,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L3（2026-12-24）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L4（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
