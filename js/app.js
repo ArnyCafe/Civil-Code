@@ -3844,7 +3844,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L7（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L8（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -4165,16 +4165,21 @@
     const uc = window.SixLawsUflb ? SixLawsUflb.countFor(key) : 0;
     if (!rc && !xc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk && !uc && !IS_LABOR) return '';
     if (IS_LABOR) {
-      // 勞動六法 L1 實務順序：函釋→子法→判決/裁決（憲釋/大法庭併入）→裁罰期限→沿革理由（條文旁理由鈕）
-      // 考題/星級入口拿掉（資料不刪）；比較法僅專業版（CSS 控制顯示）
+      // 勞動六法來源分類（2026-12-25 Arny 定案）：行政＝函釋、命令（子法）；司法＝判決、裁決、憲釋、大法庭
+      const adminChips = [
+        (ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : '',
+        rgc ? chip('regs', '📜 命令', rgc) : '',
+        scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : '',
+      ].filter(Boolean).join('');
+      const judicialChips = [
+        bk ? chip('book', '📕 判決', bk) : '',
+        uc ? chip('uflb', '⚖ 裁決', uc) : '',
+        (rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : '',
+        rg ? chip('grand', '🏛 大法庭', rg) : '',
+      ].filter(Boolean).join('');
       return `<div class="study-row">
-      ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
-      ${rgc ? chip('regs', '📜 子法', rgc) : ''}
-      ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
-      ${bk ? chip('book', '📕 判決', bk) : ''}
-      ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
-      ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : ''}
-      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${adminChips ? `<span class="src-group src-admin" title="行政：函釋、命令">行政</span>${adminChips}` : ''}
+      ${judicialChips ? `<span class="src-group src-judicial" title="司法：判決、裁決、憲釋、大法庭">司法</span>${judicialChips}` : ''}
       ${penaltyFor(lawId, art.id).length ? chip('penalty', '⚠ 裁罰・期限', penaltyFor(lawId, art.id).length) : ''}
       ${(iq || iqAuto) ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx).replace('class="study-chip', 'class="study-chip chip-foreign') : ''}
