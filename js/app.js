@@ -4423,7 +4423,7 @@
     const nES = idx.filter((m) => m.test === 2).reduce((a, m) => a + m.n, 0);
     elSidebarBody.innerHTML = `
       <div class="sidebar-filter" style="padding:8px 4px;"><input type="search" id="examSideSearch" placeholder="搜尋考題：表見代理、侵權 故意…" value="${Engine.escapeHTML(app.examQuery || '')}"></div>
-      <div class="exam-side-intro">${Engine.escapeHTML(idx.length ? `${idx[idx.length - 1].roc}～${idx[0].roc} 年律師考試：選擇題 ${nMC} 題（附答案）、申論題 ${nES} 題` : '')}</div>
+      <div class="exam-side-intro">${Engine.escapeHTML(idx.length ? `${idx[idx.length - 1].roc}～${idx[0].roc} 年律師、司法特考與高考考試：選擇題 ${nMC} 題（附答案）、申論題 ${nES} 題` : '')}</div>
       <div class="exam-side-quick">
         <button class="study-card" data-exam-list="wrong"><div class="study-card-head"><span>✗ 錯題本</span></div><div class="study-card-text">一試答錯的題目，重新練習</div></button>
         <button class="study-card" data-exam-list="star"><div class="study-card-head"><span>★ 我標記的考題</span><span>${mc.star}</span></div><div class="study-card-text">按題目右上 ☆ 標記</div></button>

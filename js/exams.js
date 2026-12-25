@@ -104,12 +104,17 @@
   function paperLabel(m, short) {
     if (!m) return '';
     const subj = short ? shortSubject(m.subject) : m.subject;
-    if (m.cat) return `${m.roc} 年${m.cat}・${subj}`;
+    const tag = m.cls || (m.src ? '類科' + String(m.src).split('/')[1] : '');
+    if (m.cat) return `${m.roc} 年${m.cat}・${subj}${tag ? '（' + tag + '）' : ''}`;
     const t = m.test === 1 ? '一試' : '二試';
     return `${m.roc} 年律師${t}・${subj}`;
   }
   function shortSubject(s) {
-    return s.replace(/^綜合法學（[一二]）/, '').replace(/^（|）$/g, '')
+    s = s.replace(/^綜合法學（[一二]）/, '');
+    if (s.startsWith('（') && s.endsWith('）')) s = s.slice(1, -1);
+    const open = (s.match(/（/g) || []).length, close = (s.match(/）/g) || []).length;
+    if (open > close) s += '）'.repeat(open - close);
+    return s
       .replace(/^民法與民事訴訟法（民法部分）$/, '民法與民訴（民法）')
       .replace(/^民法與民事訴訟法（民事訴訟法及民法與民事訴訟法綜合題部分）$/, '民法與民訴（民訴及綜合）');
   }
