@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L11（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L12（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -317,7 +317,7 @@
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L11（2026-12-25）'
+    version: 'L12（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -549,14 +549,14 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L11（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L12（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
       '勞動法規' + (set && set.size ? ' ' + set.size + ' 部' : '') + '，與大六法共用同一份資料。' +
       'L4 新增「問答」分頁（勞動部常見問答 300 則）；L5 依功能測試報告修勞動範圍問題：' +
       '裁罰・期限逐條、朗讀清單改勞動範圍、判決關鍵字去重、問題意識與筆記只列勞動範圍、' +
       '函釋索引顯示法規名稱、提示文字改勞動法舉例；L6 加回「考題」分頁（律師二試選試勞動社會法），與問答分開；' +
-      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題；L11 依試用報告修正：考題 39 題掛載覆寫與條文考題入口、行政分頁函釋全掛載與誤掛覆寫、命令分層與廢止停用未施行標示、組織法統一歸組、補充題法條誤解析清除、查詢提示與本法跳條一致。</div></div></div>';
+      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題；L11 依試用報告修正：考題 39 題掛載覆寫與條文考題入口、行政分頁函釋全掛載與誤掛覆寫、命令分層與廢止停用未施行標示、組織法統一歸組、補充題法條誤解析清除、查詢提示與本法跳條一致；L12 目錄分頁各章節標示起迄條號；iPad 分割畫面窄寬版面收斂、側欄可開；觸控螢光筆改選取穩定後確認上色；手繪 Retina、增量繪製與草稿自動暫存，條文底圖截斷提示；輸入框 16px、長按按鈕顯示說明。</div></div></div>';
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       if (e.target === m || e.target.closest('.labor-l2-x')) m.remove();
@@ -621,7 +621,7 @@
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L11</button>' +
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L12</button>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);
@@ -727,7 +727,42 @@
     });
   }
 
+  // L12：hover-only title 在 iPad 無法查看；勞動版長按有 title 的按鈕顯示說明並攔下該次點擊。
+  function installLongPressTips() {
+    if (document.documentElement.dataset.laborLongPress) return;
+    document.documentElement.dataset.laborLongPress = '1';
+    var timer = null, tip = null, suppressUntil = 0;
+    function hide() { if (tip) tip.remove(); tip = null; }
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') return;
+      var b = e.target.closest && e.target.closest('button[title],summary[title],a[title]');
+      if (!b || !b.title) return;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        hide();
+        tip = document.createElement('div');
+        tip.className = 'labor-longpress-tip';
+        tip.textContent = b.title;
+        document.body.appendChild(tip);
+        var r = b.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, r.left)) + 'px';
+        tip.style.top = Math.min(window.innerHeight - tip.offsetHeight - 8, r.bottom + 8) + 'px';
+        suppressUntil = Date.now() + 900;
+        setTimeout(hide, 3200);
+      }, 550);
+    }, true);
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(function (t) {
+      document.addEventListener(t, function () { clearTimeout(timer); }, true);
+    });
+    document.addEventListener('click', function (e) {
+      if (Date.now() < suppressUntil && e.target.closest('button[title],summary[title],a[title]')) {
+        e.preventDefault(); e.stopPropagation();
+      } else hide();
+    }, true);
+  }
+
   function boot() {
+    installLongPressTips();
     injectUI();
     // L4「問答」分頁：只在勞動版動態載入（大六法/小六法不載）
     if (!document.querySelector('script[src$="js/labor-faq.js"]')) {
