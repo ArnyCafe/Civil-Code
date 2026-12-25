@@ -70,7 +70,7 @@
   // L11：移除 civil_safety_health（公務人員執行職務安全及衛生防護辦法，非勞動法，
   // 原混入行政分頁各法統計）；其函釋若同時掛勞動法規，仍由該勞動法規檔收錄
   var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','mol_fl015045','mol_fl054051','welfare_fund'];
-  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L15（2026-12-25）' };
+  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L17（2026-12-25）' };
   if (!IS_LABOR) return;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -111,13 +111,45 @@
     return !!LAW_NAMES[id]&&id!=='civil';
   }
 
-  /* ---- 筆記總覽：條文筆記＋判決/函釋面板筆記＋畫線＋收藏，搜尋與分類 ---- */
+  /* ---- 筆記總覽：條文筆記＋附加資料（函釋/判決/修法理由/比較法/問答/勞動問題等）
+     筆記與畫線＋右欄舊畫線＋收藏，搜尋與分類；點選跳回原處（L17） ---- */
+  var PANEL_CAT={interp:'函釋',ruling:'判決・憲釋・裁決',book:'判解',history:'修法理由',foreign:'比較法',
+    faq:'問答',problem:'勞動問題',regs:'命令',scope:'適用範圍',compare:'新舊對照',basis:'子法說明'};
+  function panelTarget(key,kind,id){
+    // 回傳 {key,view} 開右欄面板、{faqId}、{problemId} 或 {lawId}（法規層說明盒）
+    if(kind==='faq')return{faqId:id};
+    if(kind==='problem')return{problemId:id};
+    if(key.indexOf('law:')===0)return{lawId:key.slice(4)};
+    var view={interp:'interp',book:'book',history:'history',foreign:'foreign',regs:'regs',scope:'scope'}[kind];
+    if(kind==='ruling'){
+      view=/釋字|憲判|憲裁/.test(id)?'rulings':(/大法庭|台上大|台抗大|大字第/.test(id)?'grand':
+        (/勞裁|^\d+-\d+$/.test(id)?'uflb':'book'));
+    }
+    return{key:key,view:view||null};
+  }
+  function panelLabel(key,kind){
+    if(kind==='faq')return'勞動部常見問答';
+    if(kind==='problem')return'勞動法問題';
+    if(key.indexOf('law:')===0)return lawName(key.slice(4))+'（子法說明）';
+    return lawLabel(key);
+  }
   function collectNotes(){
     var st=state(),out=[];
     Object.keys(st.notes||{}).forEach(function(k){out.push({cat:'條文筆記',key:k,text:(st.notes[k]||{}).content||''});});
     try{var pn=JSON.parse(localStorage.getItem('sixlaws_panelNotes')||'{}');
-      Object.keys(pn).forEach(function(k){var key=k.split('|')[0],kind=k.split('|')[1];
-        (pn[k]||[]).forEach(function(n){out.push({cat:kind==='interp'?'函釋筆記':(kind==='ruling'?'判決筆記':'判解筆記'),key:key,text:(n.quote?'「'+n.quote+'」 ':'')+(n.text||'')});});});
+      Object.keys(pn).forEach(function(k){var p=k.split('|'),key=p[0],kind=p[1],id=p.slice(2).join('|');
+        (pn[k]||[]).forEach(function(n){out.push({cat:(PANEL_CAT[kind]||'附加資料')+'筆記',key:key,
+          label:panelLabel(key,kind),target:panelTarget(key,kind,id),
+          text:(n.quote?'「'+n.quote+'」 ':'')+(n.text||'')});});});
+    }catch(_){}
+    try{var ph=JSON.parse(localStorage.getItem('sixlaws_panelHl')||'{}');
+      Object.keys(ph).forEach(function(k){var p=k.split('|'),key=p[0],kind=p[1],id=p.slice(2).join('|');
+        (ph[k]||[]).forEach(function(h){out.push({cat:(PANEL_CAT[kind]||'附加資料')+'畫線',key:key,
+          label:panelLabel(key,kind),target:panelTarget(key,kind,id),text:h.text||''});});});
+    }catch(_){}
+    try{var dh=JSON.parse(localStorage.getItem('sixlaws_drawer_hl')||'[]');
+      dh.forEach(function(h){out.push({cat:'右欄畫線',key:h.key,label:lawLabel(h.key),
+        target:{key:h.key,view:h.kind},text:(h.text||'')+(h.note?' — '+h.note:'')});});
     }catch(_){}
     Object.keys(st.highlights||{}).forEach(function(k){(st.highlights[k]||[]).forEach(function(h){out.push({cat:'畫線重點',key:k,text:(h.text||'')+(h.note?' — '+h.note:'')});});});
     Object.keys(st.stickies||{}).forEach(function(k){(st.stickies[k]||[]).forEach(function(s){out.push({cat:'便利貼',key:k,text:s.text||''});});});
@@ -125,7 +157,28 @@
       // L11：最低工資公告等公告類收藏不是判決，另歸「收藏公告」
       var isNotice=/公告/.test((c.title||'')+(c.summary||''))||k.split(':')[0]==='min_wage';
       out.push({cat:isNotice?'收藏公告':'收藏判決',key:k,text:(c.title||'')+' '+(c.summary||'')});});});
-    return out.filter(function(x){return x.text.trim()&&inLaborScope(x.key);});
+    return out.filter(function(x){
+      if(!x.text.trim())return false;
+      if(x.target&&(x.target.faqId||x.target.problemId))return true;
+      if(x.target&&x.target.lawId)return inLaborScope(x.target.lawId+':1');
+      return inLaborScope(x.key);
+    });
+  }
+  function goTarget(t,key){
+    close();
+    if(t&&t.faqId&&window.SixLawsLaborFaq){SixLawsLaborFaq.openFaq(t.faqId);return;}
+    if(t&&t.problemId&&window.SixLawsLaborL1&&SixLawsLaborL1.openProblems){SixLawsLaborL1.openProblems(t.problemId);return;}
+    if(t&&t.lawId){
+      go(t.lawId+':1');
+      setTimeout(function(){var box=document.getElementById('currentLawBasis');
+        if(box){box.querySelectorAll('details').forEach(function(d){d.open=true;});
+          box.scrollIntoView({block:'start'});}},700);
+      return;
+    }
+    go(key);
+    if(t&&t.view&&window.SixLawsApp&&SixLawsApp.openData){
+      setTimeout(function(){SixLawsApp.openData(key,t.view);},450);
+    }
   }
   function openNotes(){
     var items=collectNotes(),cats=['全部'].concat([...new Set(items.map(function(x){return x.cat;}))]);
@@ -139,9 +192,13 @@
           var q=body.querySelector('.labor-l2-q').value.trim();
           var rows=items.filter(function(x){return (cat==='全部'||x.cat===cat)&&(!q||x.text.indexOf(q)>=0);});
           body.querySelector('.labor-l2-list').innerHTML=rows.length?rows.map(function(x){
-            return '<button type="button" class="labor-l2-row" data-go="'+esc(x.key)+'"><span class="labor-l2-tag">'+esc(x.cat)+'</span> <b>'+esc(lawLabel(x.key))+'</b><br>'+esc(x.text.slice(0,220))+'</button>';
-          }).join(''):'<div class="labor-l2-empty">尚無符合的筆記。條文旁寫筆記，或在判決／函釋面板選字加筆記後，會彙整在這裡。</div>';
+            return '<button type="button" class="labor-l2-row" data-note-idx="'+items.indexOf(x)+'"><span class="labor-l2-tag">'+esc(x.cat)+'</span> <b>'+esc(x.label||lawLabel(x.key))+'</b><br>'+esc(x.text.slice(0,220))+'</button>';
+          }).join(''):'<div class="labor-l2-empty">尚無符合的筆記。條文旁寫筆記，或在函釋／判決／修法理由／比較法／問答等附加資料選字畫重點、加筆記後，會彙整在這裡，點選跳回原處。</div>';
         }
+        body.querySelector('.labor-l2-list').addEventListener('click',function(e){
+          var b=e.target.closest('[data-note-idx]');if(!b)return;
+          var x=items[+b.dataset.noteIdx];if(x)goTarget(x.target,x.key);
+        });
         body.querySelector('.labor-l2-q').addEventListener('input',render);
         body.querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(){cat=b.dataset.cat;
           body.querySelectorAll('[data-cat]').forEach(function(x){x.classList.toggle('active',x===b);});render();};});

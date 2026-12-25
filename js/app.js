@@ -129,6 +129,54 @@
     toastTimer = setTimeout(() => elToast.classList.remove('show'), 2400);
   }
 
+  // v252 備份提醒：筆記等只存本機瀏覽器，清除瀏覽器資料即全部刪除。
+  const BACKUP_KEY = 'sixlaws.lastBackupAt';
+  const BACKUP_STALE_DAYS = 30;
+  function backupInfo() {
+    let at = null;
+    try { at = localStorage.getItem(BACKUP_KEY); } catch (_) {}
+    const d = at ? new Date(at) : null;
+    if (!d || isNaN(d)) return { at: null, days: null, stale: true, label: '從未備份' };
+    const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+    const label = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+    return { at: d, days, stale: days >= BACKUP_STALE_DAYS, label };
+  }
+  function hasLocalStudyData() {
+    try {
+      const s = Storage.state || {};
+      const cnt = (o) => o ? Object.keys(o).length : 0;
+      return !!(cnt(s.notes) || cnt(s.highlights) || cnt(s.bookmarks)
+        || cnt(s.stickies) || cnt(s.userIssues) || cnt(s.attachments)
+        || (s.customLinks && s.customLinks.length));
+    } catch (_) { return false; }
+  }
+  function refreshBackupStatus() {
+    const info = backupInfo();
+    const warn = '筆記、畫線、★、便利貼、問題意識只存在這台裝置的瀏覽器；清除瀏覽器資料會全部刪除，請定期匯出 JSON 備份。';
+    const last = info.at
+      ? `上次備份：${info.label}${info.days > 0 ? `（${info.days} 天前）` : '（今天）'}${info.stale ? '⚠ 已超過 ' + BACKUP_STALE_DAYS + ' 天，建議現在備份。' : ''}`
+      : '⚠ 從未備份：建議現在匯出 JSON 備份。';
+    const el = $('backupStatus');
+    if (el) el.textContent = `${last} ${warn}`;
+    const el2 = $('backupLastInfo');
+    if (el2) el2.textContent = last;
+    const btn = $('btnSyncModal');
+    if (btn) btn.textContent = info.stale && hasLocalStudyData() ? '💾 備份 ⚠' : '💾 備份';
+    return info;
+  }
+  function maybeRemindBackup() {
+    const info = refreshBackupStatus();
+    if (!info.stale || !hasLocalStudyData()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (localStorage.getItem('sixlaws.backupRemindDate') === today) return;
+      localStorage.setItem('sixlaws.backupRemindDate', today);
+    } catch (_) {}
+    showToast(info.at
+      ? `⚠ 筆記已 ${info.days} 天未備份（上次 ${info.label}）；清除瀏覽器資料會刪筆記，請到 Aa →「備份」匯出 JSON`
+      : '⚠ 筆記從未備份；清除瀏覽器資料會刪筆記／畫線／★，請到 Aa →「備份」匯出 JSON');
+  }
+
   function formatDate(yyyymmdd) {
     if (!yyyymmdd || yyyymmdd.length !== 8) return yyyymmdd || '';
     const y = Number(yyyymmdd.slice(0, 4));
@@ -320,11 +368,13 @@
     const parsed = parseLocationHash();
     if (parsed && app.lawMap.has(parsed.lid)) {
       await openLaw(parsed.lid, parsed.aid, null, { fromHash: true });
+      setTimeout(maybeRemindBackup, 1600);
       return;
     }
     const settings = Storage.getSettings();
     const startLaw = (app.lawMap.has(settings.lastLawId) && (!IS_LABOR || app.laborSet.has(settings.lastLawId) || settings.lastLawId === LABOR_EMPLOYMENT.id)) ? settings.lastLawId : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
     await openLaw(startLaw, settings.lastArtId);
+    setTimeout(maybeRemindBackup, 1600);
   }
 
   function applySettingsToDOM() {
@@ -647,7 +697,7 @@
       const open = app.navOpen.has(key) ? app.navOpen.get(key) : true;
       return `<div class="tx-group tx-quick${open ? '' : ' closed'}"><button class="tx-head" style="--d:0" data-tx-toggle="${key}"><span class="cat-chevron">▼</span><span class="tx-name">${name}</span><span class="tx-count">${ids.length}</span></button><div class="tx-list">${ids.map((id) => lawNavButton(app.lawMap.get(id), 0)).join('')}</div></div>`;
     };
-    return sec('q:pin', '📌 釘選', pinned) + sec('q:recent', '🕘 最近開啟', recent);
+    return sec('q:pin', '📍 釘選', pinned) + sec('q:recent', '🕘 最近開啟', recent);
   }
 
   let _pinCache = null;
@@ -763,7 +813,7 @@
     return `
       <button class="law-nav-item tx-law${active}" style="--d:${depth}" data-open-law="${law.id}">
         <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}${lawDateTag(law)}</span>
-        <span class="law-nav-meta">${laborLawStatusTag(law)}${IS_LABOR && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(law.name) ? '<span class="labor-l2-tag">行政規則</span>' : ''}${badge}${extra || ''}<span class="tx-pin${pinnedSet().has(law.id) ? ' on' : ''}" role="button" data-tx-pin="${law.id}" title="${pinnedSet().has(law.id) ? '取消釘選' : '釘選到側欄最上方'}">📌</span><span>${law.activeCount}${IS_LABOR && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(law.name) ? '點' : '條'}</span></span>
+        <span class="law-nav-meta">${laborLawStatusTag(law)}${IS_LABOR && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(law.name) ? '<span class="labor-l2-tag">行政規則</span>' : ''}${badge}${extra || ''}<span class="tx-pin${pinnedSet().has(law.id) ? ' on' : ''}" role="button" data-tx-pin="${law.id}" title="${pinnedSet().has(law.id) ? '取消釘選' : '釘選到側欄最上方'}">📍</span><span>${law.activeCount}${IS_LABOR && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(law.name) ? '點' : '條'}</span></span>
       </button>`;
   }
 
@@ -1049,11 +1099,22 @@
       const ai = (app.currentLaw.items || []).findIndex((it) => it.t === 'A' && it.id === app.currentArtId);
       chapters.forEach((c, i) => { if (ai >= 0 && c.idx <= ai) curIdx = i; });
     }
+    const items = app.currentLaw.items || [];
+    const fmtArt = (id) => { const p = String(id).split('-'); return p.length > 1 ? `第${p[0]}條之${p[1]}` : `第${p[0]}條`; };
+    const rangeOf = (c, i) => {
+      let end = items.length;
+      for (let j = i + 1; j < chapters.length; j++) { if (chapters[j].indent <= c.indent) { end = chapters[j].idx; break; } }
+      let first = null, last = null;
+      for (let k = c.idx; k < end && k < items.length; k++) { if (items[k].t === 'A') { if (!first) first = items[k].id; last = items[k].id; } }
+      if (!first) return '';
+      if (first === last) return fmtArt(first);
+      const plain = (id) => !String(id).includes('-');
+      return plain(first) && plain(last) ? `第${first}–${last}條` : `${fmtArt(first)}–${fmtArt(last)}`;
+    };
     const parts = chapters.map((c, i) => {
       const lvl = Math.min(3, Math.max(0, uniqueIndents.indexOf(c.indent)));
-      const range = IS_LABOR ? laborTocChapterRange(chapters, i) : '';
-      const rangeHTML = range ? `<span class="toc-range">${Engine.escapeHTML(range)}</span>` : '';
-      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}${rangeHTML}</button>`;
+      const rg = IS_LABOR ? laborTocChapterRange(chapters, i) : rangeOf(c, i);
+      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}${rg ? `<span class="toc-range">${Engine.escapeHTML(rg)}</span>` : ''}</button>`;
     });
     elSidebarBody.innerHTML = parts.join('') + lawExamTocHTML();
   }
@@ -1230,6 +1291,8 @@
   // Main Reading Pane: Load & Progressive Render
   // =========================================================================
   const CHUNK_SIZE = 60;
+  // L16：窄寬手機首批與續載只渲染 24 條（卡片含晶片／畫線／名詞標註，60 條一次建置會卡住切換與捲動）
+  const chunkSize = () => (window.innerWidth <= 600 ? 24 : CHUNK_SIZE);
 
   // 勞基法子法：顯示母法依據條文與其立法院修正理由（data/interp/basis.json）
   async function renderBasisBox(law) {
@@ -1252,6 +1315,7 @@
     if (meta.cmp) await SixLawsInterp.load('compare');
     if (!app.currentLaw || app.currentLaw.id !== law.id) return;
     const html = (meta.cmp ? SixLawsInterp.compareHTML(law.id) : '') + (law.parent ? SixLawsInterp.basisHTML(law.id) : '') + (meta.regs ? SixLawsInterp.childrenHTML(law.id) : '');
+    box.dataset.phlLaw = law.id; // L17：子法說明盒畫線／筆記定位 law:<id>，總覽可跳回本法
     box.innerHTML = html;
     box.style.display = html ? '' : 'none';
   }
@@ -1419,12 +1483,10 @@
         || (IS_LABOR && ['judicial', 'admin'].includes(app.sidebarTab))) {
         renderSidebar();
       }
-      // L11：勞動版右欄跟著換法（左欄點換法無條號時，右欄改顯示新法目前條文）
-      // L13：互連／筆記頁同樣跟隨（原只本條資料頁跟隨，互連筆記停舊法）
-      if (IS_LABOR && !isSameLaw && app.drawerOpen
-        && ['article', 'links', 'note'].includes(app.drawerTab)
-        && (app.sideKey || app.activeInspectorKey)
-        && !(app.activeInspectorKey || app.sideKey).startsWith(baseId + ':')) {
+      // L11／v252：右欄跟著換法（左欄點換法無條號時，右欄本條資料改顯示新法目前條文；大六法與勞動版共用）
+      if (!isSameLaw && app.drawerOpen
+        && (app.drawerTab === 'article' || (IS_LABOR && ['links', 'note'].includes(app.drawerTab)))
+        && (!(app.activeInspectorKey || app.sideKey) || !(app.activeInspectorKey || app.sideKey).startsWith(baseId + ':'))) {
         const firstArt = (law.items || []).find((it) => it.t === 'A' && !it.d);
         const nk = explicitArticleKey() || (firstArt ? `${baseId}:${firstArt.id}` : null);
         if (nk) {
@@ -1532,9 +1594,29 @@
     setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) {} setTimeout(() => fr.remove(), 60000); }, 300);
   }
 
-  function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null) {
+  // 篩選後右欄本條資料同步到目前條文（不推 hash、不閃爍）
+  function syncDrawerToArt(artId) {
+    const law = app.currentLaw;
+    if (!law || !artId) return;
+    app.currentArtId = artId;
+    const tk = `${law.id}:${artId}`;
+    if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey !== tk) {
+      app.sideKey = tk; app.sideView = 'home'; app.activeInspectorKey = tk;
+      app.sideCentralKey = tk; app.sideReturn = { key: tk, view: 'home' };
+      renderDrawer();
+    }
+  }
+
+  function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null, opts = {}) {
     const law = app.currentLaw;
     if (!law) return;
+    // v252：篩選（📜理由／篩選▾／只篩本法）先記住目前條文，篩後還在就停在原條，
+    // 不重設捲動到頂、不跳回篩後第一條；原條被篩掉才改停篩後第一條，右欄同步。
+    let anchorArtId = null;
+    if (opts.preserveArt && !targetArtId) {
+      const ck = centralArticleKey();
+      anchorArtId = ck ? ck.split(':').slice(1).join(':') : app.currentArtId;
+    }
     let items = computeFilteredItems();
     // Explicit jump (e.g. omni-search「民184」) must not be silently blocked
     // by an active in-law filter that excludes the target article: clear the
@@ -1556,9 +1638,26 @@
       }
     }
 
-    let initialLimit = Math.min(items.length, CHUNK_SIZE);
-    if (targetArtId) {
-      const idx = items.findIndex((it) => it.t === 'A' && it.id === targetArtId);
+    let preserveArtId = null;
+    if (anchorArtId) {
+      if (items.some((it) => it.t === 'A' && it.id === anchorArtId)) {
+        preserveArtId = anchorArtId;
+      } else {
+        // 原條被篩掉（如第184條無修法理由）：停在條號最接近的一條，不跳回第一條
+        const num = (id) => { const m = String(id).match(/^(\d+)(?:-(\d+))?/); return m ? Number(m[1]) + (m[2] ? Number(m[2]) / 100 : 0) : 0; };
+        const target = num(anchorArtId);
+        let best = null, bestDiff = Infinity;
+        for (const it of items) {
+          if (it.t !== 'A') continue;
+          const diff = Math.abs(num(it.id) - target) + (num(it.id) < target ? 0.001 : 0);
+          if (diff < bestDiff) { bestDiff = diff; best = it.id; }
+        }
+        preserveArtId = best;
+      }
+    }
+    let initialLimit = Math.min(items.length, chunkSize());
+    if (targetArtId || preserveArtId) {
+      const idx = items.findIndex((it) => it.t === 'A' && it.id === (targetArtId || preserveArtId));
       if (idx >= 0) initialLimit = Math.min(items.length, Math.max(initialLimit, idx + 24));
     } else if (typeof targetIdx === 'number' && !isFilterActive()) {
       initialLimit = Math.min(items.length, Math.max(initialLimit, targetIdx + 24));
@@ -1583,7 +1682,7 @@
         document.querySelectorAll('[data-art-filter]').forEach((b) =>
           b.classList.toggle('active', b.dataset.artFilter === 'all')
         );
-        rebuildFilteredItemsAndRender();
+        rebuildFilteredItemsAndRender(null, null, { preserveArt: true });
       });
       return;
     }
@@ -1593,6 +1692,21 @@
 
     if (targetArtId) {
       scrollToArticle(targetArtId);
+    } else if (preserveArtId) {
+      syncDrawerToArt(preserveArtId);
+      const card = elReadingContainer.querySelector(`.article-card[data-art-id="${preserveArtId}"]`);
+      if (card) {
+        const align = () => {
+          const cr = card.getBoundingClientRect(), sr = elReadingScroll.getBoundingClientRect();
+          elReadingScroll.scrollTop += cr.top - sr.top - 12;
+        };
+        align();
+        [100, 300].forEach((ms) => setTimeout(() => {
+          if (card.isConnected && app.currentArtId === preserveArtId) align();
+        }, ms));
+      } else {
+        elReadingScroll.scrollTop = 0;
+      }
     } else if (typeof targetIdx === 'number' && !isFilterActive()) {
       const el = elReadingContainer.querySelector(`[data-item-idx="${targetIdx}"]`);
       if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
@@ -1682,7 +1796,7 @@
       moreBar.className = 'load-more-bar';
       moreBar.innerHTML = `<button class="btn-secondary" id="btnLoadMore">載入更多條文（已顯示 ${app.renderedCount} / 共 ${items.length} 條，含刪除條文）</button>`;
       moreBar.querySelector('button').addEventListener('click', () => {
-        appendLawItems(app.renderedCount + CHUNK_SIZE);
+        appendLawItems(app.renderedCount + chunkSize());
       });
       elReadingContainer.appendChild(moreBar);
     }
@@ -1745,6 +1859,43 @@
     }).join('');
   }
 
+
+  // v253 引用連結補強 context：母法對照（施行細則／施行法「本法」指母法）、
+  // 法規名稱對照、本法條文順序（前N條展開）。顯示層補齊，不動資料檔。
+  let _lawNameMap = null;
+  function lawNameMap() {
+    if (_lawNameMap) return _lawNameMap;
+    _lawNameMap = new Map();
+    for (const l of app.catalog || []) {
+      for (const n of [l.name, ...(l.shorts || [])]) {
+        if (n && n.length >= 2 && !_lawNameMap.has(n)) _lawNameMap.set(n, l.id);
+      }
+    }
+    for (const n of ['民法總則', '民法債編', '民法物權編', '民法親屬編', '民法繼承編']) _lawNameMap.set(n, 'civil');
+    return _lawNameMap;
+  }
+  function refsCtxFor(lawId, art, lawObj) {
+    const meta = (app.catalog || []).find((l) => l.id === lawId) || {};
+    const subordinate = /(施行細則|施行法|施行條例|實施細則|施行辦法|實施辦法)$/.test(meta.name || '');
+    let parentId = null;
+    if (subordinate) {
+      const base = (meta.name || '')
+        .replace(/(總則|債編|物權編|親屬編|繼承編)施行法$/, '')
+        .replace(/(施行細則|施行法|施行條例|實施細則|施行辦法|實施辦法)$/, '');
+      const par = (app.catalog || []).find((l) => l.name === base || (l.shorts || []).includes(base));
+      parentId = par ? par.id : (meta.parent || null);
+    }
+    const law = lawObj || (app.currentLaw && app.currentLaw.id === lawId ? app.currentLaw : null);
+    const artIds = law && law._artList ? law._artList.filter((a) => !a.d).map((a) => a.id) : [];
+    return { lawId, artId: art.id, artIds, parentId, subordinate, lawNames: lawNameMap() };
+  }
+  function bodyHTMLWithRefs(lawId, art, highlights, showParaNums, lawObj) {
+    const lo = lawObj || (app.currentLaw && app.currentLaw.id === lawId ? app.currentLaw : null);
+    const baseRefs = laborRefs(lawId, art, lo);
+    const refs = Engine.augmentRefs ? Engine.augmentRefs(art.c, baseRefs, refsCtxFor(lawId, art, lawObj)) : baseRefs;
+    return Engine.renderArticleBodyHTML(art.c, refs, highlights, showParaNums);
+  }
+
   function buildArticleCardElement(lawId, art, itemIdx) {
     const key = `${lawId}:${art.id}`;
     const s = Storage.getSettings();
@@ -1784,10 +1935,12 @@
         artKey: key
       });
     } else {
-      bodyHTML = Engine.renderArticleBodyHTML(art.c, laborRefs(lawId, art, app.currentLaw), highlights, s.showParaNums);
+      bodyHTML = bodyHTMLWithRefs(lawId, art, highlights, s.showParaNums);
     }
 
-    const attachments = Storage.listFor('attachments', key);
+    const allAttachments = Storage.listFor('attachments', key);
+    const inkAtt = allAttachments.find((x) => x.type === 'ink') || null;
+    const attachments = allAttachments.filter((x) => x.type !== 'ink');
     const stickies = Storage.listFor('stickies', key);
     let extrasHTML = '';
     if (!art.d && (note || hlMemos.length || customLinks.length || attachments.length)) {
@@ -1881,7 +2034,7 @@
     card.innerHTML = `
       <div class="article-header">
         <div class="article-id-group">
-          <span class="article-no${noHlClass(key)}" data-no-hl="${key}"${noHlStyle(key)} title="點選上螢光筆，標記本條重要性">${Engine.escapeHTML(art.no)}</span>
+          <span class="article-no${noHlClass(key)}" data-no-hl="${key}"${noHlStyle(key)} title="點選以螢光筆標記本條重要性">${Engine.escapeHTML(art.no)}</span>
           ${art.att ? '<span class="article-att" title="本條文有附件（附表、圖式或書表），請點選法規名稱旁的原始網址查閱">📎附件</span>' : ''}
           ${!art.d ? (title ? `<span class="article-subject" data-edit-title="${key}" title="點擊可自訂條文主旨">【${Engine.escapeHTML(title)}】</span>` : `<span class="article-subject empty" data-edit-title="${key}" title="本條尚無題旨，點擊可自行加上">＋題旨</span>`) : ''}
         </div>
@@ -1893,6 +2046,7 @@
           <button class="art-btn${bookmarked ? ' bookmarked' : ''}" data-action="bookmark" data-art-key="${key}" title="加入/取消重點書籤">★</button>
           <button class="art-btn${(note || highlights.length) ? ' has-data' : ''}" data-action="note" data-art-key="${key}" title="編輯條文註解與畫線清單">📝${(note || highlights.length) ? ` ${highlights.length + (note ? 1 : 0)}` : ''}</button>
           <button class="art-btn${totalLinks ? ' has-data' : ''}" data-action="links" data-art-key="${key}" title="檢視引用、被引用與新增自訂互連">🔗${totalLinks ? ` ${totalLinks}` : ''}</button>
+          <button class="art-btn${inkAtt ? ' has-data' : ''}" data-action="ink" data-art-key="${key}" title="直接在條文上用 Apple Pencil 手寫">✒️</button>
           <button class="art-btn art-btn-insert" data-action="insert" data-art-key="${key}" title="插入便利貼、手繪圖、心智圖、圖片、問題意識">＋</button>
         </div>` : ''}
       </div>
@@ -1905,6 +2059,7 @@
     `;
     if (openPanel) fillStudyPanel(card, lawId, art, key, openPanel);
     if (attachments.length) hydrateAttachmentThumbs(card);
+    if (inkAtt) hydrateInk(card, key, inkAtt);
     return card;
   }
 
@@ -2158,8 +2313,13 @@
     if (!law) return null;
     const sr = elReadingScroll.getBoundingClientRect();
     const cards = elReadingContainer.querySelectorAll('.article-card');
-    const rectOf = new Map();
-    for (const c of cards) rectOf.set(c, c.getBoundingClientRect());
+    // L16：卡片依文件順序排列，bottom 單調遞增；只量測二分搜尋命中的少數卡片，
+    // 不再每幀對全部已渲染卡片 getBoundingClientRect（捲動卡頓主因）。
+    const rectCache = new Map();
+    const rectOfCard = (c) => {
+      if (!rectCache.has(c)) rectCache.set(c, c.getBoundingClientRect());
+      return rectCache.get(c);
+    };
     // 1) hash／定位條文：仍在頂端附近（或正跨越頂端）即為目前條文
     const parsed = parseLocationHash();
     const explicitIds = [];
@@ -2175,7 +2335,7 @@
       const card = elReadingContainer.querySelector(
         `.article-card[data-art-key="${law.id}:${aid}"]`);
       if (!card) continue;
-      const r = rectOf.get(card) || card.getBoundingClientRect();
+      const r = rectOfCard(card);
       if (r.bottom > sr.top + 8 && r.top <= sr.top + 140 && r.top < sr.bottom) {
         return card.dataset.artKey;
       }
@@ -2183,17 +2343,20 @@
     // 2) 幾何判定：跨越頂端錨線（定位對齊位置 sr.top+12）的卡片；
     //    錨線落在條間空隙／章節標題時，取錨線下方第一張。
     const anchorY = sr.top + 12;
-    let belowAnchor = null;
-    let lastVisible = null;
-    for (const c of cards) {
-      const r = rectOf.get(c);
-      if (r.bottom <= sr.top + 8 || r.top >= sr.bottom) continue;
-      lastVisible = c;
-      if (r.top <= anchorY && r.bottom > anchorY) return c.dataset.artKey;
-      if (r.top > anchorY && !belowAnchor) belowAnchor = c;
+    // 二分搜尋第一張 bottom 越過錨線的卡片，再只檢查其前後鄰居
+    let lo = 0, hi = cards.length - 1, hit = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (rectOfCard(cards[mid]).bottom > anchorY) { hit = mid; hi = mid - 1; }
+      else lo = mid + 1;
     }
-    if (belowAnchor) return belowAnchor.dataset.artKey;
-    if (lastVisible) return lastVisible.dataset.artKey;
+    if (hit >= 0) {
+      const c = cards[hit], r = rectOfCard(c);
+      if (r.top < sr.bottom) return c.dataset.artKey; // 跨越錨線，或錨線下方第一張
+      if (hit > 0) return cards[hit - 1].dataset.artKey;
+    } else if (cards.length) {
+      return cards[cards.length - 1].dataset.artKey;
+    }
     if (app.currentArtId && law._artMap && law._artMap.has(app.currentArtId)) {
       return `${law.id}:${app.currentArtId}`;
     }
@@ -2226,6 +2389,10 @@
   function openDrawer(tab) {
     app.drawerOpen = true;
     if (tab) app.drawerTab = tab;
+    // v252 窄寬：開右欄自動收左欄，左右欄不疊在一起蓋住條文
+    if (window.innerWidth <= 860 && !elSidebar.classList.contains('collapsed')) {
+      elSidebar.classList.add('collapsed');
+    }
     withReadingAnchor(() => {
       elRightDrawer.classList.remove('closed');
       // 寬度不足 1500px 的桌面視窗：開側欄時自動收起左側欄，關閉時復原
@@ -2519,18 +2686,18 @@
     const icc = window.SixLawsInterp && SixLawsInterp.countsFor ? SixLawsInterp.countsFor(lawId, artId) : { valid: 0, obsolete: 0 };
     const allEntries = [
       { view: 'history', icon: '📜', name: IS_LABOR ? '沿革・理由' : '舊法／理由', desc: '舊條文、立法與修正理由', n: art.hc || 0 },
-      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定（不含判例）', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (impCountOf(lawId, art) ? `★${impCountOf(lawId, art)}` : '') },
-      { view: 'grand', icon: '🏛', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
+      { view: 'rulings', icon: '⚖️', name: '憲釋', desc: '釋字＋憲法法庭判決及實體裁定', n: shiziCountOf(lawId, art, key) + xianfaCountOf(lawId, art, key), extra: IS_LABOR ? '' : (impCountOf(lawId, art) ? `★${impCountOf(lawId, art)}` : '') },
+      { view: 'grand', icon: '🔨', name: '大法庭', desc: '民事・刑事・行政大法庭裁定', n: Study.grandCountFor(key) },
       { view: 'book', icon: '📕', name: '判決', desc: '判決（含判例）・裁定・決議・參照條文', n: judgmentCountOf(lawId, art) },
       ...(window.SixLawsUflb && SixLawsUflb.countFor(key) ? [{ view: 'uflb', icon: '⚖', name: '裁決', desc: '不當勞動行為裁決決定', n: SixLawsUflb.countFor(key) }] : []),
       { view: 'exams', icon: '📝', name: '考題', desc: '歷屆考試引用本條之題目', n: Exams.countFor(key) },
       { view: 'foreign', icon: '🌐', name: '比較法', desc: '外國法對應條文', n: window.SixLawsForeign ? SixLawsForeign.countFor(lawId, art.id) : 0 },
-      { view: 'interp', icon: '🏛', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
-      { view: 'regs', icon: '📜', name: '命令', desc: '引用本條之法規命令', n: window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0 },
+      { view: 'interp', icon: '📩', name: '函釋', desc: '行政函釋', n: icc.valid, extra: icc.obsolete ? `+${icc.obsolete}不適用` : '' },
+      { view: 'regs', icon: '📂', name: '命令', desc: '引用本條之法規命令', n: window.SixLawsInterp ? SixLawsInterp.regsCountFor(lawId, art.id) : 0 },
       { view: 'penalty', icon: '⚠', name: '裁罰・期限', desc: '引用本條的罰則與期限條文', n: penaltyFor(lawId, artId, law.items).length },
       // L5 勞動版：數字為真問題意識，函釋自動問題另列於 extra
       { view: 'issues', icon: '💡', name: '問題', desc: IS_LABOR ? '問題意識與爭點（函釋自動問題另列）' : '問題意識與爭點', n: (IS_LABOR && Study.issueCounts ? Study.issueCounts(key).real : Study.getIssues(key).length) + Storage.listFor('userIssues', key).length, extra: IS_LABOR && Study.issueCounts && Study.issueCounts(key).auto ? `函釋自動${Study.issueCounts(key).auto}` : '' },
-      { view: 'scope', icon: '🧭', name: '適用範圍', desc: '本條適用範圍整理', n: window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0 }
+      { view: 'scope', icon: '🗺️', name: '適用範圍', desc: '本條適用範圍整理', n: window.SixLawsInterp ? SixLawsInterp.scopeCountFor(lawId, art.id) : 0 }
     ];
     // 勞動六法：函釋→子法→判決/裁決→裁罰期限→沿革理由；單一呈現，不設實務／專業切換
     const entries = IS_LABOR
@@ -2634,7 +2801,7 @@
       const highlights = Storage.getHighlights(effKey);
       const note = Storage.getNote(effKey);
       const customLinks = Storage.getCustomLinksFor(effKey);
-      const bodyHTML = Engine.renderArticleBodyHTML(art.c, laborRefs(lawId, art, law), highlights, Storage.getSettings().showParaNums);
+      const bodyHTML = bodyHTMLWithRefs(lawId, art, highlights, Storage.getSettings().showParaNums, law);
 
       const activeList = law._artList.filter((a) => !a.d);
       const curPos = activeList.findIndex((a) => a.id === effArtId);
@@ -2691,7 +2858,7 @@
           <button class="btn-secondary" id="btnPeekArticleData">📂 本條資料</button>
           <button class="btn-secondary" id="btnPeekEditNote">📝 註解</button>
           <button class="btn-secondary" id="btnPeekShowLinks">🔗 關聯 (${laborLinkCount(lawId, art, law, customLinks.length)})</button>
-          ${art.hc ? `<button class="btn-secondary" id="btnPeekShowHist">📜 修法理由 (${art.hc})</button>` : ''}
+          ${art.hc ? `<button class="btn-secondary" id="btnPeekShowHist">📜 修法理由（${art.hc}）</button>` : ''}
         </div>
       `;
 
@@ -2797,18 +2964,18 @@
         ${title ? `<div class="side-subtitle">【${Engine.escapeHTML(title)}】</div>` : ''}
       </div>
 
-      <label class="form-label">條文註解 / 爭點整理（輸入 [[民法:184]] 或 [[刑271]] 會自動變成可點擊連結）</label>
+      <label class="form-label">條文註解／爭點整理（輸入 [[民法:184]] 或 [[刑法:271]] 會自動變成可點擊連結）</label>
       <div class="note-color-picker" id="drawerNoteColorPicker">
         <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">註解方塊顏色：</span>
-        <button type="button" class="color-dot c-indigo${curNoteColor === 'indigo' ? ' selected' : ''}" data-note-color="indigo" title="預設藍"></button>
+        <button type="button" class="color-dot c-indigo${curNoteColor === 'indigo' ? ' selected' : ''}" data-note-color="indigo" title="靛藍"></button>
         ${Palette.dotsHTML('data-note-color', curNoteColor)}
       </div>
       <div class="snippet-bar">
-        <button class="snippet-btn" data-insert="【爭點】">+爭點</button>
-        <button class="snippet-btn" data-insert="【實務見解】">+實務</button>
+        <button class="snippet-btn" data-insert="【爭點】">＋爭點</button>
+        <button class="snippet-btn" data-insert="【實務見解】">＋實務</button>
         <button class="snippet-btn" data-insert="【學說】">+學說</button>
         <button class="snippet-btn" data-insert="【構成要件】">+要件</button>
-        <button class="snippet-btn" data-insert="[[民法:]]">+插入法條</button>
+        <button class="snippet-btn" data-insert="[[民法:]]">＋插入法條</button>
       </div>
       <textarea id="drawerNoteArea" class="text-area" placeholder="寫下您對本條的筆記、考點、實務字號或比較條文...">${Engine.escapeHTML(note ? note.content : '')}</textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
@@ -2821,7 +2988,7 @@
         <button class="snippet-btn" data-drawer-insert="sticky">📌 便利貼</button>
         <button class="snippet-btn" data-drawer-insert="drawing">✏️ 手繪圖</button>
         <button class="snippet-btn" data-drawer-insert="drawing-article">🖊 條文上手寫</button>
-        <button class="snippet-btn" data-drawer-insert="mindmap">🧠 心智圖</button>
+        <button class="snippet-btn" data-drawer-insert="mindmap">🌳 心智圖</button>
         <button class="snippet-btn" data-drawer-insert="mindmap-skel">🌳 本條心智圖</button>
         <button class="snippet-btn" data-drawer-insert="image">🖼 圖片</button>
         <button class="snippet-btn" data-drawer-insert="issue">💡 問題意識</button>
@@ -2833,7 +3000,7 @@
           <div class="att-thumb" data-att-thumb="${a.id}"><span class="att-loading">${ATT_ICON[a.type] || '📎'}</span></div>
           <div class="att-cap">${ATT_ICON[a.type] || '📎'} ${Engine.escapeHTML(a.title || ATT_NAME[a.type] || '')}</div>
         </button>`).join('')}</div>` : ''}
-      ${Storage.listFor('stickies', key).length ? `<div class="section-heading"><span>📌 便利貼 (${Storage.listFor('stickies', key).length})</span></div>${Storage.listFor('stickies', key).map((st) => `<div class="sticky-flat sn-${Palette.has(st.color) ? st.color : 'yellow'}">${Engine.renderNoteHTML(st.text || '', app.catalog).replace(/\n/g, '<br>')}</div>`).join('')}` : ''}
+      ${Storage.listFor('stickies', key).length ? `<div class="section-heading"><span>📌 便利貼（${Storage.listFor('stickies', key).length})</span></div>${Storage.listFor('stickies', key).map((st) => `<div class="sticky-flat sn-${Palette.has(st.color) ? st.color : 'yellow'}">${Engine.renderNoteHTML(st.text || '', app.catalog).replace(/\n/g, '<br>')}</div>`).join('')}` : ''}
 
       <div class="section-heading">
         <span>本條畫線重點 (${highlights.length})</span>
@@ -2977,26 +3144,26 @@
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${lawSelectHTML('linkTargetLaw', lawId, '', true)}
           <div style="display:flex;gap:6px;">
-            <input type="text" id="linkTargetArt" class="text-input" placeholder="條號（如 277 或 191-3）" style="flex:1;">
+            <input type="text" id="linkTargetArt" class="text-input" placeholder="條號（如 ${Engine.escapeHTML(artId)}）" style="flex:1;">
             <input type="text" id="linkRelationTag" class="text-input" placeholder="關聯標籤（如 舉證責任）" style="flex:1;">
           </div>
           <button class="btn-primary" id="btnAddCustomLink">建立雙向連結</button>
         </div>
       </div>
 
-      <div class="section-heading"><span>我的自訂雙向連結 (${customLinks.length})</span></div>
+      <div class="section-heading"><span>我的自訂雙向連結（${customLinks.length}）</span></div>
       ${customLinks.length
         ? customLinks.map((cl) => renderLinkRow(cl.peer, cl.label, cl.id)).join('')
         : '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">尚無自訂連結，可於上方建立跨法條雙向關聯。</div>'
       }
 
-      <div class="section-heading"><span>本條主動引用 (${outRefs.length})</span></div>
+      <div class="section-heading"><span>本條主動引用（${outRefs.length}）</span></div>
       ${outRefs.length
         ? outRefs.map((k) => renderLinkRow(k)).join('')
         : '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">本條內文未直接引用其他條文。</div>'
       }
 
-      <div class="section-heading"><span>被以下條文引用・反向連結 (${backlinks.length})</span></div>
+      <div class="section-heading"><span>被以下條文引用・反向連結（${backlinks.length}）</span></div>
       ${backlinks.length
         ? backlinks.map((k) => renderLinkRow(k)).join('')
         : '<div style="font-size:13px;color:var(--text-muted);">目前法典中無其他條文直接引用本條。</div>'
@@ -3072,7 +3239,7 @@
     if (IS_LABOR && window.SixLawsLaborL1) {
       const syn = SixLawsLaborL1.synonymHits(q);
       if (syn.length) {
-        synSection = '<div class="search-group-title">🧭 實務問題</div>' + syn.map((e) =>
+        synSection = '<div class="search-group-title">💡 實務問題</div>' + syn.map((e) =>
           `<button class="search-item" data-search-go="${e.law}:${e.art}"><div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(e.label)}</span></div><div class="search-item-snippet">口語同義詞對應的解決法條</div></button>`).join('');
       }
     }
@@ -3410,13 +3577,17 @@
     });
 
     // Infinite scroll chunk loader
+    let appendTick = false;
     elReadingScroll.addEventListener('scroll', () => {
-      const items = app.filteredItems || (app.currentLaw ? app.currentLaw.items : []);
-      if (!app.currentLaw || app.renderedCount >= items.length) return;
-      const dist = elReadingScroll.scrollHeight - elReadingScroll.scrollTop - elReadingScroll.clientHeight;
-      if (dist < 900) {
-        appendLawItems(app.renderedCount + CHUNK_SIZE);
-      }
+      if (appendTick) return;
+      appendTick = true;
+      requestAnimationFrame(() => {
+        appendTick = false;
+        const items = app.filteredItems || (app.currentLaw ? app.currentLaw.items : []);
+        if (!app.currentLaw || app.renderedCount >= items.length) return;
+        const dist = elReadingScroll.scrollHeight - elReadingScroll.scrollTop - elReadingScroll.clientHeight;
+        if (dist < 900) appendLawItems(app.renderedCount + chunkSize());
+      });
     }, { passive: true });
 
     // Article Filter Bar (Current Law)
@@ -3428,7 +3599,7 @@
         b.classList.toggle('active', b === btn)
       );
       const dd = $('ddFilter'); if (dd) dd.open = false;
-      rebuildFilteredItemsAndRender();
+      rebuildFilteredItemsAndRender(null, null, { preserveArt: true });
     });
     document.addEventListener('foreign:rerender', () => { if (app.drawerOpen && app.drawerTab === 'article' && app.sideView === 'foreign') renderDrawer(); });
     // 匯出目前篩選結果（Markdown／列印）
@@ -3462,7 +3633,7 @@
       clearTimeout(inLawTimer);
       inLawTimer = setTimeout(() => {
         app.inLawQuery = e.target.value;
-        rebuildFilteredItemsAndRender();
+        rebuildFilteredItemsAndRender(null, null, { preserveArt: true });
       }, IS_LABOR && app.isCoarsePointer ? 650 : 140);
     });
 
@@ -3823,6 +3994,8 @@
           openInspector(key, 'note');
         } else if (act === 'links') {
           openInspector(key, 'links');
+        } else if (act === 'ink') {
+          toggleInk(key);
         } else if (act === 'insert') {
           openInsertMenu(actBtn, key);
         } else if (act === 'copy') {
@@ -3977,20 +4150,40 @@
       });
     }
 
+    // 觸控裝置：title 提示無效且長按干擾，改 aria-label（桌機保留 hover 提示）
+    if (app.isCoarsePointer) {
+      const stripTitles = (root) => {
+        const els = root.querySelectorAll ? root.querySelectorAll('[title]') : [];
+        els.forEach((el) => { if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.getAttribute('title')); el.removeAttribute('title'); });
+      };
+      stripTitles(document);
+      let tipTimer = null;
+      new MutationObserver(() => { clearTimeout(tipTimer); tipTimer = setTimeout(() => stripTitles(document), 400); })
+        .observe(document.body, { childList: true, subtree: true });
+    }
+
     // Text Selection Listeners (Mac mouseup + iPad selectionchange)
     elReadingContainer.addEventListener('mouseup', () => {
       setTimeout(() => inspectCurrentSelection(true), 20);
     });
+    let selPointerDown = false;
+    document.addEventListener('pointerdown', () => { selPointerDown = true; }, true);
+    document.addEventListener('pointerup', () => { selPointerDown = false; }, true);
+    document.addEventListener('pointercancel', () => { selPointerDown = false; }, true);
     document.addEventListener('selectionchange', () => {
       clearTimeout(selDebounce);
-      selDebounce = setTimeout(() => {
+      // 螢光模式＋觸控：等選取穩定（650ms 且手指已放開）才上色，避免只畫到第一詞
+      const wait = (app.hlMode && app.isCoarsePointer) ? 650 : 140;
+      const fire = () => {
+        if (selPointerDown) { selDebounce = setTimeout(fire, 300); return; }
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) {
           hideSelectionUI();
         } else if (app.isCoarsePointer || window.innerWidth <= 900) {
           inspectCurrentSelection(false);
         }
-      }, 140);
+      };
+      selDebounce = setTimeout(fire, wait);
     });
 
     // Highlight Popover & Touch Bar Color Pickers
@@ -4101,11 +4294,12 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L15（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L17（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
+      refreshBackupStatus();
       openModal('settingsModal');
     });
-    $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
+    $('btnSyncModal').addEventListener('click', () => { refreshBackupStatus(); openModal('syncModal'); });
     if (window.SixLawsIrSearch) SixLawsIrSearch.init((lid, aid, panel) => {
       openLaw(lid, aid || null).then(() => {
         if (aid && panel) openArticleData(`${lid}:${aid}`, panel);
@@ -4232,7 +4426,7 @@
     $('btnExportJSON').addEventListener('click', () => {
       const n = Storage.audioCount ? Storage.audioCount() : 0;
       const includeAudio = !n || confirm(`備份包含 ${n} 段問題意識錄音嗎？\n確定＝含音檔（檔案較大）；取消＝不含音檔（筆記照常備份）`);
-      Storage.exportJSON({ includeAudio }).then(() => showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片' + (n ? (includeAudio ? '、錄音' : '，不含錄音') : '') + '）'));
+      Storage.exportJSON({ includeAudio }).then(() => { refreshBackupStatus(); showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片' + (n ? (includeAudio ? '、錄音' : '，不含錄音') : '') + '）'); });
     });
     $('btnImportJSON').addEventListener('click', () => $('importFileInput').click());
     $('importFileInput').addEventListener('change', (e) => {
@@ -4287,17 +4481,16 @@
     let resizeAnchor = null, resizeTimer = null;
     // L13 勞動版旋轉/改尺寸跑位：平時記錄中央條文與其頂端偏移，
     // resize 後還原同一偏移（原作法每次對齊頂端+12 且錨點可能差一條，逐次往前退）。
-    let laborAnchor = null, laborAnchorTick = false;
+    let laborAnchor = null, laborAnchorTimer = null;
     if (IS_LABOR) {
+      // L16：錨點只供 resize 還原，捲動停頓後記錄即可；原作法每幀量測全部卡片，捲動跟不上手指
       elReadingScroll.addEventListener('scroll', () => {
-        if (laborAnchorTick) return;
-        laborAnchorTick = true;
-        requestAnimationFrame(() => {
-          laborAnchorTick = false;
+        clearTimeout(laborAnchorTimer);
+        laborAnchorTimer = setTimeout(() => {
           const key = centralArticleKey();
           const card = key && elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
           if (card) laborAnchor = { key, delta: card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top };
-        });
+        }, 160);
       }, { passive: true });
     }
     window.addEventListener('resize', () => {
@@ -4326,8 +4519,8 @@
   // =========================================================================
   // 十色螢光筆色票
   // =========================================================================
-  const ATT_ICON = { drawing: '✏️', mindmap: '🧠', image: '🖼', pdf: '📄' };
-  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片', pdf: 'PDF' };
+  const ATT_ICON = { drawing: '✏️', mindmap: '🌳', image: '🖼', pdf: '📄', ink: '✒️' };
+  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片', pdf: 'PDF', ink: '條文手寫' };
 
   function renderColorDots() {
     const fill = (id, attr, sel) => { const el = $(id); if (el) el.innerHTML = Palette.dotsHTML(attr, sel); };
@@ -4452,13 +4645,13 @@
     if (IS_LABOR) {
       // L9（2026-12-25 Arny 定案）：司法／行政只作左欄分頁，條文旁回復 L7 按鈕列（無分組標籤）
       return `<div class="study-row">
-      ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
-      ${rgc ? chip('regs', '📜 命令', rgc) : ''}
+      ${(ic || icc.obsolete) ? chip('interp', '📩 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
+      ${rgc ? chip('regs', '📂 命令', rgc) : ''}
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 判決', bk) : ''}
       ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
       ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : ''}
-      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${rg ? chip('grand', '🔨 大法庭', rg) : ''}
       ${penaltyFor(lawId, art.id).length ? chip('penalty', '⚠ 裁罰・期限', penaltyFor(lawId, art.id).length) : ''}
       ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx).replace('class="study-chip', 'class="study-chip chip-foreign') : ''}
     </div>`;
@@ -4467,10 +4660,10 @@
       ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
       ${bk ? chip('book', '📕 判決', bk) : ''}
       ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc, ri ? `<span class="chip-imp" title="重要">★${ri}</span>` : '') : ''}
-      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
+      ${rg ? chip('grand', '🔨 大法庭', rg) : ''}
       ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
-      ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
-      ${rgc ? chip('regs', '📜 命令', rgc) : ''}
+      ${(ic || icc.obsolete) ? chip('interp', '📩 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
+      ${rgc ? chip('regs', '📂 命令', rgc) : ''}
       ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx) : ''}
     </div>`;
   }
@@ -4486,7 +4679,8 @@
       if (panel === 'book') {
         // 判例歸判決：書冊判決之後附本條判例（原判例標示保留）
         const bookHTML = window.SixLawsBook ? SixLawsBook.panelHTML(lawId, art.id) : '';
-        const prec = mine.filter((r) => r.ty === 'J');
+        const bookKeys = window.SixLawsBook && SixLawsBook.caseKeysFor ? SixLawsBook.caseKeysFor(lawId, art.id) : new Set();
+        const prec = mine.filter((r) => r.ty === 'J' && !(window.SixLawsBook && SixLawsBook.caseKey && bookKeys.has(SixLawsBook.caseKey(r.no))));
         if (!prec.length) return bookHTML;
         const precHTML = Study.renderRulingsHTML(prec, {
           filter: 'all', hideAbolished: app.hideAbolished,
@@ -4667,11 +4861,11 @@
   // ---- Sidebar: 本法索引（左欄＝目前這部法全體的該類內容，右欄＝目前條文） ----
   // 分類：判決（含判例）／釋字（不含判例）／大法庭／考題
   const INDEX_VIEW_META = [
-    ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🏛 大法庭'], ['exams', '📝 考題']
+    ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🔨 大法庭'], ['exams', '🎯 考題']
   ];
   // L9 勞動版「司法」分頁小類（裁決獨立小類，與判決分開呈現）
   const JUDICIAL_META = [
-    ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🏛 大法庭'], ['uflb', '⚖ 裁決']
+    ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🔨 大法庭'], ['uflb', '⚖ 裁決']
   ];
   let _indexSeq = 0;
   async function renderLawIndexSidebar() {
@@ -4808,7 +5002,7 @@
     const seq = ++_adminSeq;
     const esc = Engine.escapeHTML;
     const view = app.adminView === 'regs' ? 'regs' : 'interp';
-    const subTabs = `<div class="labor-subtabs">${[['interp', '🏛 函釋'], ['regs', '📜 命令']].map(([v, l]) =>
+    const subTabs = `<div class="labor-subtabs">${[['interp', '📩 函釋'], ['regs', '📂 命令']].map(([v, l]) =>
       `<button type="button" class="filter-chip${v === view ? ' active' : ''}" data-admin-view="${v}">${l}</button>`).join('')}</div>`;
     if (view === 'regs') {
       const regs = app.catalog.filter((l) => app.laborSet.has(l.id) && l.category === '勞動法規命令')
@@ -5443,6 +5637,51 @@
     showToast('已刪除附件');
   }
 
+
+  // 條文透明手寫層：筆劃存附件 type:'ink'，顯示時覆蓋在條文原文上
+  const inkEditors = new Map();
+  async function hydrateInk(card, key, meta) {
+    const rec = await Attach.get(meta.id);
+    const body = card.querySelector('.article-body');
+    if (!rec || !body || !rec.data || !(rec.data.strokes || []).length) return;
+    if (body.querySelector('.ink-canvas')) return;
+    body.classList.add('has-ink');
+    const cv = document.createElement('canvas');
+    cv.className = 'ink-canvas';
+    body.appendChild(cv);
+    requestAnimationFrame(() => Draw.renderOverlay(cv, rec.data.strokes));
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => { if (cv.isConnected) Draw.renderOverlay(cv, rec.data.strokes); else ro.disconnect(); });
+      ro.observe(body);
+    }
+  }
+  async function toggleInk(key) {
+    const [lid, aid] = key.split(':');
+    if (inkEditors.has(key)) { inkEditors.get(key).destroy(); inkEditors.delete(key); rerenderArticleCard(lid, aid); return; }
+    const card = elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
+    if (!card) return;
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const body = card.querySelector('.article-body');
+    let meta = Storage.listFor('attachments', key).find((x) => x.type === 'ink') || null;
+    const rec = meta ? await Attach.get(meta.id) : null;
+    const old = body.querySelector('.ink-canvas'); if (old) old.remove();
+    body.classList.add('has-ink');
+    let saveTimer = null;
+    const save = (strokes) => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        if (!meta) meta = Storage.addTo('attachments', key, { type: 'ink', title: '條文手寫' });
+        await Attach.put(meta.id, { type: 'ink', data: { overlay: true, strokes }, updatedAt: Date.now() });
+      }, 350);
+    };
+    const ed = Draw.mountOverlay(body, {
+      strokes: rec && rec.data ? rec.data.strokes || [] : [],
+      onChange: save,
+      onClose: () => { ed.destroy(); inkEditors.delete(key); rerenderArticleCard(lid, aid); showToast('✒️ 手寫已存於本條'); }
+    });
+    inkEditors.set(key, ed);
+  }
+
   function openDrawingEditor(key, id = null, preset = null) {
     const meta = id ? Storage.listFor('attachments', key).find((a) => a.id === id) : null;
     const go = (rec) => Draw.open({
@@ -5484,7 +5723,8 @@
   }
 
   function openAttachment(key, id, type) {
-    if (type === 'drawing') openDrawingEditor(key, id);
+    if (type === 'ink') toggleInk(key);
+    else if (type === 'drawing') openDrawingEditor(key, id);
     else if (type === 'mindmap') openMindMapEditor(key, id);
     else if (type === 'image') openImageViewer(key, id);
     else if (type === 'pdf') openPdfViewer(key, id);
@@ -5595,7 +5835,7 @@
     const [lid, aid] = key.split(':');
     if (kind === 'sticky') addSticky(key);
     else if (kind === 'drawing') openDrawingEditor(key, null, null);
-    else if (kind === 'drawing-article') openDrawingEditor(key, null, { w: Draw.W, h: Draw.H, bg: 'article', strokes: [] });
+    else if (kind === 'drawing-article') toggleInk(key);
     else if (kind === 'mindmap') openMindMapEditor(key, null, null);
     else if (kind === 'mindmap-skel') {
       const law = await Engine.loadLaw(lid);
@@ -5610,6 +5850,7 @@
 
   async function renderAttachmentForExport(meta, rec) {
     if (meta.type === 'drawing') { await Draw.preload(rec.data); return `<img src="${Draw.toPNG(rec.data)}" alt="">`; }
+    if (meta.type === 'ink') return `<img src="${Draw.inkToPNG(rec.data && rec.data.strokes)}" alt="">`;
     if (meta.type === 'image') return `<img src="${rec.data}" alt="">`;
     if (meta.type === 'mindmap') return MindMap.toSVG(rec.data).svg;
     return '';
@@ -5649,6 +5890,9 @@
       const panel = elDrawerBody.querySelector('.study-panel-body');
       if (!panel || !sel.anchorNode || !panel.contains(sel.anchorNode)) return;
       if (sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest('mark.drawer-hl')) return;
+      // L17：panel-hl 區（函釋／判決／修法理由／比較法等）選字改出十色＋筆記 popover，
+      // 不再自動上預設色並清除選取（桌機滑鼠與觸控行為一致）；其餘右欄文字維持原自動畫線。
+      if (window.SixLawsPanelHL && SixLawsPanelHL.isZone(sel.anchorNode)) return;
       const h = { id: 'dh' + Date.now().toString(36), kind: panel.dataset.panelKind, key: panel.dataset.artKey, text, color: app.hlPresetColor || 'yellow', note: '', at: Date.now() };
       const a = drawerHls(); a.push(h); saveDrawerHls(a);
       sel.removeAllRanges(); applyDrawerHls();
@@ -5806,6 +6050,7 @@
     currentLawId: () => (app.currentLaw ? app.currentLaw.id : null),
     currentArtKey: () => centralArticleKey(),
     openLaw: (lid, aid) => openLaw(lid, aid),
+    openData: (key, view) => openArticleData(key, view), // 筆記總覽跳回附加資料面板（L17）
     lawName: (lid) => ((app.lawMap.get(lid) || {}).name || lid),
     catalog: () => app.catalog,
     edition: () => (IS_LABOR ? 'labor' : 'full'),

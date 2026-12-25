@@ -179,7 +179,7 @@
     body.innerHTML =
       '<div class="labor-faq-head">勞動部常見問答（' + data.count + ' 則）' +
       '<span>來源：<a href="' + esc(data.sourceUrl) + '" target="_blank" rel="noopener">勞動部全球資訊網常見問答</a>' +
-      '，抓取於 ' + esc(data.fetchedAt) + '；答案為官方文字，最新內容點每則「原文」查。</span></div>' +
+      '，抓取於 ' + esc(data.fetchedAt) + '；答案為官方文字，最新內容點每則「原文」查。選取答案文字可畫重點、加筆記。</span></div>' +
       '<input type="search" class="labor-faq-q" placeholder="🔎 搜問答：試用期、加班費、資遣…" aria-label="搜尋問答">' +
       '<div class="labor-faq-filters">' +
       '<select class="labor-faq-main" aria-label="主分類"><option value="">全部主分類（' + data.count + '）</option>' +
@@ -242,7 +242,30 @@
     renderList();
   }
 
-  window.SixLawsLaborFaq = { renderSidebar: renderSidebar };
+  // 筆記總覽跳回：開問答分頁、展開該則並捲到位置（L17）
+  function openFaq(id) {
+    injectCSS();
+    document.querySelectorAll('.sidebar-tab').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.stab === 'faq');
+    });
+    var fw = document.getElementById('sidebarFilterWrap');
+    if (fw) fw.style.display = 'none';
+    var sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('collapsed');
+    var body = document.getElementById('sidebarBody');
+    loadData().then(function (data) {
+      var it = data.items.filter(function (x) { return String(x.id) === String(id); })[0];
+      state.kw = ''; state.main = ''; state.sub = '';
+      if (it) state.openId = it._key;
+      renderSidebar(body);
+      if (it) setTimeout(function () {
+        var el = body.querySelector('[data-faq-key="' + it._key + '"]');
+        if (el) el.scrollIntoView({ block: 'center' });
+      }, 80);
+    }).catch(function () { renderSidebar(body); });
+  }
+
+  window.SixLawsLaborFaq = { renderSidebar: renderSidebar, openFaq: openFaq };
 
   function boot() {
     injectCSS();

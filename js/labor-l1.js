@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L15（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L17（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -305,7 +305,7 @@
     isLabor: IS_LABOR,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L15（2026-12-25）'
+    version: 'L17（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -367,7 +367,7 @@
     var supplementCount = PROBLEMS.length - practicalCount;
     body.innerHTML =
       '<div class="labor-problems-head">勞動法問題（' + PROBLEMS.length + ' 題）</div>' +
-      '<div class="labor-problems-note">答案為通說或一般說法，Arny 審查中，可自改。</div>' +
+      '<div class="labor-problems-note">答案為通說或一般說法，Arny 審查中，可自改；選取答案文字可畫重點、加筆記。</div>' +
       (problemState.artFilter
         ? '<div class="labor-problems-note">本條問題：' + esc(problemState.artFilter.label) +
           ' <button type="button" class="labor-problem-tool" data-problem-clear-art>顯示全部</button></div>'
@@ -544,9 +544,11 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L15（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L17（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
+      'L17：附加資料（函釋／判決／裁決／憲釋／大法庭／修法理由／命令說明／比較法／問答／勞動問題答案）全面可選字畫重點、加筆記，筆記總覽彙整跳回，備份含之。' +
+      'L16：手機窄寬標題區直向堆疊（母法按鈕與依據面板全寬）、頂欄與強化列收斂；捲動與切換法規加速（窄寬首批 24 條、中央條文二分搜尋）。' +
       'L15：條文手寫畫布 iPad 定位與 Pencil／觸控筆跡修正；移除實務／專業切換，固定單一呈現；＋選單補回自增連結入口。' +
       'L14：問題、考題移出條文，條文旁入口點開左欄顯示；顯示選單全選／全不選；說明精簡。' +
       'L13 綜合報告修正；L12 目錄起迄與 iPad 版面；L11 試用報告修正；' +
@@ -611,7 +613,7 @@
       var sw = document.createElement('span');
       sw.id = 'laborVersionWrap';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L15</button>';
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L17</button>';
       actions.insertBefore(sw, actions.firstChild);
       sw.addEventListener('click', function (e) {
         if (e.target.closest('.labor-ver')) showVersion();

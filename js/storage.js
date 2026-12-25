@@ -450,13 +450,48 @@
     return JSON.parse(JSON.stringify(state));
   }
 
+  // 附加資料畫線／筆記（panel-hl）與右欄舊畫線（drawer_hl）存獨立 localStorage key，
+  // L17 起一併進備份（panelData）與同步；合併以 id 聯集（刪除不跨裝置傳播，同函釋釘選等本機資料）。
+  const PANEL_KEYS = { panelHl: 'sixlaws_panelHl', panelNotes: 'sixlaws_panelNotes', drawerHl: 'sixlaws_drawer_hl' };
+  function panelDataSnapshot() {
+    const out = {};
+    for (const [name, key] of Object.entries(PANEL_KEYS)) {
+      try { out[name] = JSON.parse(localStorage.getItem(key) || (name === 'drawerHl' ? '[]' : '{}')); }
+      catch (_) { out[name] = name === 'drawerHl' ? [] : {}; }
+    }
+    return out;
+  }
+  function mergePanelData(incoming, replace) {
+    if (!incoming || typeof incoming !== 'object') return; // 舊備份無此欄：保留本機
+    const cur = panelDataSnapshot();
+    for (const name of ['panelHl', 'panelNotes']) {
+      if (!isObj(incoming[name])) continue;
+      const merged = replace ? {} : { ...cur[name] };
+      for (const [k, list] of Object.entries(incoming[name])) {
+        if (!Array.isArray(list)) continue;
+        const byId = new Map((merged[k] || []).map((x) => [x.id, x]));
+        for (const x of list) if (x && x.id) byId.set(x.id, x);
+        merged[k] = [...byId.values()];
+      }
+      try { localStorage.setItem(PANEL_KEYS[name], JSON.stringify(merged)); } catch (_) {}
+    }
+    if (Array.isArray(incoming.drawerHl)) {
+      const byId = new Map((replace ? [] : cur.drawerHl).map((x) => [x.id, x]));
+      for (const x of incoming.drawerHl) if (x && x.id) byId.set(x.id, x);
+      try { localStorage.setItem(PANEL_KEYS.drawerHl, JSON.stringify([...byId.values()])); } catch (_) {}
+    }
+    if (global.SixLawsPanelHL) global.SixLawsPanelHL.decorate(document);
+  }
+
   function mergeIncoming(rawIncoming, mode = 'merge') {
     const inc = normalizeData(rawIncoming);
     if (mode === 'replace') {
       state = inc;
+      mergePanelData(rawIncoming && rawIncoming.panelData, true);
       persistNow();
       return state;
     }
+    mergePanelData(rawIncoming && rawIncoming.panelData, false);
 
     // Merge tombstones first so deletions propagate across devices
     for (const [id, ts] of Object.entries(inc.tombstones)) {
@@ -595,6 +630,7 @@
 
   async function getFullSnapshot(opts = {}) {
     const snap = getSnapshot();
+    snap.panelData = panelDataSnapshot(); // 附加資料畫線／筆記＋右欄舊畫線（L17）
     if (global.SixLawsAttach) {
       snap.attachmentsData = await global.SixLawsAttach.getMany(allAttachmentIds());
       if (opts.includeAudio === false) {
@@ -622,7 +658,8 @@
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     const snap = await getFullSnapshot(opts);
-    downloadFile(`六法全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
+    downloadFile(`六法釋義全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
+    try { localStorage.setItem('sixlaws.lastBackupAt', new Date().toISOString()); } catch (_) {}
   }
 
   function exportMarkdown(lawMap, titleLookup, onlyLawId = null) {
@@ -649,7 +686,7 @@
     }
 
     const scopeLabel = onlyLawId && lawMap.get(onlyLawId) ? `（${lawMap.get(onlyLawId).name}）` : '（全部法典）';
-    const lines = [`# 六法全書學習筆記${scopeLabel}`, `匯出時間：${new Date().toLocaleString('zh-TW')}`, ''];
+    const lines = [`# 六法釋義全書學習筆記${scopeLabel}`, `匯出時間：${new Date().toLocaleString('zh-TW')}`, ''];
     if (byLaw.size === 0) {
       lines.push('> 尚無符合範圍的畫線、書籤、註解或自訂連結紀錄。');
     }
@@ -687,7 +724,7 @@
         }
         const ats = listFor('attachments', key);
         if (ats.length) {
-          lines.push('**附件：** ' + ats.map((a) => `${{ drawing: '🎨手繪圖', mindmap: '🧠心智圖', image: '🖼圖片' }[a.type] || a.type}「${a.title || ''}」`).join('、'));
+          lines.push('**附件：** ' + ats.map((a) => `${{ drawing: '🎨手繪圖', mindmap: '🌳心智圖', image: '🖼圖片' }[a.type] || a.type}「${a.title || ''}」`).join('、'));
         }
         const cl = getCustomLinksFor(key);
         if (cl.length) {
@@ -701,11 +738,24 @@
       }
     }
 
+    // 附加資料（函釋／判決／修法理由／比較法／問答等）畫線與筆記（L17）
+    const pd = panelDataSnapshot();
+    const panelLines = [];
+    for (const [k, list] of Object.entries(pd.panelNotes)) {
+      if (onlyLawId && !k.startsWith(onlyLawId + ':')) continue;
+      for (const n of list || []) panelLines.push(`- [${k}] ${n.quote ? `「${n.quote}」 ` : ''}${n.text || ''}`);
+    }
+    for (const [k, list] of Object.entries(pd.panelHl)) {
+      if (onlyLawId && !k.startsWith(onlyLawId + ':')) continue;
+      for (const h of list || []) panelLines.push(`- [${k}] 畫線「${h.text || ''}」`);
+    }
+    if (panelLines.length) lines.push('## 附加資料畫線與筆記', '', ...panelLines, '');
+
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     const fname = onlyLawId && lawMap.get(onlyLawId)
       ? `六法筆記_${lawMap.get(onlyLawId).name}_${stamp}.md`
-      : `六法全書_學習筆記_${stamp}.md`;
+      : `六法釋義全書_學習筆記_${stamp}.md`;
     downloadFile(fname, lines.join('\n'), 'text/markdown;charset=utf-8');
   }
 
@@ -776,7 +826,7 @@
       blocks.push(`<section><h2>${esc(lawName)}</h2>${cards}</section>`);
     }
 
-    const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>六法全書複習講義｜${esc(scopeLabel)}</title>
+    const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>六法釋義全書複習講義｜${esc(scopeLabel)}</title>
 <style>
   body{font-family:"PingFang TC","Noto Sans TC",sans-serif;max-width:860px;margin:0 auto;padding:28px 22px;background:#faf7f0;color:#222;line-height:1.75;}
   h1{color:#1e3a5f;border-bottom:2px solid #1e3a5f;padding-bottom:8px;margin-bottom:4px;}
@@ -797,7 +847,7 @@
   @media print{body{background:#fff;padding:0;} .no-print{display:none;}}
 </style></head><body>
   <div class="no-print" style="margin-bottom:14px;text-align:right;"><button onclick="window.print()" style="padding:7px 14px;border-radius:6px;background:#1e3a5f;color:#fff;border:none;cursor:pointer;font-size:14px;">🖨 列印 / 儲存為 PDF</button></div>
-  <h1>六法全書複習講義（${esc(scopeLabel)}）</h1>
+  <h1>六法釋義全書複習講義（${esc(scopeLabel)}）</h1>
   <div class="meta">匯出時間：${esc(new Date().toLocaleString('zh-TW'))}</div>
   ${blocks.length ? blocks.join('') : '<p>目前尚無畫線、書籤或筆記資料。</p>'}
 </body></html>`;
