@@ -7,6 +7,242 @@
   if (!IS_LABOR) return;
 
   var SUBJECT = '勞動社會法';
+  // L11 考題掛載覆寫：既有自動 refs 噪音整類（保險法/公司法成組、特休題缺§38等），
+  // 勞動版以人工核對覆寫表取代（不聯集）；39 題逐題核對題旨與核心條文
+  var REF_OVERRIDES = {
+      "115-2-0103#1": [
+          "osha:2",
+          "osha:22-1",
+          "osha:22-2",
+          "osha:22-3",
+          "bully_rules:2",
+          "bully_rules:10"
+      ],
+      "115-2-0103#2": [
+          "labor_std:24",
+          "labor_std:30",
+          "labor_std:32",
+          "labor_std:35",
+          "labor_std:38",
+          "labor_inc:38"
+      ],
+      "115-2-0103#3": [
+          "labor_ins:20",
+          "labor_ins:34"
+      ],
+      "114-2-0103#1": [
+          "emp_ins:13",
+          "emp_ins:14",
+          "emp_ins:15"
+      ],
+      "114-2-0103#2": [
+          "labor_union:6",
+          "labor_union:11",
+          "labor_union:26",
+          "labor_union:35",
+          "labor_union:37",
+          "labor_union:38",
+          "labor_disp:39",
+          "union_rules:9",
+          "union_rules:33",
+          "labor_mgmt_meeting:5"
+      ],
+      "114-2-0103#3": [
+          "emp_serv:3"
+      ],
+      "113-2-0103#1": [
+          "labor_std:49",
+          "labor_std:51",
+          "coll_agree:17",
+          "coll_agree:19",
+          "osha:30"
+      ],
+      "113-2-0103#2": [
+          "labor_std:32",
+          "labor_std:83",
+          "labor_union:35",
+          "coll_agree:6",
+          "labor_disp:7",
+          "labor_disp:39",
+          "labor_disp:53",
+          "labor_disp:54"
+      ],
+      "113-2-0103#3": [
+          "labor_occ_ins:27",
+          "labor_occ_ins:42",
+          "labor_occ_ins:43",
+          "labor_occ_ins:49",
+          "labor_occ_ins:51",
+          "labor_occ_ins:102",
+          "labor_ins:23"
+      ],
+      "112-2-0103#1": [
+          "labor_std:12",
+          "labor_std:38"
+      ],
+      "112-2-0103#2": [
+          "labor_std:17",
+          "labor_disp:5",
+          "labor_disp:6",
+          "labor_disp:7",
+          "labor_disp:53",
+          "labor_disp:54",
+          "labor_disp:55"
+      ],
+      "112-2-0103#3": [
+          "labor_occ_ins:43",
+          "labor_occ_ins:58",
+          "labor_ins:54"
+      ],
+      "111-2-0103#1": [
+          "labor_std:14",
+          "labor_std:21",
+          "labor_std:22",
+          "labor_std:70",
+          "labor_std:71"
+      ],
+      "111-2-0103#2": [
+          "labor_union:35",
+          "labor_union:36"
+      ],
+      "111-2-0103#3": [
+          "labor_occ_ins:6",
+          "labor_occ_ins:12",
+          "labor_occ_ins:27",
+          "labor_occ_ins:36",
+          "labor_std:59"
+      ],
+      "110-2-0103#1": [
+          "labor_std:15-1",
+          "labor_std:11"
+      ],
+      "110-2-0103#2": [
+          "labor_disp:5",
+          "labor_disp:25",
+          "labor_disp:26",
+          "labor_disp:37"
+      ],
+      "110-2-0103#3": [
+          "labor_ins:63",
+          "labor_ins:63-1",
+          "labor_ins:63-2",
+          "labor_ins:27"
+      ],
+      "109-2-0103#1": [
+          "labor_ins:11",
+          "labor_ins:17",
+          "labor_ins:19"
+      ],
+      "109-2-0103#2": [
+          "labor_std:2",
+          "labor_std:38"
+      ],
+      "109-2-0103#3": [
+          "labor_std:10-1",
+          "labor_std:12",
+          "labor_disp:8",
+          "labor_disp:9"
+      ],
+      "108-2-0103#1": [
+          "labor_ins:6",
+          "labor_ins:19",
+          "labor_ins:30",
+          "labor_ins:34",
+          "labor_std:44"
+      ],
+      "108-2-0103#2": [
+          "labor_std:11",
+          "labor_std:16",
+          "labor_std:17",
+          "labor_std:21",
+          "labor_std:24",
+          "labor_std:30",
+          "labor_std:32",
+          "labor_pen:6",
+          "labor_pen:14"
+      ],
+      "108-2-0103#3": [
+          "labor_union:35",
+          "labor_union:36",
+          "labor_disp:39"
+      ],
+      "107-2-0103#1": [
+          "coll_agree:6",
+          "labor_disp:39"
+      ],
+      "107-2-0103#2": [
+          "labor_ins:6",
+          "labor_ins:24",
+          "labor_ins:33"
+      ],
+      "107-2-0103#3": [
+          "labor_std:9-1"
+      ],
+      "106-2-0404#1": [
+          "labor_std:84-1",
+          "labor_std:24",
+          "labor_std:30"
+      ],
+      "106-2-0404#2": [
+          "labor_std:10-1",
+          "labor_std:21",
+          "labor_std:70",
+          "labor_std:71"
+      ],
+      "106-2-0404#3": [
+          "labor_disp:8",
+          "labor_disp:9"
+      ],
+      "106-2-0404#4": [
+          "labor_ins:19",
+          "labor_ins:20",
+          "labor_std:13"
+      ],
+      "105-2-0405#1": [
+          "labor_std:2",
+          "labor_std:17-1",
+          "labor_std:22-1",
+          "labor_std:63-1"
+      ],
+      "105-2-0405#2": [
+          "occ_victim:23",
+          "labor_std:13",
+          "labor_std:59"
+      ],
+      "105-2-0405#3": [
+          "labor_disp:5",
+          "labor_disp:7",
+          "labor_disp:53",
+          "labor_disp:54",
+          "labor_disp:55"
+      ],
+      "105-2-0405#4": [
+          "labor_ins:19",
+          "labor_ins:58",
+          "labor_ins:63-1"
+      ],
+      "104-2-0405#1": [
+          "labor_std:9"
+      ],
+      "104-2-0405#2": [
+          "labor_std:24",
+          "labor_std:30",
+          "labor_std:35"
+      ],
+      "104-2-0405#3": [
+          "labor_disp:5",
+          "labor_disp:6",
+          "labor_disp:7",
+          "labor_std:32"
+      ],
+      "104-2-0405#4": [
+          "labor_ins:6",
+          "labor_ins:17",
+          "labor_ins:19",
+          "labor_ins:23",
+          "labor_ins:63"
+      ]
+  };
   var state = { items: null, loading: false, error: null, kw: '', year: '', type: '', law: '', openId: null };
   var lawNames = {};
 
@@ -97,8 +333,11 @@
           // 既有 refs 為自動掛載，含民法/公司法等噪音甚至誤掛；勞動版只呈現勞動法規掛載
           var LABOR_LAWS = { labor_std: 1, labor_union: 1, coll_agree: 1, labor_disp: 1,
             labor_inc: 1, labor_ins: 1, labor_occ_ins: 1, labor_pen: 1, osha: 1,
-            gender_work: 1, emp_serv: 1, emp_ins: 1, labor_insp: 1, occ_victim: 1 };
-          var refs = (q.refs || []).map(function (r) {
+            gender_work: 1, emp_serv: 1, emp_ins: 1, labor_insp: 1, occ_victim: 1,
+            bully_rules: 1, union_rules: 1, labor_mgmt_meeting: 1,
+            occ_injury_review: 1, mass_layoff: 1, labor_leave: 1 };
+          var rawRefs = REF_OVERRIDES[doc.id + '#' + q.n] || q.refs || [];
+          var refs = rawRefs.map(function (r) {
             var i = r.indexOf(':');
             return { law: r.slice(0, i), art: r.slice(i + 1) };
           }).filter(function (r) { return LABOR_LAWS[r.law]; });
@@ -270,10 +509,66 @@
     renderList();
   }
 
-  window.SixLawsLaborExams = { renderSidebar: renderSidebar };
+  // L11 條文頁考題入口：本條掛載的勞動社會法考題列在條文卡片，點選回考題分頁展開
+  function examsFor(law, art) {
+    if (!state.items) return [];
+    return state.items.filter(function (it) {
+      return it.refs.some(function (r) { return r.law === law && r.art === art; });
+    });
+  }
+  function openExam(key) {
+    state.openId = key;
+    state.kw = ''; state.year = ''; state.type = ''; state.law = '';
+    var tab = document.querySelector('[data-stab="labor-exams"]');
+    if (tab) tab.click();
+    var body = document.getElementById('sidebarBody');
+    if (body) renderSidebar(body);
+    setTimeout(function () {
+      var el = document.querySelector('[data-exam-key="' + key + '"]');
+      if (el) el.scrollIntoView({ block: 'center' });
+    }, 120);
+  }
+  function injectArticleExams(root) {
+    if (!state.items) return;
+    (root || document).querySelectorAll('.article-card[data-art-key]').forEach(function (card) {
+      if (card.querySelector('.labor-article-exams')) return;
+      var parts = String(card.dataset.artKey || '').split(':');
+      var items = examsFor(parts[0], parts[1]);
+      if (!items.length) return;
+      var box = document.createElement('div');
+      box.className = 'labor-article-exams';
+      box.innerHTML = '<span class="labor-article-exams-head">📝 本條考題（勞動社會法 ' + items.length + ' 題）</span>' +
+        items.map(function (it) {
+          return '<button type="button" data-exam-link="' + esc(it.key) + '">' +
+            esc(it.roc + ' 年第 ' + it.n + ' 題｜' + firstLine(it.q)) + '</button>';
+        }).join('');
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-exam-link]');
+        if (b) openExam(b.dataset.examLink);
+      });
+      var body = card.querySelector('.article-body');
+      if (body) card.insertBefore(box, body);
+      else card.appendChild(box);
+    });
+  }
+
+  window.SixLawsLaborExams = { renderSidebar: renderSidebar, examsFor: examsFor, openExam: openExam };
 
   function boot() {
     injectCSS();
+    var st = document.createElement('style');
+    st.textContent =
+      '.labor-article-exams{margin:6px 0;padding:7px 10px;border:1px dashed var(--border,#cbbfa5);border-radius:8px}' +
+      '.labor-article-exams-head{display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:4px}' +
+      '.labor-article-exams button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--accent);' +
+      'cursor:pointer;font-size:13px;line-height:1.55;padding:2px 0}';
+    document.head.appendChild(st);
+    loadData().then(function () { injectArticleExams(document); }).catch(function () {});
+    var rc = document.getElementById('readingContainer');
+    if (rc && window.MutationObserver) {
+      new MutationObserver(function () { injectArticleExams(rc); })
+        .observe(rc, { childList: true, subtree: false });
+    }
     if (injectTab()) return;
     var tries = 0;
     var timer = setInterval(function () {

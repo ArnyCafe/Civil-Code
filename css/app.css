@@ -2708,3 +2708,19 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .labor-subsearch { margin: 6px 0; }
 .labor-subsearch .labor-side-q { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); color: inherit; }
 .labor-admin-card { cursor: default; }
+
+/* L11 勞動版窄寬工具列：500px 不重疊；螢光色票未開啟不常駐 */
+body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
+@media (max-width:900px){
+  body.labor-l1 .topbar .btn-lbl{display:none!important}
+  body.labor-l1 .omni-search-wrap{min-width:0}
+}
+@media (max-width:640px){
+  body.labor-l1{--topbar-h:98px}
+  body.labor-l1 .brand,body.labor-l1 .labor-ver{display:none!important}
+  body.labor-l1 .topbar{flex-wrap:wrap;height:calc(var(--topbar-h) + var(--safe-top));align-content:center;row-gap:4px}
+  body.labor-l1 .omni-search-wrap{min-width:0;flex:1 1 auto}
+  body.labor-l1 .topbar-actions{order:3;flex:1 1 100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  body.labor-l1 .topbar-actions::-webkit-scrollbar{display:none}
+  body.labor-l1 .labor-mode-switch button:not(.active){display:none}
+}

@@ -67,8 +67,10 @@
     ['職場霸凌','勞工執行職務因他人行為遭受身體或精神不法侵害；雇主應預防、申訴調查處理。','osha:6'],
     ['函釋','主管機關就法令適用疑義所為之解釋性行政規則或個案函復，實務辦理依據。','labor_std:1']
   ];
-  var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','civil_safety_health','mol_fl015045','mol_fl054051','welfare_fund'];
-  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L10（2026-12-25）' };
+  // L11：移除 civil_safety_health（公務人員執行職務安全及衛生防護辦法，非勞動法，
+  // 原混入行政分頁各法統計）；其函釋若同時掛勞動法規，仍由該勞動法規檔收錄
+  var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','mol_fl015045','mol_fl054051','welfare_fund'];
+  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L11（2026-12-25）' };
   if (!IS_LABOR) return;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -93,14 +95,14 @@
     osha:'職業安全衛生法',gender_work:'性別平等工作法',labor_union:'工會法',labor_occ_ins:'勞工職業災害保險及保護法',
     labor_pen:'勞工退休金條例',labor_disp:'勞資爭議處理法',coll_agree:'團體協約法',bully_complaint:'地方主管機關受理最高負責人職場霸凌事件申訴處理辦法',
     gender_work_rules:'性別平等工作法施行細則',civil_safety_health:'公務人員執行職務安全及衛生防護辦法',
-    mol_fl015045:'勞動部主管法規（函釋彙編）',mol_fl054051:'勞動部主管法規（函釋彙編）',welfare_fund:'職工福利金條例',
+    mol_fl015045:'勞工作業環境監測實施辦法',mol_fl054051:'就業保險促進就業實施辦法',welfare_fund:'職工福利金條例',
     labor_inc:'勞動事件法',labor_insp:'勞動檢查法',mass_layoff:'大量解僱勞工保護法',min_wage:'最低工資法',civil:'民法'};
   function lawName(id){
     var cat=(window.SixLawsApp&&SixLawsApp.catalog&&SixLawsApp.catalog())||[];
     var law=cat.filter(function(l){return l.id===id;})[0];
     return (law&&law.name)||LAW_NAMES[id]||id;
   }
-  function lawLabel(key){var p=String(key).split(':');return lawName(p[0])+(p[1]?' 第'+p[1]+'條':'');}
+  function lawLabel(key){var p=String(key).split(':');var m=p[1]&&String(p[1]).match(/^表(\d+)$/);return lawName(p[0])+(p[1]?(m?' 附表訂立事項'+m[1]:' 第'+p[1]+'條'):'');}
   // L5：筆記／問題意識只列勞動範圍（大六法的民法等筆記不混入）；catalog 未就緒時以已知勞動法 id 判斷
   function inLaborScope(key){
     var id=String(key).split(':')[0];
@@ -119,7 +121,10 @@
     }catch(_){}
     Object.keys(st.highlights||{}).forEach(function(k){(st.highlights[k]||[]).forEach(function(h){out.push({cat:'畫線重點',key:k,text:(h.text||'')+(h.note?' — '+h.note:'')});});});
     Object.keys(st.stickies||{}).forEach(function(k){(st.stickies[k]||[]).forEach(function(s){out.push({cat:'便利貼',key:k,text:s.text||''});});});
-    Object.keys(st.userCases||{}).forEach(function(k){(st.userCases[k]||[]).forEach(function(c){out.push({cat:'收藏判決',key:k,text:(c.title||'')+' '+(c.summary||'')});});});
+    Object.keys(st.userCases||{}).forEach(function(k){(st.userCases[k]||[]).forEach(function(c){
+      // L11：最低工資公告等公告類收藏不是判決，另歸「收藏公告」
+      var isNotice=/公告/.test((c.title||'')+(c.summary||''))||k.split(':')[0]==='min_wage';
+      out.push({cat:isNotice?'收藏公告':'收藏判決',key:k,text:(c.title||'')+' '+(c.summary||'')});});});
     return out.filter(function(x){return x.text.trim()&&inLaborScope(x.key);});
   }
   function openNotes(){
@@ -271,7 +276,7 @@
               '<br>'+c.kw.map(function(w){return '<span class="labor-l2-tag">'+esc(w)+'</span>';}).join(' ')+
               '<br><span class="labor-l2-sub">'+esc(c.text.replace(/\s+/g,' ').slice(0,180))+'…</span>'+
               '<br>'+(c.keys||[c.key]).map(function(k){return '<button type="button" class="labor-l2-chip" data-go="'+esc(k)+'">'+esc(lawLabel(k))+' ›</button>';}).join(' ')+
-              (c.url?' <a class="labor-l2-chip" href="'+esc(c.url)+'" target="_blank" rel="noopener">全文↗</a>':'')+'</div>';
+              (c.url?' <a class="labor-l2-chip" href="'+esc(c.url)+'" target="_blank" rel="noopener">全文↗</a>':' <span class="labor-l2-tag">未能尋獲判決全文</span>')+'</div>';
           }).join(''):'<div class="labor-l2-empty">查無符合判決。</div>';
         }
         body.querySelector('.labor-l2-q').addEventListener('input',render);
@@ -294,14 +299,39 @@
     })).then(function(list){
       var docs=[],seenDoc={};
       list.forEach(function(x){
-        var mount={};Object.keys(x.arts).forEach(function(art){(x.arts[art]||[]).forEach(function(id){if(!mount[id])mount[id]=art;});});
+        // L11：一函可掛同一法多條，全部列出（原只取第一條，致工作規則函漏掛第70條等）；
+        // 同一函重複掛同一條去重
+        var mount={};Object.keys(x.arts).forEach(function(art){(x.arts[art]||[]).forEach(function(id){
+          if(!mount[id])mount[id]=[];
+          var k=x.file+':'+art;
+          if(mount[id].indexOf(k)<0)mount[id].push(k);
+        });});
         Object.keys(x.docs).forEach(function(id){var d=x.docs[id];
           // 同一函釋掛多部法只列一則（掛載併列），不重複顯示
           var dk=(d.date||'')+'|'+String(d.no||'').replace(/\s/g,'');
-          if(seenDoc[dk]){if(mount[id])seenDoc[dk].mounts.push(x.file+':'+mount[id]);return;}
-          var item={file:x.file,no:d.no||'',date:d.date||'',subject:d.subject||'',art:mount[id]||'',
-            mounts:mount[id]?[x.file+':'+mount[id]]:[]};
+          var ms=mount[id]||[];
+          if(seenDoc[dk]){ms.forEach(function(k){
+            if(seenDoc[dk].mounts.indexOf(k)<0)seenDoc[dk].mounts.push(k);});return;}
+          var item={file:x.file,no:d.no||'',date:d.date||'',subject:d.subject||'',
+            art:ms.length?ms[0].split(':')[1]:'',mounts:ms.slice()};
           seenDoc[dk]=item;docs.push(item);});
+      });
+      // L11 函釋誤掛覆寫（勞動呈現層，不改全站函釋資料；整類規則）：
+      // 工作規則審核要點修正函原只掛本次修正涉及條文（第20/30/54條、災保法第84條），
+      // 主掛應加勞基法第70條（要點依第70條核備事項訂定），原相關掛載保留；
+      // 勞動發就字第1150500974號公告主旨串列（主旨寫技能檢定委託、內文為僱用安定措施），
+      // 依內文更正主旨顯示，掛載就業保險促進就業實施辦法第6/9/12條保留；
+      // 身障獎勵辦法「違反勞動法令情節重大」函原掛勞基法第21條，改掛獎勵辦法第13條
+      docs.forEach(function(d){
+        var s=d.subject||'';
+        if(/修正「工作規則審核要點」/.test(s)){
+          if(d.mounts.indexOf('labor_std:70')<0)d.mounts.unshift('labor_std:70');
+        }else if(/1150500974/.test(d.no||'')){
+          d.subject='公告辦理就業保險促進就業實施辦法僱用安定措施（主旨依原文更正）';
+        }else if(/進用身心障礙者工作績優機關.*獎勵辦法.*違反勞動法令情節重大/.test(s)){
+          d.mounts=['mol_fl015141:13'];
+        }
+        if(d.mounts.length)d.art=d.mounts[0].split(':')[1];
       });
       docs.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
       interpCache={list:list,docs:docs};return interpCache;
@@ -310,9 +340,9 @@
   function openInterp(){
     open('勞動部函釋索引（全收核對）','<div class="labor-l2-empty">載入函釋索引中…</div>',function(body){
       loadInterp().then(function(data){
-        var counts=data.list.map(function(x){return lawName(x.file)+' '+Object.keys(x.docs).length;}).join('、');
+        var cm={};data.docs.forEach(function(d){var ls={};(d.mounts||[]).forEach(function(k){ls[k.split(':')[0]]=1;});Object.keys(ls).forEach(function(l){cm[l]=(cm[l]||0)+1;});});var counts=Object.keys(cm).sort(function(a,b){return cm[b]-cm[a];}).map(function(l){return lawName(l)+' '+cm[l];}).join('、');
         body.innerHTML='<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="以字號數字搜尋，例：1150254518"></div>'+
-          '<div class="labor-l2-note">站內勞動函釋共 <b>'+data.docs.length+'</b> 則（同函掛多部法去重後；各檔收錄：'+esc(counts)+'）。查漏先查站內字號數字；搜尋引擎未索引不代表漏收。</div>'+
+          '<div class="labor-l2-note">站內勞動函釋共 <b>'+data.docs.length+'</b> 則（同函掛多部法去重後；各法依掛載計、同函掛多法各計一則：'+esc(counts)+'）。查漏先查站內字號數字；搜尋引擎未索引不代表漏收。</div>'+
           '<div class="labor-l2-list"></div>';
         function render(){
           var q=body.querySelector('.labor-l2-q').value.replace(/\D/g,'');

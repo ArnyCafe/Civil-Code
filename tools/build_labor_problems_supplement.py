@@ -68,6 +68,9 @@ def load_laws():
     for law in idx["laws"]:
         by_name[law["name"]] = law
         for short in law.get("shorts") or []:
+            # 過短通稱簡稱（民／公司／保險／土地等）會誤命中一般用語，排除
+            if len(short) <= 2 and short not in ("刑法", "憲法"):
+                continue
             by_name.setdefault(short, law)
     for alias, name in ALIASES.items():
         if name in by_name:
@@ -97,6 +100,8 @@ def expand_range(start, end):
         return [f"{sb}-{s}" for s in range(ss, es + 1)]
     if ss is None and es is None and eb >= sb and eb - sb <= 12:
         return [str(n) for n in range(sb, eb + 1)]
+    if eb - sb > 12:
+        print(f"警告：條號範圍第{sb}至{eb}條逾12條，只取首尾，請人工確認", file=sys.stderr)
     return [f"{sb}-{ss}" if ss else str(sb), f"{eb}-{es}" if es else str(eb)]
 
 
@@ -110,6 +115,7 @@ def parse_article_expr(text, pos):
     i = pos
     arts = []
     first = True
+    has_tiao_any = False
     while True:
         if text.startswith("第", i):
             i += 1
@@ -124,6 +130,7 @@ def parse_article_expr(text, pos):
         has_tiao = False
         if text.startswith("條", i):
             has_tiao = True
+            has_tiao_any = True
             i += 1
             m2 = re.match(r"之(\d+)", text[i:])
             if m2:
@@ -152,6 +159,7 @@ def parse_article_expr(text, pos):
                 # 第27至29、37條：範圍本身無「條」，但列舉後段有「條」
                 list_tiao = bool(re.match(r"(?:[、，及]第?\d+(?:條之\d+|條)?)*條", text[j:]))
                 if end_tiao or has_tiao or list_tiao:
+                    has_tiao_any = True
                     arts.extend(expand_range((base, sub), (eb, es)))
                     i = j
                 else:
@@ -176,7 +184,8 @@ def parse_article_expr(text, pos):
                 continue
             break
         break
-    return (arts, i) if arts else None
+    # 第2、3點／第1、2款等列舉全程無「條」者不是條號，不得誤掛
+    return (arts, i) if arts and has_tiao_any else None
 
 
 def extract_refs(source_text, by_name, cache, unmapped, invalid, qn):
@@ -210,10 +219,17 @@ def extract_refs(source_text, by_name, cache, unmapped, invalid, qn):
     for idx, (s, e, name) in enumerate(hits):
         seg_end = hits[idx + 1][0] if idx + 1 < len(hits) else len(text_no_paren)
         seg = text_no_paren[e:seg_end]
+        # 法源以；／。分段：段後是另一個法源（指導原則、函釋等），
+        # 其條號不得串入本法（如「民法第482條；…指導原則第2、3點」）
+        seg = re.split(r"[；。]", seg, maxsplit=1)[0]
+        # 以「，」連接的非法規法源（要點／指導原則／釋字）不得串入本法
+        seg = re.split(r"要點|指導原則|釋字", seg, maxsplit=1)[0]
         # 「就業服務法第5條、施行細則第1條之1」：施行細則承接母法名稱
         parts = [(by_name[name], seg)]
         sub_name = name + "施行細則"
-        if "施行細則" in seg and sub_name in by_name and name == by_name[name]["name"]:
+        if sub_name not in by_name:
+            sub_name = by_name[name]["name"] + "施行細則"
+        if "施行細則" in seg and sub_name in by_name:
             main_seg, sub_seg = seg.split("施行細則", 1)
             parts = [(by_name[name], main_seg), (by_name[sub_name], sub_seg)]
         found = 0
@@ -382,6 +398,8 @@ def main():
     # 去重 unmapped/invalid 保序
     unmapped = list(dict.fromkeys(unmapped))
     invalid = list(dict.fromkeys(invalid))
+    if invalid:
+        sys.exit("法源引用站內無此條，請修正法源或補收法規：\n" + "\n".join(invalid))
     source_counts = {}
     for it in out_items:
         source_counts[it["sourceType"]] = source_counts.get(it["sourceType"], 0) + 1
@@ -400,7 +418,7 @@ def main():
     payload = json.dumps(data, ensure_ascii=False, indent=1)
     json_path.write_text(payload + "\n", encoding="utf-8")
     js_path.write_text(
-        "/* 勞動六法 L10：補充題庫 100 題（tools/build_labor_problems_supplement.py 產生，勿手改） */\n"
+        "/* 勞動六法 L11：補充題庫 100 題（tools/build_labor_problems_supplement.py 產生，勿手改） */\n"
         "window.SixLawsLaborProblemsSupplement = " + payload + ";\n",
         encoding="utf-8")
     groups = {}

@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L10（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L11（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -113,6 +113,7 @@
 
   // 口語同義詞：搜尋先給實務問題的解決法條，再給條文（app.js renderOmniSearch 取用）
   var SYNONYMS = [
+    { words: ['資遣費'], label: '解僱與離職', law: 'labor_std', art: '17' },
     { words: ['被開除', '被炒', '開除', '炒魷魚', '解僱', '資遣', '被fire', 'fire'], label: '解僱與離職', law: 'labor_std', art: '11' },
     { words: ['加班沒給錢', '加班費', '沒給加班', '加班'], label: '工資工時', law: 'labor_std', art: '24' },
     { words: ['懷孕被調職', '懷孕', '孕婦', '產假'], label: '休假請假', law: 'gender_work', art: '11' },
@@ -155,7 +156,7 @@
       a: '結論：離職後競業禁止約定須同時符合第9條之1四項要件，欠一即無效；競業期間最長二年。\n要點：雇主有應受保護之正當營業利益；勞工職務能接觸營業秘密；期間、區域、職業活動範圍合理；雇主給予合理補償（補償不含在職期間給付）。\n下一步：簽約時逐項寫明補償金額、給付方式與競業範圍；離職時確認補償是否實際給付，未給付者約定無效。' },
     p4: { refs: [['labor_std','15-1']],
       a: '結論：最低服務年限約定須雇主提供專業技術培訓費用，或給予合理補償，且約定期間合理，否則無效。\n要點：合理性綜合考量培訓期間與成本、人力替補可能性、補償額度與範圍等。因不可歸責於勞工之事由提前終止契約者，勞工不負違約責任。\n下一步：保留培訓費用憑證與補償紀錄；違約金數額應與實際支出相當，避免過高被酌減。' },
-    p5: { refs: [['labor_std','17-1'],['labor_std','9']],
+    p5: { refs: [['labor_std','17-1'],['labor_std','63-1'],['labor_std','9']],
       a: '結論：派遣勞工的雇主是派遣事業單位；要派單位是受領勞務者，但負有法定責任與限制。\n要點：要派單位不得在派遣單位與勞工簽約前先面試或指定特定派遣勞工；違反且已受領勞務者，勞工得於九十日內書面要求與要派單位訂定勞動契約，逾期未協商或不成立，視為成立契約（第17條之1）。派遣與要派雙方不得因勞工行使此權利而為不利處分，違者無效。\n下一步：要派單位避免面試指定人選；派遣契約應載明勞務內容、工作場所與指揮監督關係。' },
     p6: { refs: [['labor_std','70'],['labor_std','71']],
       a: '結論：僱用勞工三十人以上者應訂立工作規則，報請主管機關核備後並公開揭示。\n要點：工作規則應載明工時、休息休假、工資、考勤、獎懲、解僱資遣等事項（第70條）；違反法令強制或禁止規定或其他有關該事業適用之團體協約者無效（第71條）。未核備、未揭示者，據以懲戒易生爭議。\n下一步：訂定或修正後送核備，並以公告、內網或發給方式揭示，保留揭示紀錄。' },
@@ -316,7 +317,7 @@
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L10（2026-12-25）'
+    version: 'L11（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -548,14 +549,14 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L10（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L11（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
       '勞動法規' + (set && set.size ? ' ' + set.size + ' 部' : '') + '，與大六法共用同一份資料。' +
       'L4 新增「問答」分頁（勞動部常見問答 300 則）；L5 依功能測試報告修勞動範圍問題：' +
       '裁罰・期限逐條、朗讀清單改勞動範圍、判決關鍵字去重、問題意識與筆記只列勞動範圍、' +
       '函釋索引顯示法規名稱、提示文字改勞動法舉例；L6 加回「考題」分頁（律師二試選試勞動社會法），與問答分開；' +
-      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題。</div></div></div>';
+      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題；L11 依試用報告修正：考題 39 題掛載覆寫與條文考題入口、行政分頁函釋全掛載與誤掛覆寫、命令分層與廢止停用未施行標示、組織法統一歸組、補充題法條誤解析清除、查詢提示與本法跳條一致。</div></div></div>';
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       if (e.target === m || e.target.closest('.labor-l2-x')) m.remove();
@@ -620,7 +621,7 @@
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L10</button>' +
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L11</button>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);
@@ -667,6 +668,11 @@
     if (irHead) irHead.innerHTML = '<b>🏛 函釋／判決查詢</b> <span style="color:var(--text-muted);font-size:12px;">依年份・關鍵字列出完整內容；年份可用民國（115）或西元（2026）</span>';
     var irBtn = document.getElementById('btnIrSearch');
     if (irBtn) irBtn.title = '依年份與關鍵字查函釋、判決判解';
+    // L11：查詢提示與類型選單一致（勞動版無「考題」類型，考題在左欄考題分頁）
+    var irHint = document.querySelector('#irResults .empty-hint');
+    if (irHint && /查考題先選類型/.test(irHint.textContent)) {
+      irHint.textContent = '輸入關鍵字或年份後按「查詢」。例：關鍵字「霸凌」、起年 115；勞動社會法考題請用左欄「考題」分頁。';
+    }
   }
 
   // 實務版白話要點：勞基法核心條文卡片注入（專業版以 CSS 隱藏）

@@ -134,9 +134,17 @@
 
   function regsPanelHTML(lid, artId) {
     const list = regsFor(lid, artId);
-    if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有其他法規命令引用。</div>';
-    const rows = list.map((r) => `<li><button class="ip-reg" data-open-reg="${esc(r.law)}:${esc(r.art)}">${esc(r.name)} ${esc(r.no)} ›</button></li>`).join('');
-    return `<div class="ip-note">下列勞動法規命令（含相關勞動法律）的條文引用了本條（依 App 內的條文交叉參照）：</div><ul class="ip-reglist">${rows}</ul>`;
+    if (!list.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有其他法規引用。</div>';
+    const row = (r) => `<li><button class="ip-reg" data-open-reg="${esc(r.law)}:${esc(r.art)}">${esc(r.name)} ${esc(r.no)} ›</button></li>`;
+    // L11：引用者分法律／命令兩組（勞資爭議處理法等法律不列入子法命令）
+    const cat = {};
+    ((window.SixLawsApp && SixLawsApp.catalog && SixLawsApp.catalog()) || []).forEach((l) => { cat[l.id] = l.category; });
+    const laws = list.filter((r) => cat[r.law] && !/命令/.test(cat[r.law]));
+    const orders = list.filter((r) => !laws.includes(r));
+    const group = (label, arr) => arr.length
+      ? `<div class="ip-note" style="margin-top:6px;font-weight:700;">${label}（${arr.length}）</div><ul class="ip-reglist">${arr.map(row).join('')}</ul>` : '';
+    return `<div class="ip-note">下列法規的條文引用了本條（依 App 內的條文交叉參照）：</div>`
+      + group('子法命令', orders) + group('相關法律', laws);
   }
 
   // 函釋釘選（本機）：釘選者排最前

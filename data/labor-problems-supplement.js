@@ -1,9 +1,9 @@
-/* 勞動六法 L10：補充題庫 100 題（tools/build_labor_problems_supplement.py 產生，勿手改） */
+/* 勞動六法 L11：補充題庫 100 題（tools/build_labor_problems_supplement.py 產生，勿手改） */
 window.SixLawsLaborProblemsSupplement = {
  "title": "臺灣勞動法補充題庫 100 題",
  "note": "答案為通說或一般說法，Arny 審查中，不代表其見解；使用者可修改自己的答案版本（只存本機）。",
  "count": 100,
- "refCount": 662,
+ "refCount": 656,
  "sourceCounts": {
   "通說／一般說法": 95,
   "官方來源": 3,
@@ -73,11 +73,6 @@ window.SixLawsLaborProblemsSupplement = {
      "law": "civil",
      "lawName": "民法",
      "art": "482"
-    },
-    {
-     "law": "civil",
-     "lawName": "民法",
-     "art": "2"
     }
    ],
    "sourceType": "通說／一般說法",
@@ -111,11 +106,6 @@ window.SixLawsLaborProblemsSupplement = {
      "law": "civil",
      "lawName": "民法",
      "art": "528"
-    },
-    {
-     "law": "civil",
-     "lawName": "民法",
-     "art": "2"
     }
    ],
    "sourceType": "通說／一般說法",
@@ -1656,11 +1646,6 @@ window.SixLawsLaborProblemsSupplement = {
      "art": "30"
     },
     {
-     "law": "labor_std",
-     "lawName": "勞動基準法",
-     "art": "5"
-    },
-    {
      "law": "labor_inc",
      "lawName": "勞動事件法",
      "art": "35"
@@ -1707,11 +1692,6 @@ window.SixLawsLaborProblemsSupplement = {
      "law": "labor_std",
      "lawName": "勞動基準法",
      "art": "30"
-    },
-    {
-     "law": "labor_std",
-     "lawName": "勞動基準法",
-     "art": "5"
     },
     {
      "law": "labor_inc",
@@ -2756,11 +2736,6 @@ window.SixLawsLaborProblemsSupplement = {
     {
      "law": "osha",
      "lawName": "職業安全衛生法",
-     "art": "2"
-    },
-    {
-     "law": "osha",
-     "lawName": "職業安全衛生法",
      "art": "22-1"
     },
     {
@@ -3143,11 +3118,6 @@ window.SixLawsLaborProblemsSupplement = {
      "law": "labor_std",
      "lawName": "勞動基準法",
      "art": "12"
-    },
-    {
-     "law": "labor_std",
-     "lawName": "勞動基準法",
-     "art": "4"
     },
     {
      "law": "labor_std",
