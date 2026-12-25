@@ -8,9 +8,14 @@
   // L15 勞動版：明確計算 canvas CSS 顯示尺寸，避免 iPad Safari 以 backing
   // store 的固有尺寸撐爆 flex stage，造成畫布偏移／被裁切。
   const IS_LABOR = window.__EDITION__ === 'labor';
-  const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#7e57c2', '#e65100', '#00897b', '#6b7280'];
+  const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#e65100', '#7e57c2'];
+  const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495', '#6ec6ff'];
+  const PEN_TYPES = ['fountain', 'ball', 'marker', 'pencil'];
   const TOOLS = [
-    ['pen', '✒️', '原子筆'],
+    ['fountain', '🖋', '鋼筆'],
+    ['ball', '✒️', '原子筆'],
+    ['marker', '🖊', '麥克筆'],
+    ['pencil', '✏️', '鉛筆'],
     ['hl', '🖍', '螢光筆'],
     ['line', '╱', '直線'],
     ['arrow', '➜', '箭頭'],
@@ -101,6 +106,8 @@
     ctx.strokeStyle = s.c;
     ctx.fillStyle = s.c;
     if (s.t === 'hl') { ctx.globalAlpha = 0.35; ctx.lineCap = 'butt'; }
+    if (s.t === 'pen' && s.pen === 'marker') { ctx.globalAlpha = 0.5; ctx.lineCap = 'butt'; }
+    if (s.t === 'pen' && s.pen === 'pencil') ctx.globalAlpha = 0.65;
     const p = s.p || [];
     if (s.t === 'pen' || s.t === 'hl') {
       if (p.length === 3) {
@@ -113,7 +120,10 @@
       } else {
         for (let i = 3; i < p.length; i += 3) {
           const pr = (p[i + 2] || 0.5);
-          ctx.lineWidth = Math.max(0.6, s.w * (0.35 + pr * 1.1));
+          ctx.lineWidth = s.pen === 'ball' ? s.w * 0.8
+            : s.pen === 'marker' ? s.w * 2.4
+            : s.pen === 'pencil' ? Math.max(0.5, s.w * 0.55 * (0.6 + pr * 0.7))
+            : Math.max(0.6, s.w * (0.25 + pr * 1.5)); // 鋼筆：壓力粗細明顯
           ctx.beginPath();
           ctx.moveTo(p[i - 3], p[i - 2]);
           ctx.lineTo(p[i], p[i + 1]);
@@ -230,13 +240,6 @@
             <button class="tb-btn" data-width="9" title="粗"><span style="font-size:20px">⬤</span><span class="tb-lbl">粗</span></button>
           </div>
           <div class="tb-group">
-            <select class="select-input" id="drawBg" title="背景">
-              <option value="blank">空白</option>
-              <option value="grid">方格</option>
-              <option value="lined">橫線</option>
-              <option value="dots">點陣</option>
-              <option value="article">以本條條文為底</option>
-            </select>
             <button class="tb-btn" id="drawUndo" title="復原 (⌘Z)">↶</button>
             <button class="tb-btn" id="drawRedo" title="重做 (⇧⌘Z)">↷</button>
             <button class="tb-btn" id="drawClear" title="清除全部">🗑</button>
@@ -246,7 +249,6 @@
           <canvas id="drawCanvas" width="${W}" height="${H}"></canvas>
           <textarea id="drawTextInput" class="draw-text-input" placeholder="輸入文字，點畫布其他處完成"></textarea>
         </div>
-        <div class="editor-hint">提示：Apple Pencil 有壓力感應；使用 Pencil 時手掌觸碰不會畫線。未儲存草稿會暫存，關閉重開可回復。打開即可用 Apple Pencil 直接在條文上寫；箭頭、底線、波浪線、括號、★、？標重點。</div>
       </div>`;
     document.body.appendChild(modal);
   }
@@ -259,7 +261,7 @@
     const P = global.SixLawsPalette;
     const data = JSON.parse(JSON.stringify(opts.data || { w: W, h: H, bg: 'grid', strokes: [] }));
     if (opts.bgText) { data.bgText = opts.bgText; if (!opts.data || data.bg === 'article' || !data.strokes.length) data.bg = 'article'; }
-    let tool = 'pen';
+    let tool = 'fountain';
     let color = INKS[0];
     let width = 4;
     const undoStack = [];
@@ -280,7 +282,7 @@
       if (draft && draft.strokes && draft.strokes.length) {
         if (!data.strokes.length || confirm('有未儲存的手繪草稿，要回復嗎？（取消＝用目前內容）')) {
           data.strokes = draft.strokes; if (draft.bg) data.bg = draft.bg;
-          modal.querySelector('#drawBg').value = data.bg || 'blank';
+          
         }
       }
     } catch (e) { /* 草稿損壞忽略 */ }
@@ -324,12 +326,12 @@
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
     }
 
-    const colorList = [...INKS, ...P.COLORS.map((c) => c.hex)];
+    const colorList = [...INKS, ...HL_INKS];
     modal.querySelector('#drawColors').innerHTML = colorList.map((c) =>
       `<button class="ink-dot" data-ink="${c}" style="background:${c}" title="${c}"></button>`).join('');
     modal.querySelector('#drawTitle').value = opts.title || '';
-    modal.querySelector('#drawBg').value = data.bg || 'blank';
-    modal.querySelector('#drawBg').querySelector('option[value="article"]').disabled = !data.bgText;
+    
+    
     modal.querySelector('#drawDelete').style.display = opts.onDelete ? '' : 'none';
 
     const syncUI = () => {
@@ -407,10 +409,11 @@
         redraw();
         return;
       }
-      const t = tool;
+      const isPen = PEN_TYPES.includes(tool);
+      const t = isPen ? 'pen' : tool;
       const w = t === 'hl' ? width * 5 + 6 : width;
       const c = t === 'hl' && INKS.includes(color) ? '#ffd400' : color;
-      cur = { t, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
+      cur = { t, pen: isPen ? tool : undefined, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
       redraw();
     };
     const onMove = (e) => {
@@ -476,9 +479,6 @@
       const b = e.target.closest('[data-width]'); if (!b) return;
       width = Number(b.dataset.width); syncUI();
     };
-    const setBackground = (e) => { data.bg = e.target.value; invalidate(); redraw(); };
-    modal.querySelector('#drawBg').onchange = setBackground;
-    modal.querySelector('#drawBg').oninput = setBackground;
     const undo = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(undoStack.pop()); invalidate(); redraw(); };
     const redo = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(redoStack.pop()); invalidate(); redraw(); };
     modal.querySelector('#drawUndo').onclick = undo;
@@ -525,5 +525,153 @@
     scheduleFit();
   }
 
-  global.SixLawsDraw = { open, render, toPNG, preload, W, H, esc };
+
+  // ===== 條文透明手寫層：直接在條文原文上圈劃／寫旁註 =====
+  // 筆劃座標正規化（x:0-1 寬、y:0-1 高），版面改變仍大致對位。
+  function inkStrokeScaled(ctx, s, w, h) {
+    const q = JSON.parse(JSON.stringify(s));
+    if (q.p) for (let i = 0; i < q.p.length; i += 3) { q.p[i] *= w; q.p[i + 1] *= h; }
+    if (q.t === 'text') { q.x *= w; q.y *= h; }
+    q.w = (s.w || 3) * Math.max(0.7, w / 700);
+    if (s.t === 'hl') q.w = (s.w || 16) * Math.max(0.7, w / 700);
+    drawStroke(ctx, q);
+  }
+  function renderOverlay(canvas, strokes) {
+    const r = canvas.getBoundingClientRect();
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    for (const s of (strokes || [])) inkStrokeScaled(ctx, s, w, h);
+  }
+  function inkToPNG(strokes) {
+    const c = document.createElement('canvas'); c.width = 1400; c.height = 900;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1400, 900);
+    for (const s of (strokes || [])) inkStrokeScaled(ctx, s, 1400, 900);
+    return c.toDataURL('image/png');
+  }
+  function mountOverlay(body, opts) {
+    const strokes = JSON.parse(JSON.stringify(opts.strokes || []));
+    let tool = 'fountain', color = INKS[0], width = 3, cur = null;
+    let activeId = null, activeType = null, lastPenAt = 0;
+    const undoStack = []; let redoStack = [];
+    body.classList.add('ink-editing');
+    const bar = document.createElement('div');
+    bar.className = 'ink-toolbar';
+    bar.innerHTML =
+      TOOLS.filter(([id]) => id !== 'text').map(([id, ic, nm]) =>
+        `<button class="tb-btn" data-itool="${id}" title="${nm}">${ic}<span class="tb-lbl">${nm}</span></button>`).join('')
+      + '<span class="ink-sep"></span>'
+      + [...INKS, ...HL_INKS].map((c) => `<button class="ink-dot" data-icolor="${c}" style="background:${c}" title="${c}"></button>`).join('')
+      + '<span class="ink-sep"></span>'
+      + [2, 3.5, 6].map((w, i) => `<button class="tb-btn" data-iwidth="${w}" title="${['細','中','粗'][i]}">${['●','⬤','⬤'][i]}</button>`).join('')
+      + '<span class="ink-sep"></span>'
+      + '<button class="tb-btn" data-iact="undo" title="復原">↶</button>'
+      + '<button class="tb-btn" data-iact="redo" title="重做">↷</button>'
+      + '<button class="tb-btn" data-iact="clear" title="清除全部">🗑</button>'
+      + '<button class="tb-btn ink-done" data-iact="done">完成</button>';
+    body.parentNode.insertBefore(bar, body);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'ink-canvas ink-canvas-edit';
+    body.appendChild(canvas);
+    const sync = () => {
+      bar.querySelectorAll('[data-itool]').forEach((b) => b.classList.toggle('active', b.dataset.itool === tool));
+      bar.querySelectorAll('[data-icolor]').forEach((b) => b.classList.toggle('active', b.dataset.icolor === color));
+      bar.querySelectorAll('[data-iwidth]').forEach((b) => b.classList.toggle('active', Number(b.dataset.iwidth) === width));
+    };
+    const redraw = () => {
+      renderOverlay(canvas, strokes);
+      if (cur) {
+        const r = canvas.getBoundingClientRect();
+        const ctx = canvas.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        inkStrokeScaled(ctx, cur, r.width, r.height);
+      }
+    };
+    const emit = () => opts.onChange && opts.onChange(JSON.parse(JSON.stringify(strokes)));
+    const pushUndo = () => { undoStack.push(JSON.stringify(strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
+    bar.onclick = (e) => {
+      const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; sync(); return; }
+      const cb = e.target.closest('[data-icolor]'); if (cb) { color = cb.dataset.icolor; sync(); return; }
+      const wb = e.target.closest('[data-iwidth]'); if (wb) { width = Number(wb.dataset.iwidth); sync(); return; }
+      const ab = e.target.closest('[data-iact]'); if (!ab) return;
+      const a = ab.dataset.iact;
+      if (a === 'undo' && undoStack.length) { redoStack.push(JSON.stringify(strokes)); strokes.splice(0, strokes.length, ...JSON.parse(undoStack.pop())); redraw(); emit(); }
+      else if (a === 'redo' && redoStack.length) { undoStack.push(JSON.stringify(strokes)); strokes.splice(0, strokes.length, ...JSON.parse(redoStack.pop())); redraw(); emit(); }
+      else if (a === 'clear' && strokes.length && confirm('清除本條全部手寫？')) { pushUndo(); strokes.length = 0; redraw(); emit(); }
+      else if (a === 'done') { emit(); opts.onClose && opts.onClose(); }
+    };
+    const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+    const palm = (e) => e.pointerType === 'touch' && (activeType === 'pen' || Date.now() - lastPenAt < 700);
+    canvas.onpointerdown = (e) => {
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
+      if (palm(e) || (activeId !== null && e.pointerId !== activeId)) return;
+      e.preventDefault(); activeId = e.pointerId; activeType = e.pointerType || 'mouse';
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      const [x, y, r] = pos(e); const pr = e.pressure || 0.5;
+      if (tool === 'eraser') {
+        pushUndo(); cur = { t: 'eraser' };
+        const before = strokes.length;
+        for (let i = strokes.length - 1; i >= 0; i--) if (strokeHitScaled(strokes[i], x, y, r)) strokes.splice(i, 1);
+        if (strokes.length === before) undoStack.pop();
+        redraw(); return;
+      }
+      const isPen = PEN_TYPES.includes(tool);
+      const t = isPen ? 'pen' : tool;
+      const w = t === 'hl' ? width * 5 + 6 : width;
+      const c = t === 'hl' && INKS.includes(color) ? '#ffd400' : color;
+      cur = { t, pen: isPen ? tool : undefined, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
+      redraw();
+    };
+    function strokeHitScaled(s, x, y, r) {
+      const q = JSON.parse(JSON.stringify(s));
+      if (q.p) for (let i = 0; i < q.p.length; i += 3) { q.p[i] *= r.width; q.p[i + 1] *= r.height; }
+      q.w = (s.w || 3) * Math.max(0.7, r.width / 700);
+      return strokeHit(q, x * r.width, y * r.height, 14);
+    }
+    canvas.onpointermove = (e) => {
+      if (!cur || (activeId !== null && e.pointerId !== activeId) || palm(e)) return;
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
+      e.preventDefault();
+      let evs = []; try { evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; } catch (_) {}
+      if (!evs || !evs.length) evs = [e];
+      if (cur.t === 'eraser') {
+        const [x, y, r] = pos(e); const before = strokes.length;
+        for (let i = strokes.length - 1; i >= 0; i--) if (strokeHitScaled(strokes[i], x, y, r)) strokes.splice(i, 1);
+        if (before !== strokes.length) redraw();
+        return;
+      }
+      if (cur.t === 'pen' || cur.t === 'hl') {
+        for (const ev of evs) {
+          const [x, y] = pos(ev);
+          const lx = cur.p[cur.p.length - 3], ly = cur.p[cur.p.length - 2];
+          if (Math.hypot(x - lx, y - ly) < 0.0015) continue;
+          cur.p.push(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000, Math.round((ev.pressure || 0.5) * 100) / 100);
+        }
+      } else { const [x, y] = pos(e); cur.p[3] = x; cur.p[4] = y; }
+      redraw();
+    };
+    const up = (e) => {
+      if (e && activeId !== null && e.pointerId !== activeId) return;
+      if (e && e.pointerType === 'pen') lastPenAt = Date.now();
+      activeId = null; activeType = null;
+      if (!cur) return;
+      if (cur.t !== 'eraser') { pushUndo(); strokes.push(cur); }
+      cur = null; redraw(); emit();
+    };
+    canvas.onpointerup = up; canvas.onpointercancel = up;
+    canvas.style.touchAction = 'none';
+    const ro = window.ResizeObserver ? new ResizeObserver(() => redraw()) : null;
+    if (ro) ro.observe(body);
+    sync(); requestAnimationFrame(redraw);
+    return {
+      getStrokes: () => JSON.parse(JSON.stringify(strokes)),
+      destroy() { if (ro) ro.disconnect(); bar.remove(); canvas.remove(); body.classList.remove('ink-editing'); }
+    };
+  }
+
+  global.SixLawsDraw = { open, render, toPNG, preload, W, H, esc, mountOverlay, renderOverlay, inkToPNG };
 })(window);

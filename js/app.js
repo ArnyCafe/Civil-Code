@@ -1935,7 +1935,9 @@
       bodyHTML = bodyHTMLWithRefs(lawId, art, highlights, s.showParaNums);
     }
 
-    const attachments = Storage.listFor('attachments', key);
+    const allAttachments = Storage.listFor('attachments', key);
+    const inkAtt = allAttachments.find((x) => x.type === 'ink') || null;
+    const attachments = allAttachments.filter((x) => x.type !== 'ink');
     const stickies = Storage.listFor('stickies', key);
     let extrasHTML = '';
     if (!art.d && (note || hlMemos.length || customLinks.length || attachments.length)) {
@@ -2041,6 +2043,7 @@
           <button class="art-btn${bookmarked ? ' bookmarked' : ''}" data-action="bookmark" data-art-key="${key}" title="加入/取消重點書籤">★</button>
           <button class="art-btn${(note || highlights.length) ? ' has-data' : ''}" data-action="note" data-art-key="${key}" title="編輯條文註解與畫線清單">📝${(note || highlights.length) ? ` ${highlights.length + (note ? 1 : 0)}` : ''}</button>
           <button class="art-btn${totalLinks ? ' has-data' : ''}" data-action="links" data-art-key="${key}" title="檢視引用、被引用與新增自訂互連">🔗${totalLinks ? ` ${totalLinks}` : ''}</button>
+          <button class="art-btn${inkAtt ? ' has-data' : ''}" data-action="ink" data-art-key="${key}" title="直接在條文上用 Apple Pencil 手寫">✒️</button>
           <button class="art-btn art-btn-insert" data-action="insert" data-art-key="${key}" title="插入便利貼、手繪圖、心智圖、圖片、問題意識">＋</button>
         </div>` : ''}
       </div>
@@ -2053,6 +2056,7 @@
     `;
     if (openPanel) fillStudyPanel(card, lawId, art, key, openPanel);
     if (attachments.length) hydrateAttachmentThumbs(card);
+    if (inkAtt) hydrateInk(card, key, inkAtt);
     return card;
   }
 
@@ -3975,6 +3979,8 @@
           openInspector(key, 'note');
         } else if (act === 'links') {
           openInspector(key, 'links');
+        } else if (act === 'ink') {
+          toggleInk(key);
         } else if (act === 'insert') {
           openInsertMenu(actBtn, key);
         } else if (act === 'copy') {
@@ -4499,8 +4505,8 @@
   // =========================================================================
   // 十色螢光筆色票
   // =========================================================================
-  const ATT_ICON = { drawing: '✏️', mindmap: '🌳', image: '🖼', pdf: '📄' };
-  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片', pdf: 'PDF' };
+  const ATT_ICON = { drawing: '✏️', mindmap: '🌳', image: '🖼', pdf: '📄', ink: '✒️' };
+  const ATT_NAME = { drawing: '手繪圖', mindmap: '心智圖', image: '圖片', pdf: 'PDF', ink: '條文手寫' };
 
   function renderColorDots() {
     const fill = (id, attr, sel) => { const el = $(id); if (el) el.innerHTML = Palette.dotsHTML(attr, sel); };
@@ -5617,6 +5623,51 @@
     showToast('已刪除附件');
   }
 
+
+  // 條文透明手寫層：筆劃存附件 type:'ink'，顯示時覆蓋在條文原文上
+  const inkEditors = new Map();
+  async function hydrateInk(card, key, meta) {
+    const rec = await Attach.get(meta.id);
+    const body = card.querySelector('.article-body');
+    if (!rec || !body || !rec.data || !(rec.data.strokes || []).length) return;
+    if (body.querySelector('.ink-canvas')) return;
+    body.classList.add('has-ink');
+    const cv = document.createElement('canvas');
+    cv.className = 'ink-canvas';
+    body.appendChild(cv);
+    requestAnimationFrame(() => Draw.renderOverlay(cv, rec.data.strokes));
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => { if (cv.isConnected) Draw.renderOverlay(cv, rec.data.strokes); else ro.disconnect(); });
+      ro.observe(body);
+    }
+  }
+  async function toggleInk(key) {
+    const [lid, aid] = key.split(':');
+    if (inkEditors.has(key)) { inkEditors.get(key).destroy(); inkEditors.delete(key); rerenderArticleCard(lid, aid); return; }
+    const card = elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
+    if (!card) return;
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const body = card.querySelector('.article-body');
+    let meta = Storage.listFor('attachments', key).find((x) => x.type === 'ink') || null;
+    const rec = meta ? await Attach.get(meta.id) : null;
+    const old = body.querySelector('.ink-canvas'); if (old) old.remove();
+    body.classList.add('has-ink');
+    let saveTimer = null;
+    const save = (strokes) => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        if (!meta) meta = Storage.addTo('attachments', key, { type: 'ink', title: '條文手寫' });
+        await Attach.put(meta.id, { type: 'ink', data: { overlay: true, strokes }, updatedAt: Date.now() });
+      }, 350);
+    };
+    const ed = Draw.mountOverlay(body, {
+      strokes: rec && rec.data ? rec.data.strokes || [] : [],
+      onChange: save,
+      onClose: () => { ed.destroy(); inkEditors.delete(key); rerenderArticleCard(lid, aid); showToast('✒️ 手寫已存於本條'); }
+    });
+    inkEditors.set(key, ed);
+  }
+
   function openDrawingEditor(key, id = null, preset = null) {
     const meta = id ? Storage.listFor('attachments', key).find((a) => a.id === id) : null;
     const go = (rec) => Draw.open({
@@ -5658,7 +5709,8 @@
   }
 
   function openAttachment(key, id, type) {
-    if (type === 'drawing') openDrawingEditor(key, id);
+    if (type === 'ink') toggleInk(key);
+    else if (type === 'drawing') openDrawingEditor(key, id);
     else if (type === 'mindmap') openMindMapEditor(key, id);
     else if (type === 'image') openImageViewer(key, id);
     else if (type === 'pdf') openPdfViewer(key, id);
@@ -5769,7 +5821,7 @@
     const [lid, aid] = key.split(':');
     if (kind === 'sticky') addSticky(key);
     else if (kind === 'drawing') openDrawingEditor(key, null, null);
-    else if (kind === 'drawing-article') openDrawingEditor(key, null, { w: Draw.W, h: Draw.H, bg: 'article', strokes: [] });
+    else if (kind === 'drawing-article') toggleInk(key);
     else if (kind === 'mindmap') openMindMapEditor(key, null, null);
     else if (kind === 'mindmap-skel') {
       const law = await Engine.loadLaw(lid);
@@ -5784,6 +5836,7 @@
 
   async function renderAttachmentForExport(meta, rec) {
     if (meta.type === 'drawing') { await Draw.preload(rec.data); return `<img src="${Draw.toPNG(rec.data)}" alt="">`; }
+    if (meta.type === 'ink') return `<img src="${Draw.inkToPNG(rec.data && rec.data.strokes)}" alt="">`;
     if (meta.type === 'image') return `<img src="${rec.data}" alt="">`;
     if (meta.type === 'mindmap') return MindMap.toSVG(rec.data).svg;
     return '';
