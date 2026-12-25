@@ -129,6 +129,54 @@
     toastTimer = setTimeout(() => elToast.classList.remove('show'), 2400);
   }
 
+  // v252 備份提醒：筆記等只存本機瀏覽器，清除瀏覽器資料即全部刪除。
+  const BACKUP_KEY = 'sixlaws.lastBackupAt';
+  const BACKUP_STALE_DAYS = 30;
+  function backupInfo() {
+    let at = null;
+    try { at = localStorage.getItem(BACKUP_KEY); } catch (_) {}
+    const d = at ? new Date(at) : null;
+    if (!d || isNaN(d)) return { at: null, days: null, stale: true, label: '從未備份' };
+    const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+    const label = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+    return { at: d, days, stale: days >= BACKUP_STALE_DAYS, label };
+  }
+  function hasLocalStudyData() {
+    try {
+      const s = Storage.state || {};
+      const cnt = (o) => o ? Object.keys(o).length : 0;
+      return !!(cnt(s.notes) || cnt(s.highlights) || cnt(s.bookmarks)
+        || cnt(s.stickies) || cnt(s.userIssues) || cnt(s.attachments)
+        || (s.customLinks && s.customLinks.length));
+    } catch (_) { return false; }
+  }
+  function refreshBackupStatus() {
+    const info = backupInfo();
+    const warn = '筆記、畫線、★、便利貼、問題意識只存在這台裝置的瀏覽器；清除瀏覽器資料會全部刪除，請定期匯出 JSON 備份。';
+    const last = info.at
+      ? `上次備份：${info.label}${info.days > 0 ? `（${info.days} 天前）` : '（今天）'}${info.stale ? '⚠ 已超過 ' + BACKUP_STALE_DAYS + ' 天，建議現在備份。' : ''}`
+      : '⚠ 從未備份：建議現在匯出 JSON 備份。';
+    const el = $('backupStatus');
+    if (el) el.textContent = `${last} ${warn}`;
+    const el2 = $('backupLastInfo');
+    if (el2) el2.textContent = last;
+    const btn = $('btnSyncModal');
+    if (btn) btn.textContent = info.stale && hasLocalStudyData() ? '💾 備份 ⚠' : '💾 備份';
+    return info;
+  }
+  function maybeRemindBackup() {
+    const info = refreshBackupStatus();
+    if (!info.stale || !hasLocalStudyData()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (localStorage.getItem('sixlaws.backupRemindDate') === today) return;
+      localStorage.setItem('sixlaws.backupRemindDate', today);
+    } catch (_) {}
+    showToast(info.at
+      ? `⚠ 筆記已 ${info.days} 天未備份（上次 ${info.label}）；清除瀏覽器資料會刪筆記，請到 Aa →「備份」匯出 JSON`
+      : '⚠ 筆記從未備份；清除瀏覽器資料會刪筆記／畫線／★，請到 Aa →「備份」匯出 JSON');
+  }
+
   function formatDate(yyyymmdd) {
     if (!yyyymmdd || yyyymmdd.length !== 8) return yyyymmdd || '';
     const y = Number(yyyymmdd.slice(0, 4));
@@ -320,11 +368,13 @@
     const parsed = parseLocationHash();
     if (parsed && app.lawMap.has(parsed.lid)) {
       await openLaw(parsed.lid, parsed.aid, null, { fromHash: true });
+      setTimeout(maybeRemindBackup, 1600);
       return;
     }
     const settings = Storage.getSettings();
     const startLaw = (app.lawMap.has(settings.lastLawId) && (!IS_LABOR || app.laborSet.has(settings.lastLawId) || settings.lastLawId === LABOR_EMPLOYMENT.id)) ? settings.lastLawId : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
     await openLaw(startLaw, settings.lastArtId);
+    setTimeout(maybeRemindBackup, 1600);
   }
 
   function applySettingsToDOM() {
@@ -1289,9 +1339,9 @@
         || (IS_LABOR && ['judicial', 'admin'].includes(app.sidebarTab))) {
         renderSidebar();
       }
-      // L11：勞動版右欄跟著換法（左欄點換法無條號時，右欄改顯示新法目前條文）
-      if (IS_LABOR && !isSameLaw && app.drawerOpen && app.drawerTab === 'article'
-        && app.sideKey && !app.sideKey.startsWith(baseId + ':')) {
+      // L11／v252：右欄跟著換法（左欄點換法無條號時，右欄本條資料改顯示新法目前條文；大六法與勞動版共用）
+      if (!isSameLaw && app.drawerOpen && app.drawerTab === 'article'
+        && (!app.sideKey || !app.sideKey.startsWith(baseId + ':'))) {
         const firstArt = (law.items || []).find((it) => it.t === 'A' && !it.d);
         const nk = explicitArticleKey() || (firstArt ? `${baseId}:${firstArt.id}` : null);
         if (nk) {
@@ -1399,9 +1449,29 @@
     setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) {} setTimeout(() => fr.remove(), 60000); }, 300);
   }
 
-  function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null) {
+  // 篩選後右欄本條資料同步到目前條文（不推 hash、不閃爍）
+  function syncDrawerToArt(artId) {
+    const law = app.currentLaw;
+    if (!law || !artId) return;
+    app.currentArtId = artId;
+    const tk = `${law.id}:${artId}`;
+    if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey !== tk) {
+      app.sideKey = tk; app.sideView = 'home'; app.activeInspectorKey = tk;
+      app.sideCentralKey = tk; app.sideReturn = { key: tk, view: 'home' };
+      renderDrawer();
+    }
+  }
+
+  function rebuildFilteredItemsAndRender(targetArtId = null, targetIdx = null, opts = {}) {
     const law = app.currentLaw;
     if (!law) return;
+    // v252：篩選（📜理由／篩選▾／只篩本法）先記住目前條文，篩後還在就停在原條，
+    // 不重設捲動到頂、不跳回篩後第一條；原條被篩掉才改停篩後第一條，右欄同步。
+    let anchorArtId = null;
+    if (opts.preserveArt && !targetArtId) {
+      const ck = centralArticleKey();
+      anchorArtId = ck ? ck.split(':').slice(1).join(':') : app.currentArtId;
+    }
     let items = computeFilteredItems();
     // Explicit jump (e.g. omni-search「民184」) must not be silently blocked
     // by an active in-law filter that excludes the target article: clear the
@@ -1423,9 +1493,26 @@
       }
     }
 
+    let preserveArtId = null;
+    if (anchorArtId) {
+      if (items.some((it) => it.t === 'A' && it.id === anchorArtId)) {
+        preserveArtId = anchorArtId;
+      } else {
+        // 原條被篩掉（如第184條無修法理由）：停在條號最接近的一條，不跳回第一條
+        const num = (id) => { const m = String(id).match(/^(\d+)(?:-(\d+))?/); return m ? Number(m[1]) + (m[2] ? Number(m[2]) / 100 : 0) : 0; };
+        const target = num(anchorArtId);
+        let best = null, bestDiff = Infinity;
+        for (const it of items) {
+          if (it.t !== 'A') continue;
+          const diff = Math.abs(num(it.id) - target) + (num(it.id) < target ? 0.001 : 0);
+          if (diff < bestDiff) { bestDiff = diff; best = it.id; }
+        }
+        preserveArtId = best;
+      }
+    }
     let initialLimit = Math.min(items.length, CHUNK_SIZE);
-    if (targetArtId) {
-      const idx = items.findIndex((it) => it.t === 'A' && it.id === targetArtId);
+    if (targetArtId || preserveArtId) {
+      const idx = items.findIndex((it) => it.t === 'A' && it.id === (targetArtId || preserveArtId));
       if (idx >= 0) initialLimit = Math.min(items.length, Math.max(initialLimit, idx + 24));
     } else if (typeof targetIdx === 'number' && !isFilterActive()) {
       initialLimit = Math.min(items.length, Math.max(initialLimit, targetIdx + 24));
@@ -1450,7 +1537,7 @@
         document.querySelectorAll('[data-art-filter]').forEach((b) =>
           b.classList.toggle('active', b.dataset.artFilter === 'all')
         );
-        rebuildFilteredItemsAndRender();
+        rebuildFilteredItemsAndRender(null, null, { preserveArt: true });
       });
       return;
     }
@@ -1460,6 +1547,21 @@
 
     if (targetArtId) {
       scrollToArticle(targetArtId);
+    } else if (preserveArtId) {
+      syncDrawerToArt(preserveArtId);
+      const card = elReadingContainer.querySelector(`.article-card[data-art-id="${preserveArtId}"]`);
+      if (card) {
+        const align = () => {
+          const cr = card.getBoundingClientRect(), sr = elReadingScroll.getBoundingClientRect();
+          elReadingScroll.scrollTop += cr.top - sr.top - 12;
+        };
+        align();
+        [100, 300].forEach((ms) => setTimeout(() => {
+          if (card.isConnected && app.currentArtId === preserveArtId) align();
+        }, ms));
+      } else {
+        elReadingScroll.scrollTop = 0;
+      }
     } else if (typeof targetIdx === 'number' && !isFilterActive()) {
       const el = elReadingContainer.querySelector(`[data-item-idx="${targetIdx}"]`);
       if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
@@ -2088,6 +2190,10 @@
   function openDrawer(tab) {
     app.drawerOpen = true;
     if (tab) app.drawerTab = tab;
+    // v252 窄寬：開右欄自動收左欄，左右欄不疊在一起蓋住條文
+    if (window.innerWidth <= 860 && !elSidebar.classList.contains('collapsed')) {
+      elSidebar.classList.add('collapsed');
+    }
     withReadingAnchor(() => {
       elRightDrawer.classList.remove('closed');
       // 寬度不足 1500px 的桌面視窗：開側欄時自動收起左側欄，關閉時復原
@@ -3252,7 +3358,7 @@
         b.classList.toggle('active', b === btn)
       );
       const dd = $('ddFilter'); if (dd) dd.open = false;
-      rebuildFilteredItemsAndRender();
+      rebuildFilteredItemsAndRender(null, null, { preserveArt: true });
     });
     document.addEventListener('foreign:rerender', () => { if (app.drawerOpen && app.drawerTab === 'article' && app.sideView === 'foreign') renderDrawer(); });
     // 匯出目前篩選結果（Markdown／列印）
@@ -3286,7 +3392,7 @@
       clearTimeout(inLawTimer);
       inLawTimer = setTimeout(() => {
         app.inLawQuery = e.target.value;
-        rebuildFilteredItemsAndRender();
+        rebuildFilteredItemsAndRender(null, null, { preserveArt: true });
       }, 140);
     });
 
@@ -3919,9 +4025,10 @@
       const info = $('appVersionInfo');
       if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L11（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
+      refreshBackupStatus();
       openModal('settingsModal');
     });
-    $('btnSyncModal').addEventListener('click', () => openModal('syncModal'));
+    $('btnSyncModal').addEventListener('click', () => { refreshBackupStatus(); openModal('syncModal'); });
     if (window.SixLawsIrSearch) SixLawsIrSearch.init((lid, aid, panel) => {
       openLaw(lid, aid || null).then(() => {
         if (aid && panel) openArticleData(`${lid}:${aid}`, panel);
@@ -4048,7 +4155,7 @@
     $('btnExportJSON').addEventListener('click', () => {
       const n = Storage.audioCount ? Storage.audioCount() : 0;
       const includeAudio = !n || confirm(`備份包含 ${n} 段問題意識錄音嗎？\n確定＝含音檔（檔案較大）；取消＝不含音檔（筆記照常備份）`);
-      Storage.exportJSON({ includeAudio }).then(() => showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片' + (n ? (includeAudio ? '、錄音' : '，不含錄音') : '') + '）'));
+      Storage.exportJSON({ includeAudio }).then(() => { refreshBackupStatus(); showToast('已匯出 JSON 備份檔（含手繪圖、心智圖、圖片' + (n ? (includeAudio ? '、錄音' : '，不含錄音') : '') + '）'); });
     });
     $('btnImportJSON').addEventListener('click', () => $('importFileInput').click());
     $('importFileInput').addEventListener('change', (e) => {

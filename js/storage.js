@@ -623,6 +623,7 @@
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     const snap = await getFullSnapshot(opts);
     downloadFile(`六法全書_筆記備份_${stamp}.json`, JSON.stringify(snap), 'application/json;charset=utf-8');
+    try { localStorage.setItem('sixlaws.lastBackupAt', new Date().toISOString()); } catch (_) {}
   }
 
   function exportMarkdown(lawMap, titleLookup, onlyLawId = null) {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v251（2026-12-25 16:10 更新）">
+  <meta name="app-build" content="v252（2026-12-25 17:25 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -118,7 +118,7 @@
           <span class="law-alias-note" id="currentLawNote" style="display:none;"></span>
         </div>
         <div class="law-controls">
-          <input type="text" id="jumpArtInput" class="jump-input" placeholder="本法跳條：184" aria-label="跳到本法條號" title="只跳到目前這部法的條號（例如 184 或 191-3），按 Enter">
+          <input type="text" id="jumpArtInput" class="jump-input" placeholder="本法跳條：條號" aria-label="跳到本法條號" title="只跳到目前這部法的條號（例如 191-3），按 Enter">
           <button class="toggle-pill" id="btnOldNew" title="全文修正前後之新舊條文對照" style="display:none;">🔁 新舊</button>
         </div>
       </div>
@@ -227,7 +227,7 @@
         <h2>Aa 設定</h2>
         <button class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
-      <div class="setting-row"><div><div class="setting-label">同步、備份與 iPad 連線</div></div><button class="btn-secondary" id="btnSyncModal" title="同步、備份與 iPad 連線">☁️ 同步</button></div>
+      <div class="setting-row"><div><div class="setting-label">備份（筆記只存本機）</div><div class="setting-desc" id="backupStatus">筆記、畫線、★、便利貼、問題意識只存在這台裝置的瀏覽器；清除瀏覽器資料會全部刪除，請定期匯出 JSON 備份。</div></div><button class="btn-secondary" id="btnSyncModal" title="備份：匯出／匯入筆記與畫線">💾 備份</button></div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
       <div class="setting-desc" style="margin:-6px 0 14px;"><a href="./guide/" data-guide-open>📘 使用說明</a>　·　<a href="docs/fanli.html">📖 凡例</a></div>
 
@@ -346,9 +346,11 @@
   <div class="modal-backdrop" id="syncModal">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>同步、備份與 iPad 使用</h2>
+        <h2>備份與 iPad 使用</h2>
         <button class="icon-btn" data-close-modal="syncModal">✕</button>
       </div>
+
+      <div id="backupWarn" style="padding:12px;border-radius:10px;background:var(--gold-bg,#fdf3d8);border:1px solid var(--gold,#c9a227);font-size:13px;line-height:1.7;margin-bottom:14px;">⚠ 筆記、畫線、★書籤、便利貼、問題意識只存在這台裝置的瀏覽器（本機），沒有雲端同步；<b>清除瀏覽器資料、換裝置或瀏覽器重置都會全部刪除</b>。請定期按下方「匯出 JSON」備份到 iCloud Drive 等處。<div id="backupLastInfo" style="font-weight:700;margin-top:4px;"></div></div>
 
       <div id="localServerBox" style="display:none;padding:12px;border-radius:10px;background:var(--accent-light);margin-bottom:14px;">
         <div style="font-weight:700;color:var(--accent);margin-bottom:6px;">📡 已連線至 Mac 本機伺服器</div>
@@ -407,7 +409,7 @@
 
       <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-subtle);font-size:12.5px;line-height:1.7;color:var(--text-secondary);">
         <strong>📱 iPhone / iPad 安裝教學：</strong><br>
-        <b>方法一（可單獨離線使用，建議）</b>：iPad／iPhone 用 Safari 開啟 <strong style="user-select:all;">https://arnycafe.github.io/Civil-Code/</strong>，點「分享」→「<strong>加入主畫面</strong>」，再從主畫面圖示打開，點「設定」→「<strong>全部快取</strong>」。之後不必開 Mac、沒有網路也能用。<br>
+        <b>方法一（可單獨離線使用，建議）</b>：iPad／iPhone 用 Safari 開啟 <strong style="user-select:all;">https://arnycafe.github.io/Civil-Code/</strong>，點「分享」→「<strong>加入主畫面</strong>」，再從主畫面圖示打開，點「Aa」→「<strong>全部快取</strong>」。之後不必開 Mac、沒有網路也能用。<br>
         <b>方法二（需 Mac 開著、同 Wi-Fi）</b>：在 Mac 開啟「六法全書.app」，iPhone／iPad 掃描上方 QR Code。可與 Mac 雙向同步筆記，但不能離線。<br>
         <b>Windows／Android</b>：用 Chrome（Windows 也可用 Edge）開啟同一個網址，選「安裝應用程式」，再按「全部快取」。<br>
         方法一的筆記請用「匯出／匯入 JSON（存 iCloud Drive）」與 Mac 交換。

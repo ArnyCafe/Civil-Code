@@ -2724,3 +2724,24 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
   body.labor-l1 .topbar-actions::-webkit-scrollbar{display:none}
   body.labor-l1 .labor-mode-switch button:not(.active){display:none}
 }
+
+/* v252 大六法窄寬（500px）：工具列兩列不重疊、標誌與速查可用、左右欄不疊蓋條文。
+   第一列 ☰＋標誌＋速查（速查吃滿剩餘寬），第二列其餘按鈕橫向捲動。 */
+@media (max-width:640px){
+  :root{--topbar-h:98px}
+  .topbar{flex-wrap:wrap;height:calc(var(--topbar-h) + var(--safe-top));align-content:center;row-gap:4px;column-gap:6px;padding-left:calc(6px + var(--safe-left));padding-right:calc(6px + var(--safe-right))}
+  .brand{display:flex;flex:0 0 auto;align-items:center}
+  .brand-shufa{font-size:19px}
+  .brand-mid{display:none}
+  .omni-search-wrap{min-width:0;flex:1 1 auto;max-width:none}
+  .omni-search{width:100%;min-width:0}
+  .topbar-actions{order:3;flex:1 1 100%;min-width:0;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .topbar-actions::-webkit-scrollbar{display:none}
+  .topbar-actions>*{flex:0 0 auto}
+  .topbar .btn-lbl{display:none!important}
+  .sidebar{width:min(300px,84vw)}
+  .sidebar.collapsed{width:min(300px,84vw)}
+}
+@media (max-width:640px){
+  .search-dropdown{position:fixed;top:calc(var(--topbar-h) + var(--safe-top) + 6px);left:8px;right:8px;min-width:0;width:auto}
+}

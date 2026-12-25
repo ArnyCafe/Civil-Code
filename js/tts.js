@@ -371,7 +371,15 @@
   window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnTTS')) open();
+    if (!e.target.closest('#btnTTS')) return;
+    // v252：朗讀中再按頁首🔊＝停止朗讀（條文與參考資料都停）並收面板，不只是收面板
+    if (st.playing || st.paused || ref.playing || ref.paused) {
+      stop(); refStop();
+      const panel = $('ttsPanel'); if (panel) panel.hidden = true;
+      if (window.__toast) window.__toast('🔊 已停止朗讀');
+      return;
+    }
+    open();
   });
 
   /* ===== 參考資料朗讀（v180）：右欄判決/憲釋/大法庭/函釋、立法理由、比較法譯文 =====

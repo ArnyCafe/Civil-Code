@@ -157,14 +157,17 @@
         '<div class="news-head"><b>🗞 近期法令新訊及法律新聞</b><button class="news-x" data-news="close" aria-label="關閉">✕</button></div>' +
         '<div class="news-body">' + itemsHTML(res[0], res[1]) + '</div>' +
         '<div class="news-foot">' +
-        (daily ? '<button data-news="today">今日不再顯示</button><button data-news="off">系統關閉（不再跳出）</button>' : '') +
+        '<button data-news="today">今日不再顯示</button>' + (daily ? '<button data-news="off">系統關閉（不再跳出）</button>' : '') +
         '<button data-news="close" class="news-primary">關閉</button></div></div>';
       document.body.appendChild(wrap);
+      function closeNews() { document.removeEventListener('keydown', onNewsKey, true); wrap.remove(); }
+      function onNewsKey(e) { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopPropagation(); closeNews(); } }
+      document.addEventListener('keydown', onNewsKey, true);
       wrap.addEventListener('click', function (e) {
         var b = e.target.closest('[data-news]');
-        if (e.target === wrap || (b && b.dataset.news === 'close')) wrap.remove();
-        else if (b && b.dataset.news === 'today') { localStorage.setItem('sixlaws.newsSeen', today()); wrap.remove(); }
-        else if (b && b.dataset.news === 'off') { localStorage.setItem('sixlaws.newsOff', '1'); wrap.remove(); }
+        if (e.target === wrap || (b && b.dataset.news === 'close')) closeNews();
+        else if (b && b.dataset.news === 'today') { localStorage.setItem('sixlaws.newsSeen', today()); closeNews(); }
+        else if (b && b.dataset.news === 'off') { localStorage.setItem('sixlaws.newsOff', '1'); closeNews(); }
       });
     });
   }
