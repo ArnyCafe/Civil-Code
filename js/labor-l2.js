@@ -70,7 +70,7 @@
   // L11：移除 civil_safety_health（公務人員執行職務安全及衛生防護辦法，非勞動法，
   // 原混入行政分頁各法統計）；其函釋若同時掛勞動法規，仍由該勞動法規檔收錄
   var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','mol_fl015045','mol_fl054051','welfare_fund'];
-  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L12（2026-12-25）' };
+  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L13（2026-12-25）' };
   if (!IS_LABOR) return;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -324,13 +324,17 @@
       // 身障獎勵辦法「違反勞動法令情節重大」函原掛勞基法第21條，改掛獎勵辦法第13條
       docs.forEach(function(d){
         var s=d.subject||'';
+        // L13：配合修正提及條文不再掛（第20/30/54條、災保法第84條移除），只掛第70條
         if(/修正「工作規則審核要點」/.test(s)){
-          if(d.mounts.indexOf('labor_std:70')<0)d.mounts.unshift('labor_std:70');
+          d.mounts=['labor_std:70'];
         }else if(/1150500974/.test(d.no||'')){
           d.subject='公告辦理就業保險促進就業實施辦法僱用安定措施（主旨依原文更正）';
         }else if(/進用身心障礙者工作績優機關.*獎勵辦法.*違反勞動法令情節重大/.test(s)){
           d.mounts=['mol_fl015141:13'];
+          d.subject=s+'（附件「情節重大」範圍含勞基法第21條等七款，主掛獎勵辦法第13條）';
         }
+        if(/1150517244/.test(d.no||''))d.mounts=d.mounts.filter(function(k){return k.indexOf('emp_ins:')!==0;});
+        if(/1080130246/.test(d.no||''))d.subject=s+'（編註：「第24-1條」應為勞基法第24條第1項，勞基法無第24條之1）';
         if(d.mounts.length)d.art=d.mounts[0].split(':')[1];
       });
       docs.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});

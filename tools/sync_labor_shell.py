@@ -38,9 +38,12 @@ out = sub(r'<div class="brand" title="[^"]*">.*?</div>',
           '<span class="brand-shufa">六法</span></div>', out)
 out = out.replace('placeholder="🌐 全法典速查：民184、釋字748、關鍵字 (⌘K)" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"',
                   'placeholder="🌐 勞動六法速查：勞基11、工會35、關鍵字 (⌘K)" aria-label="勞動六法速查" title="搜尋勞動六法：條號速跳、法規名稱、條文主旨與全文"')
+# L13：釋字開關補 data-chip-toggle（大六法殼缺此屬性，勞動版先修）
+out = out.replace('id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕"',
+                  'id="btnToggleStudy" data-chip-toggle="rulings" title="顯示或隱藏憲釋晶片（釋字＋憲法法庭）"')
 # 版號：勞動六法 L 系列（與大六法 V 分開遞增）
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 L12（2026-12-25）">', out)
+          '<meta name="app-build" content="勞動六法 L13（2026-12-25）">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)

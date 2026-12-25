@@ -710,9 +710,94 @@
     return '';
   }
   // 附表條號（工作規則審核要點表1–表14）不套「第N條」
-  function artLabelText(aid) {
+  function artLabelText(aid, lawId) {
     const m = String(aid).match(/^表(\d+)$/);
-    return m ? `附表訂立事項${m[1]}` : `第 ${aid} 條`;
+    if (m) return `附表訂立事項${m[1]}`;
+    // L13：行政規則以「點」為單位（工作規則審核要點第9點，不寫第9條）
+    const meta = lawId && app.lawMap.get(lawId);
+    if (IS_LABOR && meta && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(meta.name)) return `第 ${aid} 點`;
+    return `第 ${aid} 條`;
+  }
+  // L13 勞動版引用連結修正（呈現層，不改全站資料；大六法維持原 refs）：
+  // 1) 子法第1條法規名稱裸連母法第1條 → 改連授權條文（整類 131 處）
+  // 2) 細則「本法第X條」自連細則 → 改連母法；未建連結者補上
+  // 3) 「前條」連到尚未施行增訂條 → 改連現行前條
+  // 4) 連到已刪除條文（如細則第3條已刪除）→ 移除連結
+  const CN_DIGIT = { 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 百: 100 };
+  function cnToNum(s) {
+    if (/^\d+$/.test(s)) return Number(s);
+    let v = 0, cur = 0;
+    for (const ch of s) {
+      const n = CN_DIGIT[ch];
+      if (n === 100) { cur = (cur || 1) * 100; v += cur; cur = 0; }
+      else if (n === 10) { cur = (cur || 1) * 10; v += cur; cur = 0; }
+      else cur = n;
+    }
+    return v + cur;
+  }
+  function laborParentId(lawId, lawObj) {
+    const meta = app.lawMap.get(lawId);
+    if (meta && meta.parent) return meta.parent;
+    if (lawObj && lawObj.parent) return lawObj.parent;
+    // 勞動事件法施行細則目錄未標 parent：由第1條裸連目標推母法
+    const a1 = lawObj && lawObj._artMap && lawObj._artMap.get('1');
+    const bare = a1 && (a1.r || []).find((r) => r[4] === 1 && r[2] !== lawId);
+    return bare ? bare[2] : null;
+  }
+  function laborRefs(lawId, art, lawObj) {
+    const refs = (art.r || []).map((r) => r.slice());
+    if (!IS_LABOR) return refs;
+    const c = art.c || '';
+    const parentId = laborParentId(lawId, lawObj);
+    const artMap = lawObj && lawObj._artMap;
+    const out = [];
+    for (const r of refs) {
+      const txt = c.slice(r[0], r[1]);
+      const after = c.slice(r[1], r[1] + 30);
+      const before = c.slice(Math.max(0, r[0] - 18), r[0]);
+      // 4) 已刪除條文不連
+      if (r[2] === lawId && artMap && artMap.get(r[3]) && artMap.get(r[3]).d) continue;
+      // 1) 裸法規名稱 → 授權條
+      if (r[4] === 1 && r[3] === '1') {
+        const m = after.match(/^（以下簡稱本法）第([零一二三四五六七八九十百\d]+)條(?:之([零一二三四五六七八九十\d]+))?/)
+          || after.match(/^第([零一二三四五六七八九十百\d]+)條(?:之([零一二三四五六七八九十\d]+))?[^。]{0,8}訂定/);
+        if (m) r[3] = String(cnToNum(m[1])) + (m[2] ? '-' + cnToNum(m[2]) : '');
+      }
+      // 2) 細則本法自連 → 母法
+      if (parentId && r[2] === lawId
+        && (txt.startsWith('本法第') || /本法第[零一二三四五六七八九十百\d]+條[^。；]{0,12}[、，]$/.test(before))) {
+        r[2] = parentId;
+      }
+      // 3) 前條指未施行增訂條 → 現行前條
+      if (txt === '前條' && r[2] === lawId && artMap && lawObj._artList) {
+        const tgt = artMap.get(r[3]);
+        if (tgt && /尚未施行/.test((tgt.c || '').slice(0, 60))) {
+          const list = lawObj._artList;
+          let i = list.findIndex((a) => a.id === r[3]);
+          while (i > 0 && (/尚未施行/.test((list[i - 1].c || '').slice(0, 60)) || list[i - 1].d)) i--;
+          if (i > 0) r[3] = list[i - 1].id;
+        }
+      }
+      out.push(r);
+    }
+    // 2b) 細則「本法第X條」未建連結者補上（勞動事件法施行細則第16條兩處）
+    if (parentId && parentId !== lawId) {
+      const re = /本法第([零一二三四五六七八九十百\d]+)條(?:之([零一二三四五六七八九十\d]+))?/g;
+      let m;
+      while ((m = re.exec(c))) {
+        if (out.some((r) => r[0] <= m.index && m.index < r[1])) continue;
+        out.push([m.index, m.index + m[0].length, parentId,
+          String(cnToNum(m[1])) + (m[2] ? '-' + cnToNum(m[2]) : '')]);
+      }
+      out.sort((a, b) => a[0] - b[0]);
+    }
+    return out;
+  }
+  // 🔗 數字與清單一致：主動引用去重後計數（同條引兩次只算一筆，與清單同口徑）
+  function laborLinkCount(lawId, art, lawObj, customCount) {
+    const out = new Set(laborRefs(lawId, art, lawObj).map((r) => `${r[2]}:${r[3]}`));
+    const back = new Set(art.b || []);
+    return out.size + back.size + (customCount || 0);
   }
   function laborLawStatusTag(law) {
     const s = laborLawStatus(law);
@@ -726,7 +811,7 @@
     return `
       <button class="law-nav-item tx-law${active}" style="--d:${depth}" data-open-law="${law.id}">
         <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}${lawDateTag(law)}</span>
-        <span class="law-nav-meta">${laborLawStatusTag(law)}${badge}${extra || ''}<span class="tx-pin${pinnedSet().has(law.id) ? ' on' : ''}" role="button" data-tx-pin="${law.id}" title="${pinnedSet().has(law.id) ? '取消釘選' : '釘選到側欄最上方'}">📍</span><span>${law.activeCount}條</span></span>
+        <span class="law-nav-meta">${laborLawStatusTag(law)}${IS_LABOR && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(law.name) ? '<span class="labor-l2-tag">行政規則</span>' : ''}${badge}${extra || ''}<span class="tx-pin${pinnedSet().has(law.id) ? ' on' : ''}" role="button" data-tx-pin="${law.id}" title="${pinnedSet().has(law.id) ? '取消釘選' : '釘選到側欄最上方'}">📍</span><span>${law.activeCount}${IS_LABOR && /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(law.name) ? '點' : '條'}</span></span>
       </button>`;
   }
 
@@ -1394,8 +1479,9 @@
         renderSidebar();
       }
       // L11／v252：右欄跟著換法（左欄點換法無條號時，右欄本條資料改顯示新法目前條文；大六法與勞動版共用）
-      if (!isSameLaw && app.drawerOpen && app.drawerTab === 'article'
-        && (!app.sideKey || !app.sideKey.startsWith(baseId + ':'))) {
+      if (!isSameLaw && app.drawerOpen
+        && (app.drawerTab === 'article' || (IS_LABOR && ['links', 'note'].includes(app.drawerTab)))
+        && (!(app.activeInspectorKey || app.sideKey) || !(app.activeInspectorKey || app.sideKey).startsWith(baseId + ':'))) {
         const firstArt = (law.items || []).find((it) => it.t === 'A' && !it.d);
         const nk = explicitArticleKey() || (firstArt ? `${baseId}:${firstArt.id}` : null);
         if (nk) {
@@ -1799,7 +1885,9 @@
     return { lawId, artId: art.id, artIds, parentId, subordinate, lawNames: lawNameMap() };
   }
   function bodyHTMLWithRefs(lawId, art, highlights, showParaNums, lawObj) {
-    const refs = Engine.augmentRefs ? Engine.augmentRefs(art.c, art.r || [], refsCtxFor(lawId, art, lawObj)) : (art.r || []);
+    const lo = lawObj || (app.currentLaw && app.currentLaw.id === lawId ? app.currentLaw : null);
+    const baseRefs = laborRefs(lawId, art, lo);
+    const refs = Engine.augmentRefs ? Engine.augmentRefs(art.c, baseRefs, refsCtxFor(lawId, art, lawObj)) : baseRefs;
     return Engine.renderArticleBodyHTML(art.c, refs, highlights, showParaNums);
   }
 
@@ -1812,9 +1900,7 @@
     const customLinks = Storage.getCustomLinksFor(key);
     const title = getDisplayTitle(lawId, art.id, art.ti);
 
-    const outCount = (art.r ? art.r.length : 0);
-    const inCount = (art.b ? art.b.length : 0);
-    const totalLinks = outCount + inCount + customLinks.length;
+    const totalLinks = laborLinkCount(lawId, art, app.currentLaw, customLinks.length);
     const hlMemos = highlights.filter((h) => h.note && h.note.trim());
     const hasHist = Boolean(art.hc && (art.hr || art.ho));
     const isHistOpen = app.expandedHistory.has(key);
@@ -2004,7 +2090,8 @@
       syncLocationHash(app.currentVirtualId || law.id, artId, location.hash ? 'push' : 'replace');
       // L5：同法跳條後右欄本條資料與左欄索引跟隨新條文（報告4/5）
       const tk = `${law.id}:${artId}`;
-      if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey !== tk) {
+      if (app.drawerOpen && (app.drawerTab === 'article'
+        || (IS_LABOR && ['links', 'note'].includes(app.drawerTab))) && app.sideKey !== tk) {
         app.sideKey = tk; app.sideView = 'home'; app.activeInspectorKey = tk;
         app.sideCentralKey = tk; app.sideReturn = { key: tk, view: 'home' };
         renderDrawer();
@@ -2014,15 +2101,20 @@
       // 單次捲動會衝過目標條文（直達連結尤其明顯）。先瞬間定位，
       // 再於版面沉降後校正數次；使用者自行捲動即取消校正。
       const align = () => {
-        const cr = card.getBoundingClientRect(), sr = elReadingScroll.getBoundingClientRect();
+        // L13 勞動版：卡片可能已被重繪替換，每次重新查詢目標卡
+        const target = IS_LABOR
+          ? (elReadingContainer.querySelector(`.article-card[data-art-id="${artId}"]`) || card)
+          : card;
+        const cr = target.getBoundingClientRect(), sr = elReadingScroll.getBoundingClientRect();
         elReadingScroll.scrollTop += cr.top - sr.top - 12;
       };
       align();
+      if (IS_LABOR) requestAnimationFrame(() => { align(); requestAnimationFrame(align); });
       let cancelled = false;
       const cancel = () => { cancelled = true; };
       elReadingScroll.addEventListener('wheel', cancel, { once: true, passive: true });
       elReadingScroll.addEventListener('touchmove', cancel, { once: true, passive: true });
-      [100, 300, 700, 1200].forEach((ms) => setTimeout(() => {
+      (IS_LABOR ? [50, 150, 350, 700, 1200, 2000] : [100, 300, 700, 1200]).forEach((ms) => setTimeout(() => {
         if (!cancelled && card.isConnected && app.currentArtId === artId) align();
       }, ms));
       card.classList.remove('flash-focus');
@@ -2453,6 +2545,28 @@
     el.addEventListener('focus', fill);
     el.addEventListener('pointerdown', fill);
   }
+  // L13 勞動版法條對照：法規下拉前加打字篩選框（900 項免捲找）
+  function armCompareFilter() {
+    if (!IS_LABOR) return;
+    const sel = $('compareLawSelect');
+    if (!sel || $('compareLawFilter')) return;
+    const inp = document.createElement('input');
+    inp.type = 'search'; inp.id = 'compareLawFilter'; inp.className = 'text-input';
+    inp.placeholder = '打字篩法規'; inp.setAttribute('aria-label', '篩選對照法規');
+    inp.style.cssText = 'flex:0 1 130px;min-width:96px;';
+    sel.parentNode.insertBefore(inp, sel);
+    inp.addEventListener('input', () => {
+      const q = inp.value.trim();
+      const cur = sel.value;
+      const list = app.catalog.filter((l) => !q || l.name.includes(q)
+        || (l.shorts || []).some((x) => x.includes(q)));
+      const opt = (l) => `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`;
+      sel.innerHTML = `<optgroup label="勞動法規">${list.filter((l) => app.laborSet.has(l.id)).map(opt).join('')}</optgroup>`
+        + `<optgroup label="其他法規">${list.filter((l) => !app.laborSet.has(l.id)).map(opt).join('')}</optgroup>`;
+      if (list.some((l) => l.id === cur)) sel.value = cur;
+      else if (list.length) sel.value = list[0].id;
+    });
+  }
 
   async function renderDrawer() {
     document.querySelectorAll('.drawer-tab').forEach((b) =>
@@ -2575,7 +2689,7 @@
           .map((v) => allEntries.find((e) => e.view === v)).filter(Boolean)
       : allEntries.filter((e) => e.view !== 'penalty');
     const note = Storage.getNote(key);
-    const linksN = (art.r ? art.r.length : 0) + (art.b ? art.b.length : 0) + Storage.getCustomLinksFor(key).length;
+    const linksN = laborLinkCount(lawId, art, law, Storage.getCustomLinksFor(key).length);
     elDrawerBody.innerHTML = head + `
       ${app.sideReturn && app.sideReturn.key !== key ? '<div class="side-back-row"><button class="btn-secondary side-back" data-side-back="return">← 返回本條資料</button></div>' : ''}
       <div class="side-entries">
@@ -2649,7 +2763,7 @@
           showToast(`${targetLaw.name} 查無第 ${rawA} 條`);
         }
       };
-      armLazyLawSelect('compareLawSelect');
+      armLazyLawSelect('compareLawSelect'); armCompareFilter();
       $('btnCompareGo').addEventListener('click', jumpCompare);
       $('compareArtInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpCompare(); });
       return;
@@ -2727,7 +2841,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn-secondary" id="btnPeekArticleData">📂 本條資料</button>
           <button class="btn-secondary" id="btnPeekEditNote">📝 註解</button>
-          <button class="btn-secondary" id="btnPeekShowLinks">🔗 關聯 (${(art.r ? art.r.length : 0) + (art.b ? art.b.length : 0) + customLinks.length})</button>
+          <button class="btn-secondary" id="btnPeekShowLinks">🔗 關聯 (${laborLinkCount(lawId, art, law, customLinks.length)})</button>
           ${art.hc ? `<button class="btn-secondary" id="btnPeekShowHist">📜 修法理由（${art.hc}）</button>` : ''}
         </div>
       `;
@@ -2746,7 +2860,7 @@
         }
       };
 
-      armLazyLawSelect('compareLawSelect');
+      armLazyLawSelect('compareLawSelect'); armCompareFilter();
       $('compareLawSelect').addEventListener('change', async () => {
         const lid = $('compareLawSelect').value;
         const targetLaw = await Engine.loadLaw(lid);
@@ -2850,7 +2964,7 @@
       <textarea id="drawerNoteArea" class="text-area" placeholder="寫下您對本條的筆記、考點、實務字號或比較條文...">${Engine.escapeHTML(note ? note.content : '')}</textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
         <span style="font-size:12px;color:var(--text-muted);" id="noteSaveStatus">自動儲存或按按鈕儲存</span>
-        <button class="btn-primary" id="btnSaveDrawerNote">儲存註解</button>
+        <span style="display:flex;gap:6px;">${IS_LABOR && note ? '<button class="btn-secondary" id="btnDeleteDrawerNote" style="color:var(--danger);">刪除筆記</button>' : ''}<button class="btn-primary" id="btnSaveDrawerNote">儲存註解</button></span>
       </div>
 
       <div class="section-heading"><span>插入</span></div>
@@ -2917,6 +3031,15 @@
     });
 
     $('btnSaveDrawerNote').addEventListener('click', () => saveNoteNow(false));
+    $('btnDeleteDrawerNote')?.addEventListener('click', () => {
+      if (!confirm('刪除本條筆記？')) return;
+      clearTimeout(autoTimer);
+      area.value = '';
+      Storage.setNote(key, '', selectedColor);
+      rerenderArticleCard(lawId, artId);
+      renderNoteTab();
+      showToast('已刪除筆記');
+    });
     $('btnNoteRecord')?.addEventListener('click', (e) => { if (window.SixLawsExpand?.toggleRecord) window.SixLawsExpand.toggleRecord(key, e.currentTarget); else showToast('錄音模組未載入'); });
     $('btnNoteCopy')?.addEventListener('click', () => Engine.copyTextSafe(area.value || '').then((ok) => showToast(ok ? '已複製筆記' : '複製失敗')));
     let autoTimer = null;
@@ -2966,7 +3089,7 @@
     // Deduplicate outgoing auto-refs
     const outSeen = new Set();
     const outRefs = [];
-    for (const r of (art.r || [])) {
+    for (const r of laborRefs(lawId, art, law)) {
       const k = `${r[2]}:${r[3]}`;
       if (!outSeen.has(k)) {
         outSeen.add(k);
@@ -3116,7 +3239,7 @@
         <div class="search-group-title">⚡ 條號速跳</div>
         <button class="search-item" data-search-go="${sh.lawId}:${sh.artId}">
           <div class="search-item-head">
-            <span class="search-item-law">${Engine.escapeHTML(sh.lawName)} ${Engine.escapeHTML(artLabelText(sh.artId))}</span>
+            <span class="search-item-law">${Engine.escapeHTML(sh.lawName)} ${Engine.escapeHTML(artLabelText(sh.artId, sh.lawId))}</span>
             ${ti ? `<span class="search-item-title">【${Engine.escapeHTML(ti)}】</span>` : ''}
           </div>
           <div class="search-item-snippet">按 Enter 或點擊立即跳轉</div>
@@ -3128,7 +3251,7 @@
         <div class="search-group-title">⚡ 本法條號</div>
         <button class="search-item" data-search-go="${app.currentLaw.id}:${q}">
           <div class="search-item-head">
-            <span class="search-item-law">${Engine.escapeHTML(app.currentLaw.name)} ${Engine.escapeHTML(artLabelText(q))}</span>
+            <span class="search-item-law">${Engine.escapeHTML(app.currentLaw.name)} ${Engine.escapeHTML(artLabelText(q, app.currentLaw.id))}</span>
             ${ti ? `<span class="search-item-title">【${Engine.escapeHTML(ti)}】</span>` : ''}
           </div>
         </button>
@@ -3147,7 +3270,7 @@
           const tm = Study.TYPE_META[r[1]] || {};
           return `<button class="search-item" data-search-go="${r[2]}:${r[3]}" data-search-study="${r[1] === 'G' ? 'grand' : r[1] === 'J' ? 'book' : 'rulings'}" data-search-ruling="${Engine.escapeHTML(r[0])}">
             <div class="search-item-head"><span class="search-item-law">${Engine.escapeHTML(r[0])}</span><span class="rbadge ${tm.cls || ''}">${tm.short || ''}</span></div>
-            <div class="search-item-snippet">${Engine.escapeHTML(law ? law.name : r[2])} ${Engine.escapeHTML(artLabelText(r[3]))}${r[4] ? '｜' + Engine.escapeHTML(r[4]) : ''}</div></button>`;
+            <div class="search-item-snippet">${Engine.escapeHTML(law ? law.name : r[2])} ${Engine.escapeHTML(artLabelText(r[3], r[2]))}${r[4] ? '｜' + Engine.escapeHTML(r[4]) : ''}</div></button>`;
         }).join('') : '';
       });
     }
@@ -3187,7 +3310,7 @@
           return `
             <button class="search-item" data-search-go="${lid}:${aid}">
               <div class="search-item-head">
-                <span class="search-item-law">${Engine.highlightQueryHTML(ln, parsedQ.includes)} ${Engine.escapeHTML(artLabelText(aid))}</span>
+                <span class="search-item-law">${Engine.highlightQueryHTML(ln, parsedQ.includes)} ${Engine.escapeHTML(artLabelText(aid, lid))}</span>
                 ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
               </div>
             </button>
@@ -3214,7 +3337,7 @@
           sections.push(`<div class="search-group-title">📄 《${Engine.escapeHTML(app.currentLaw.name)}》全文檢索${isMulti ? '（多關鍵字）' : ''}</div>` + curHits.map(([aid, ti, snip]) => `
             <button class="search-item" data-search-go="${app.currentLaw.id}:${aid}">
               <div class="search-item-head">
-                <span class="search-item-law">${Engine.escapeHTML(artLabelText(aid))}</span>
+                <span class="search-item-law">${Engine.escapeHTML(artLabelText(aid, app.currentLaw.id))}</span>
                 ${ti ? `<span class="search-item-title">【${Engine.highlightQueryHTML(ti, parsedQ.includes)}】</span>` : ''}
               </div>
               <div class="search-item-snippet">${Engine.highlightQueryHTML(snip, parsedQ.includes)}</div>
@@ -3626,6 +3749,9 @@
     });
     elOmniSearch.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
+        // L13 勞動版：Enter 前先同步刷新下拉，避免點到前一次搜尋的舊結果
+        // （網址短暫跳前次結果）；打完字立刻 Enter 也直接跳第一列。
+        if (IS_LABOR) { clearTimeout(searchTimer); renderOmniSearch(elOmniSearch.value); }
         const first = elSearchDropdown.querySelector('.search-item');
         if (first) first.click();
       } else if (e.key === 'Escape') {
@@ -3687,6 +3813,11 @@
         hideEditHighlightPopover();
         $('insertMenu').classList.remove('open');
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+        if (IS_LABOR) {
+          // L13：顯示選單與勞動強化面板（判決關鍵字等）可用 Esc 收起
+          const dd = $('ddDisplay'); if (dd) dd.removeAttribute('open');
+          document.querySelectorAll('.labor-l2-backdrop').forEach((m) => m.remove());
+        }
       }
     });
 
@@ -4141,7 +4272,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L12（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L13（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');
@@ -4326,13 +4457,38 @@
     });
 
     let resizeAnchor = null, resizeTimer = null;
+    // L13 勞動版旋轉/改尺寸跑位：平時記錄中央條文與其頂端偏移，
+    // resize 後還原同一偏移（原作法每次對齊頂端+12 且錨點可能差一條，逐次往前退）。
+    let laborAnchor = null, laborAnchorTick = false;
+    if (IS_LABOR) {
+      elReadingScroll.addEventListener('scroll', () => {
+        if (laborAnchorTick) return;
+        laborAnchorTick = true;
+        requestAnimationFrame(() => {
+          laborAnchorTick = false;
+          const key = centralArticleKey();
+          const card = key && elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
+          if (card) laborAnchor = { key, delta: card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top };
+        });
+      }, { passive: true });
+    }
     window.addEventListener('resize', () => {
       updateBackdrop();
       if (!resizeAnchor) resizeAnchor = centralArticleKey();
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        const card = resizeAnchor && elReadingContainer.querySelector(`.article-card[data-art-key="${resizeAnchor}"]`);
-        if (card) elReadingScroll.scrollTop += card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top - 12;
+        if (IS_LABOR && laborAnchor) {
+          const restore = () => {
+            const card = elReadingContainer.querySelector(`.article-card[data-art-key="${laborAnchor.key}"]`);
+            if (card) elReadingScroll.scrollTop +=
+              (card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top) - laborAnchor.delta;
+          };
+          restore();
+          [120, 350].forEach((ms) => setTimeout(restore, ms));
+        } else {
+          const card = resizeAnchor && elReadingContainer.querySelector(`.article-card[data-art-key="${resizeAnchor}"]`);
+          if (card) elReadingScroll.scrollTop += card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top - 12;
+        }
         resizeAnchor = null;
       }, 180);
     });
@@ -4835,7 +4991,8 @@
         .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
       // L11：法規命令與行政規則（要點／須知／指導原則等）分層標示；廢止／停用標狀態
       const isAdminRule = (l) => /(要點|須知|指導原則|注意事項|作業規定|處理原則)$/.test(l.name);
-      const regCard = (l) => `<button class="study-card" data-open-law="${esc(l.id)}"><div class="study-card-head"><span>${esc(l.name)}${laborLawStatusTag(l)}</span><span class="index-count">${l.activeCount || ''}條</span></div></button>`;
+      // L13：每張卡標層級（行政規則／法規命令）；行政規則以「點」計
+      const regCard = (l) => `<button class="study-card" data-open-law="${esc(l.id)}"><div class="study-card-head"><span>${esc(l.name)}${laborLawStatusTag(l)}<span class="labor-l2-tag">${isAdminRule(l) ? '行政規則' : '法規命令'}</span></span><span class="index-count">${l.activeCount || ''}${isAdminRule(l) ? '點' : '條'}</span></div></button>`;
       const orders = regs.filter((l) => !isAdminRule(l));
       const rules = regs.filter(isAdminRule);
       elSidebarBody.innerHTML = `<div class="index-head"><div class="index-title">行政｜命令</div>${subTabs}

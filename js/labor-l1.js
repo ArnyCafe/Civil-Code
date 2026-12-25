@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L12（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L13（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -317,7 +317,7 @@
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L12（2026-12-25）'
+    version: 'L13（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -549,14 +549,14 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L12（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L13（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
       '勞動法規' + (set && set.size ? ' ' + set.size + ' 部' : '') + '，與大六法共用同一份資料。' +
       'L4 新增「問答」分頁（勞動部常見問答 300 則）；L5 依功能測試報告修勞動範圍問題：' +
       '裁罰・期限逐條、朗讀清單改勞動範圍、判決關鍵字去重、問題意識與筆記只列勞動範圍、' +
       '函釋索引顯示法規名稱、提示文字改勞動法舉例；L6 加回「考題」分頁（律師二試選試勞動社會法），與問答分開；' +
-      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題；L11 依試用報告修正：考題 39 題掛載覆寫與條文考題入口、行政分頁函釋全掛載與誤掛覆寫、命令分層與廢止停用未施行標示、組織法統一歸組、補充題法條誤解析清除、查詢提示與本法跳條一致；L12 目錄分頁各章節標示起迄條號；iPad 分割畫面窄寬版面收斂、側欄可開；觸控螢光筆改選取穩定後確認上色；手繪 Retina、增量繪製與草稿自動暫存，條文底圖截斷提示；輸入框 16px、長按按鈕顯示說明。</div></div></div>';
+      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題；L11 依試用報告修正：考題 39 題掛載覆寫與條文考題入口、行政分頁函釋全掛載與誤掛覆寫、命令分層與廢止停用未施行標示、組織法統一歸組、補充題法條誤解析清除、查詢提示與本法跳條一致；L12 目錄分頁各章節標示起迄條號；iPad 分割畫面窄寬版面收斂、側欄可開；觸控螢光筆改選取穩定後確認上色；手繪 Retina、增量繪製與草稿自動暫存，條文底圖截斷提示；輸入框 16px、長按按鈕顯示說明；L13 綜合報告修正：引用連結（子法授權條、本法指母法、前條不指未施行）、釋字開關、函釋誤掛移除、互連數字一致、行政規則層級標示、速查 Enter 與旋轉定位、筆記刪除、對照篩選、右欄跟隨。</div></div></div>';
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       if (e.target === m || e.target.closest('.labor-l2-x')) m.remove();
@@ -621,7 +621,7 @@
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L12</button>' +
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L13</button>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);
@@ -761,6 +761,35 @@
     }, true);
   }
 
+  // L13 勞動版 OCR 殘字呈現修正（共享書載/勞裁資料本體列轉交蔥蔥）：
+  // 紀年3月1日→88年3月1日、坂金/圾金→獎金、日期H→日、必頇→必須、頇→須（顢頇為正字不改）；
+  // 台南地院一O五南勞簡五五查無官方連結，標「未能尋獲判決」不拼湊。
+  function fixLaborText(root) {
+    if (!root || !document.createTreeWalker) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentNode;
+        if (!p || /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(p.nodeName)) return NodeFilter.FILTER_REJECT;
+        return /紀年3月1日|坂金|圾金|必頇|頇|南勞簡五五|年\d+月\d+H/.test(n.nodeValue)
+          ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var t = node.nodeValue, o = t;
+      t = t.replace(/紀年3月1日/g, '88年3月1日')
+        .replace(/坂金/g, '獎金').replace(/圾金/g, '獎金')
+        .replace(/(年\d+月\d+)H/g, '$1日')
+        .replace(/必頇/g, '必須')
+        .replace(/(?<!顢)頇/g, '須');
+      if (/台南地院一O五南勞簡五五/.test(t) && !/未能尋獲判決/.test(t)) {
+        t = t.replace(/台南地院一O五南勞簡五五/g, '台南地院一O五南勞簡五五（未能尋獲判決）');
+      }
+      if (t !== o) node.nodeValue = t;
+    });
+  }
+
   function boot() {
     installLongPressTips();
     injectUI();
@@ -791,10 +820,21 @@
     }
     injectPlain(document);
     injectArticleProblems(document);
+    fixLaborText(document.body);
     var rc = document.getElementById('readingContainer');
     if (rc && window.MutationObserver) {
-      new MutationObserver(function () { injectPlain(rc); injectArticleProblems(rc); })
+      new MutationObserver(function () { injectPlain(rc); injectArticleProblems(rc); fixLaborText(rc); })
         .observe(rc, { childList: true, subtree: false });
+    }
+    var drawer = document.getElementById('drawerBody');
+    if (drawer && window.MutationObserver) {
+      new MutationObserver(function () { fixLaborText(drawer); })
+        .observe(drawer, { childList: true, subtree: true });
+    }
+    var sidebar = document.getElementById('sidebarBody');
+    if (sidebar && window.MutationObserver) {
+      new MutationObserver(function () { fixLaborText(sidebar); })
+        .observe(sidebar, { childList: true, subtree: true });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
