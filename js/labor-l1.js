@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L13（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L14（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -317,7 +317,7 @@
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L13（2026-12-25）'
+    version: 'L14（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -339,7 +339,7 @@
   }
 
   // L10「勞動問題」分頁：單獨分頁可查詢，點題展開答案，答案內法條 chips 跳條文
-  var problemState = { kw: '', group: '', openId: null, editingId: null, openGroups: {} };
+  var problemState = { kw: '', group: '', openId: null, editingId: null, openGroups: {}, artFilter: null };
   function injectProblemCSS() {
     if (document.getElementById('labor-problems-css')) return;
     var st = document.createElement('style');
@@ -378,12 +378,12 @@
     var practicalCount = PROBLEMS.filter(function (p) { return p.section === 'practical'; }).length;
     var supplementCount = PROBLEMS.length - practicalCount;
     body.innerHTML =
-      '<div class="labor-problems-head">勞動法問題（' + PROBLEMS.length + ' 題）' +
-      '<span>實務問題 ' + practicalCount + ' 題' +
-      (supplementCount ? '＋補充題庫 ' + supplementCount + ' 題' : '（補充題庫載入中…）') +
-      '；點問題展開答案，答案下方法條可點跳條文，條文旁亦可連回問題</span></div>' +
-      '<div class="labor-problems-note">答案為通說或一般說法，Arny 審查中，不代表其見解；' +
-      '使用者可修改自己的答案版本（只存本機，不上傳伺服器）。分類預設收合，點分類展開；搜尋跨分類顯示。</div>' +
+      '<div class="labor-problems-head">勞動法問題（' + PROBLEMS.length + ' 題）</div>' +
+      '<div class="labor-problems-note">答案為通說或一般說法，Arny 審查中，可自改。</div>' +
+      (problemState.artFilter
+        ? '<div class="labor-problems-note">本條問題：' + esc(problemState.artFilter.label) +
+          ' <button type="button" class="labor-problem-tool" data-problem-clear-art>顯示全部</button></div>'
+        : '') +
       '<input type="search" class="labor-problems-q" placeholder="🔎 查問題／答案／法條：加班、資遣、勞動基準法第24條…" aria-label="搜尋勞動法問題">' +
       '<div class="labor-problems-filters"><select class="labor-problems-group-sel" aria-label="依分類篩選">' +
       '<option value="">全部分類</option>' + problemGroups().map(function (g) {
@@ -397,6 +397,9 @@
     var countEl = body.querySelector('.labor-problems-count');
     input.value = problemState.kw; sel.value = problemState.group;
     function matches(p, kw) {
+      if (problemState.artFilter && !p.refs.some(function (r) {
+        return r.law === problemState.artFilter.law && r.art === problemState.artFilter.art;
+      })) return false;
       if (problemState.group && p.group !== problemState.group) return false;
       if (!kw) return true;
       var custom = customAnswer(p.id);
@@ -477,6 +480,10 @@
         if (el) el.scrollIntoView({ block: 'center' });
       }
     }
+    var clearArt = body.querySelector('[data-problem-clear-art]');
+    if (clearArt) clearArt.addEventListener('click', function () {
+      problemState.artFilter = null; renderProblemsSidebar(body, null);
+    });
     input.addEventListener('input', function () { problemState.kw = input.value; render(false); });
     sel.addEventListener('change', function () { problemState.group = sel.value; render(false); });
     list.addEventListener('click', function (e) {
@@ -549,14 +556,12 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L13（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L14（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
-      '勞動法規' + (set && set.size ? ' ' + set.size + ' 部' : '') + '，與大六法共用同一份資料。' +
-      'L4 新增「問答」分頁（勞動部常見問答 300 則）；L5 依功能測試報告修勞動範圍問題：' +
-      '裁罰・期限逐條、朗讀清單改勞動範圍、判決關鍵字去重、問題意識與筆記只列勞動範圍、' +
-      '函釋索引顯示法規名稱、提示文字改勞動法舉例；L6 加回「考題」分頁（律師二試選試勞動社會法），與問答分開；' +
-      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位，不在勞動清單的母法不作分組標題；L9 左欄分頁：法典、目錄、問題、問答、考題、司法（判決、憲釋、大法庭、裁決）、行政（函釋、命令）、筆記；條文旁按鈕回復原列，不加司法／行政標籤；L10 勞動法問題系統：「勞動問題」單獨分頁可搜尋與分類篩選，實務問題 42 題＋補充題庫 100 題共 142 題逐題答案（通說或一般說法，Arny 審查中，不代表其見解；使用者可自改存本機），點題展開、答案法條連回條文，條文旁「本條解決的問題」連回並展開該題；L11 依試用報告修正：考題 39 題掛載覆寫與條文考題入口、行政分頁函釋全掛載與誤掛覆寫、命令分層與廢止停用未施行標示、組織法統一歸組、補充題法條誤解析清除、查詢提示與本法跳條一致；L12 目錄分頁各章節標示起迄條號；iPad 分割畫面窄寬版面收斂、側欄可開；觸控螢光筆改選取穩定後確認上色；手繪 Retina、增量繪製與草稿自動暫存，條文底圖截斷提示；輸入框 16px、長按按鈕顯示說明；L13 綜合報告修正：引用連結（子法授權條、本法指母法、前條不指未施行）、釋字開關、函釋誤掛移除、互連數字一致、行政規則層級標示、速查 Enter 與旋轉定位、筆記刪除、對照篩選、右欄跟隨。</div></div></div>';
+      'L14：問題、考題移出條文，條文旁入口點開左欄顯示；顯示選單全選／全不選；說明精簡。' +
+      'L13 綜合報告修正；L12 目錄起迄與 iPad 版面；L11 試用報告修正；' +
+      'L10 勞動問題 142 題；L9 司法／行政分頁；L7 七分類；L6 考題分頁；L4 問答 300 則。</div></div></div>';
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       if (e.target === m || e.target.closest('.labor-l2-x')) m.remove();
@@ -594,10 +599,7 @@
         var b = doc.createElement('div');
         b.id = 'laborGuideBanner';
         b.style.cssText = 'background:#14532d;color:#fff;padding:14px 18px;font-size:15px;line-height:1.7';
-        b.innerHTML = '<b>勞動六法導讀</b>：左欄「勞動問題」142 題（實務 42＋補充 100）可搜尋、點題展開答案、法條連回條文；「問答」為勞動部常見問答 300 則，' +
-          '可搜尋、分類篩選、展開官方答案。條文按鈕依實務順序：函釋→子法→判決／裁決→裁罰・期限→沿革・理由。' +
-          '上方「強化」列有筆記總覽、問題意識、名詞解釋、判決關鍵字、函釋索引。' +
-          '以下為四版共用說明，勞動六法考題只收勞動社會法一科，且沒有背誦與星級入口，相關段落可略過。';
+        b.innerHTML = '<b>勞動六法導讀</b>：左欄分頁查勞動問題、問答、考題、司法、行政；條文旁入口點開左欄顯示。以下為共用說明。';
         doc.body.insertBefore(b, doc.body.firstChild);
       } catch (_) {}
     });
@@ -621,7 +623,7 @@
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L13</button>' +
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L14</button>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);
@@ -693,7 +695,7 @@
     });
   }
 
-  // 條文反向連結：本條能解決的問題列在條文卡片上，點選回「問題」分頁定位
+  // L14：問題不列在條文內，條文旁只留入口鈕，點開左欄「勞動問題」只列本條
   function injectArticleProblems(root) {
     (root || document).querySelectorAll('.article-card[data-art-key]').forEach(function (card) {
       if (card.querySelector('.labor-article-problems')) return;
@@ -702,24 +704,17 @@
       if (!items.length) return;
       var box = document.createElement('div');
       box.className = 'labor-article-problems';
-      var practical = items.filter(function (p) { return p.section === 'practical'; });
-      var supplement = items.filter(function (p) { return p.section === 'supplement'; });
-      function apGroup(label, arr) {
-        if (!arr.length) return '';
-        return '<span class="labor-ap-group">' + esc(label) + '（' + arr.length + '）</span>' +
-          arr.map(function (p) {
-            return '<button type="button" data-problem-link="' + esc(p.id) + '">' +
-              (p.section === 'supplement' ? esc(p.label) + '｜' : '') + esc(p.q) + '</button>';
-          }).join('');
-      }
-      var inner = apGroup('實務問題', practical) + apGroup('補充題庫', supplement);
-      // 掛題多時收合，避免條文卡片爆長
-      box.innerHTML = items.length > 6
-        ? '<details><summary>本條解決的問題（' + items.length + ' 題，點開）</summary>' + inner + '</details>'
-        : '<span class="labor-article-problems-head">本條解決的問題（' + items.length + '）</span>' + inner;
+      box.innerHTML = '<button type="button" class="labor-entry-btn" data-problem-entry>' +
+        '💡 勞動問題 ' + items.length + ' 題</button>';
       box.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-problem-link]');
-        if (b) openProblemsTab(b.dataset.problemLink);
+        if (!e.target.closest('[data-problem-entry]')) return;
+        var lawName = (items[0].refs.find(function (r) {
+          return r.law === parts[0] && r.art === parts[1];
+        }) || {}).lawName || parts[0];
+        problemState.artFilter = { law: parts[0], art: parts[1],
+          label: lawName + '第 ' + parts[1] + ' 條' };
+        problemState.kw = ''; problemState.group = ''; problemState.openId = null;
+        openProblemsTab(null);
       });
       var body = card.querySelector('.article-body');
       if (body) card.insertBefore(box, body);

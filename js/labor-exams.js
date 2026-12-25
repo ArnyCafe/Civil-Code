@@ -243,7 +243,7 @@
           "labor_ins:63"
       ]
   };
-  var state = { items: null, loading: false, error: null, kw: '', year: '', type: '', law: '', openId: null };
+  var state = { items: null, loading: false, error: null, kw: '', year: '', type: '', law: '', openId: null, artFilter: null };
   var lawNames = {};
 
   function esc(s) {
@@ -367,7 +367,10 @@
   function filtered() {
     var kw = state.kw.replace(/\s/g, '').toLowerCase();
     return state.items.filter(function (it) {
-      return (!state.year || String(it.roc) === state.year) &&
+      return (!state.artFilter || it.refs.some(function (r) {
+          return r.law === state.artFilter.law && r.art === state.artFilter.art;
+        })) &&
+        (!state.year || String(it.roc) === state.year) &&
         (!state.type || it.type === state.type) &&
         (!state.law || it.refs.some(function (r) { return r.law === state.law; })) &&
         (!kw || it._text.indexOf(kw) >= 0);
@@ -444,10 +447,11 @@
     var essay = items.filter(function (it) { return it.type === '申論'; }).length;
     var choice = items.length - essay;
     body.innerHTML =
-      '<div class="labor-exams-head">勞動社會法考題（' + items.length + ' 題）' +
-      '<span>律師考試第二試選試科目「勞動社會法」，民國 ' + years[years.length - 1] + '–' + years[0] +
-      ' 年，申論 ' + essay + ' 題' + (choice ? '、選擇 ' + choice + ' 題' : '') +
-      '。與「問答」分開：問答是勞動部官方答覆，考題是國考實例題。</span></div>' +
+      '<div class="labor-exams-head">勞動社會法考題（' + items.length + ' 題）</div>' +
+      (state.artFilter
+        ? '<div class="labor-exams-head"><span>本條考題：' + esc(state.artFilter.label) +
+          ' <button type="button" class="labor-exams-retry" data-exam-clear-art>顯示全部</button></span></div>'
+        : '') +
       '<input class="labor-exams-q" type="search" placeholder="搜尋題目關鍵字" aria-label="搜尋考題">' +
       '<div class="labor-exams-filters">' +
       '<select class="labor-exams-year" aria-label="年份"><option value="">全部年份</option>' +
@@ -483,6 +487,10 @@
       });
       list.innerHTML = html;
     }
+    var clearArt = body.querySelector('[data-exam-clear-art]');
+    if (clearArt) clearArt.addEventListener('click', function () {
+      state.artFilter = null; renderSidebar(body);
+    });
     input.addEventListener('input', function () { state.kw = input.value; renderList(); });
     body.querySelector('.labor-exams-year').addEventListener('change', function () {
       state.year = this.value; renderList();
@@ -518,7 +526,7 @@
   }
   function openExam(key) {
     state.openId = key;
-    state.kw = ''; state.year = ''; state.type = ''; state.law = '';
+    state.kw = ''; state.year = ''; state.type = ''; state.law = ''; state.artFilter = null;
     var tab = document.querySelector('[data-stab="labor-exams"]');
     if (tab) tab.click();
     var body = document.getElementById('sidebarBody');
@@ -537,14 +545,19 @@
       if (!items.length) return;
       var box = document.createElement('div');
       box.className = 'labor-article-exams';
-      box.innerHTML = '<span class="labor-article-exams-head">📝 本條考題（勞動社會法 ' + items.length + ' 題）</span>' +
-        items.map(function (it) {
-          return '<button type="button" data-exam-link="' + esc(it.key) + '">' +
-            esc(it.roc + ' 年第 ' + it.n + ' 題｜' + firstLine(it.q)) + '</button>';
-        }).join('');
+      box.innerHTML = '<button type="button" class="labor-entry-btn" data-exam-entry>' +
+        '📝 考題 ' + items.length + ' 題</button>';
       box.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-exam-link]');
-        if (b) openExam(b.dataset.examLink);
+        if (!e.target.closest('[data-exam-entry]')) return;
+        state.artFilter = { law: parts[0], art: parts[1],
+          label: (lawNames[parts[0]] || parts[0]) + '第 ' + parts[1] + ' 條' };
+        state.kw = ''; state.year = ''; state.type = ''; state.law = ''; state.openId = null;
+        var tab = document.querySelector('[data-stab="labor-exams"]');
+        if (tab) tab.click();
+        var sb = document.getElementById('sidebar');
+        if (sb) sb.classList.remove('collapsed');
+        var body = document.getElementById('sidebarBody');
+        if (body) renderSidebar(body);
       });
       var body = card.querySelector('.article-body');
       if (body) card.insertBefore(box, body);
@@ -558,8 +571,9 @@
     injectCSS();
     var st = document.createElement('style');
     st.textContent =
-      '.labor-article-exams{margin:6px 0;padding:7px 10px;border:1px dashed var(--border,#cbbfa5);border-radius:8px}' +
+      '.labor-article-exams{margin:6px 0 8px}' +
       '.labor-article-exams-head{display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:4px}' +
+      '.labor-entry-btn{border:1px solid var(--border,#cbbfa5);background:none;color:var(--accent);border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer}' +
       '.labor-article-exams button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--accent);' +
       'cursor:pointer;font-size:13px;line-height:1.55;padding:2px 0}';
     document.head.appendChild(st);

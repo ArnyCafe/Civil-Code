@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="勞動六法 L13（2026-12-25）">
+  <meta name="app-build" content="勞動六法 L14（2026-12-25）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <base href="../">
@@ -50,10 +50,16 @@
       <details class="dd" id="ddDisplay">
                   <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
                   <div class="dd-menu right">
+                  <button class="toggle-pill" id="btnDisplayAll" title="顯示選單全部開啟">全選</button>
+                  <button class="toggle-pill" id="btnDisplayNone" title="顯示選單全部關閉">全不選</button>
                   <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
                   <button class="toggle-pill active" id="btnToggleDeleted" title="勾選＝顯示已刪除條文">顯示刪除條文</button>
                   <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
-                  <button class="toggle-pill active" id="btnToggleStudy" data-chip-toggle="rulings" title="顯示或隱藏憲釋晶片（釋字＋憲法法庭）">⚖️ 釋字</button>
+                  <button class="toggle-pill active" data-chip-toggle="book" title="顯示或隱藏條文旁📕 判決晶片">📕 判決</button>
+                  <button class="toggle-pill active" id="btnToggleStudy" data-chip-toggle="rulings" title="顯示或隱藏憲釋晶片（釋字＋憲法法庭）">⚖️ 憲釋</button>
+                  <button class="toggle-pill active" data-chip-toggle="grand" title="顯示或隱藏條文旁🔨 大法庭晶片">🔨 大法庭</button>
+                  <button class="toggle-pill active" data-chip-toggle="interp" title="顯示或隱藏條文旁📩 函釋晶片">📩 函釋</button>
+                  <button class="toggle-pill active" data-chip-toggle="foreign" title="顯示或隱藏條文旁🌐 比較晶片">🌐 比較</button>
                   </div>
                 </details>
       <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
