@@ -120,7 +120,7 @@
   const elToast = $('toast');
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg) { window.__toast = showToast;
     elToast.textContent = msg;
     elToast.classList.add('show');
     clearTimeout(toastTimer);
@@ -943,6 +943,7 @@
       }
     }
 
+    for (const k of Object.keys(noHlMap())) keys.add(k);
     // 筆記只顯示目前這部法的紀錄
     const curLawId = app.currentLaw && app.currentLaw.id;
     if (curLawId) {
@@ -1151,6 +1152,12 @@
       }
 
       rebuildFilteredItemsAndRender(targetArtId, targetIdx);
+      if (targetArtId && app.drawerOpen && app.drawerTab === 'article') {
+        app.sideKey = `${baseId}:${targetArtId}`;
+        app.activeInspectorKey = app.sideKey;
+        app.sideCentralKey = app.sideKey;
+        renderDrawer();
+      }
 
       // Reflect location in the URL. Same-law re-renders without a target
       // (settings toggles etc.) keep the current hash; the first load
@@ -1410,7 +1417,7 @@
     if (app.renderedCount < items.length) {
       const moreBar = document.createElement('div');
       moreBar.className = 'load-more-bar';
-      moreBar.innerHTML = `<button class="btn-secondary" id="btnLoadMore">載入更多條文（已顯示 ${app.renderedCount} / ${items.length}）</button>`;
+      moreBar.innerHTML = `<button class="btn-secondary" id="btnLoadMore">載入更多條文（已顯示 ${app.renderedCount} / 共 ${items.length} 條，含刪除條文）</button>`;
       moreBar.querySelector('button').addEventListener('click', () => {
         appendLawItems(app.renderedCount + CHUNK_SIZE);
       });
@@ -4213,7 +4220,7 @@
         if (cur) Storage.updateIn('userIssues', key, id, { text: v1.trim(), answer: v2.trim() });
         else Storage.addTo('userIssues', key, { text: v1.trim(), answer: v2.trim() });
         rerenderArticleCard(lid, aid);
-        if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey === key) renderDrawer();
+        if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey === key) { renderDrawer().then(() => { const els = elDrawerBody.querySelectorAll('[data-uissue-edit]'); const last = els[els.length - 1]; if (last) last.scrollIntoView({ block: 'center' }); }); }
         showToast('已儲存問題意識');
       }
     });
@@ -4335,7 +4342,7 @@
     elSidebarBody.innerHTML = `
       <div class="index-head">
         <div class="index-title">${esc(law.name)}｜${esc(label)}索引</div>
-        <div class="index-sub">左欄：${view === 'exams' ? (curKey ? `第 ${esc(curKey.split(':')[1])} 條考題 ${total} 題（依年份）` : `本法所有考題 ${total} 題（依年份、不分科）`) : `本法全體 ${total} 則`}・右欄：目前條文${curKey ? `（第 ${esc(curKey.split(':')[1])} 條）` : ''}</div>
+        <div class="index-sub">左欄：${view === 'exams' ? (curKey ? `第 ${esc(curKey.split(':')[1])} 條考題 ${total} 題（依年份）` : `本法所有考題 ${total} 題（依年份、不分科）`) : `${app.currentLaw ? app.currentLaw.name : '本法'}全體 ${total} 則`}・右欄：目前條文${curKey ? `（第 ${esc(curKey.split(':')[1])} 條）` : ''}</div>
       </div>
       ${listHTML || '<div class="empty-hint">本法目前沒有這項索引資料。</div>'}`;
     const cur = elSidebarBody.querySelector('.index-active');
@@ -5269,6 +5276,7 @@
 
   window.SixLawsApp = {
     currentLawId: () => (app.currentLaw ? app.currentLaw.id : null),
+    currentArtKey: () => centralArticleKey(),
     openLaw: (lid, aid) => openLaw(lid, aid),
     lawName: (lid) => ((app.lawMap.get(lid) || {}).name || lid),
     catalog: () => app.catalog,

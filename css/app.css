@@ -2694,3 +2694,10 @@ body.labor-practical .study-chip.chip-foreign{display:none}
 .hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
 .hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
 .hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }
+
+/* v250 low fixes */
+.bk-stars li,.bk-src{overflow-wrap:anywhere;word-break:break-word}
+.right-drawer{overflow-x:hidden}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.reading-vertical .article-card::before{content:'直排模式：判解按鈕列隱藏，切回橫排查看';display:block;font-size:11px;color:var(--text-muted);padding:4px 8px}
+[data-theme=dark] a,[data-theme=dark] .settings-link{color:#8ab4ff}

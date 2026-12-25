@@ -339,7 +339,9 @@
     if (synth && 'onvoiceschanged' in synth) synth.addEventListener('voiceschanged', fillVoices);
     await fillScope();
     st.queue = buildQueue();
-    const k = st.queue.findIndex((a) => a.id === saved.posKey);
+    const curKey = App && App.currentArtKey ? App.currentArtKey() : null;
+    const curAid = curKey && curKey.split(':')[0] === st.lawId ? curKey.split(':')[1] : null;
+    const k = curAid ? st.queue.findIndex((a) => a.id === curAid) : st.queue.findIndex((a) => a.id === saved.posKey);
     st.pos = k >= 0 ? k : 0;
     status(); buttons();
     if (!synth) status('此瀏覽器不支援語音朗讀。');
@@ -433,7 +435,7 @@
     synth.speak(u);
   }
   function speakSegments(segs, title, el) {
-    if (!synth) { alert('此瀏覽器不支援語音朗讀。'); return; }
+    if (!synth) { (window.__toast||alert)('此瀏覽器不支援語音朗讀。'); return; }
     stop(); // 停條文朗讀，避免重疊
     const saved = load(); if (saved.rate) st.rate = saved.rate;
     if (saved.voiceURI) st.voiceURI = saved.voiceURI;

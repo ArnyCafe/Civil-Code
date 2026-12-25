@@ -305,7 +305,7 @@
       const seg = stars.segs && stars.segs[`${lo}-${lo + 19}`];
       h += '<div class="bk-sec">★ 裁判重要性</div>';
       if (seg) h += `<div class="bk-seg">第 ${lo}–${lo + 19} 條・${esc(seg.th)}：${esc(seg.q)}</div>`;
-      h += '<ul class="bk-stars">' + sr.map((r) =>
+      h += '<ul class="bk-stars">' + sr.filter((r,ix)=>sr.findIndex(x=>x.q===r.q&&x.st===r.st)===ix).map((r) =>
         `<li><span class="bk-star">${'★'.repeat(r.st)}${'☆'.repeat(5 - r.st)}</span> <span class="bk-src">${r.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">💡 ${esc(r.q)}</div></li>`).join('') + '</ul>';
       // 優先對讀：本條星等裁判出現在對讀組時列出
       const mine = new Set(sr.flatMap((r) => r.c.map(caseKey)));

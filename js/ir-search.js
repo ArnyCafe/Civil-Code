@@ -126,7 +126,7 @@
       return true;
     }).filter((e) => { // 同案號同條分段重複命中只留一筆（與條文面板筆數一致）
       if (e[0] === 5) return true;
-      const dk = e[0] + '|' + String(e[3] || '').replace(/\s/g, '') + '|' + e[5] + '|' + e[6];
+      const dk = e[0] + '|' + String(e[3] || '').replace(/\s/g, '') + '|' + String(e[4] || '').slice(0, 40);
       if (seen.has(dk)) return false;
       seen.add(dk); return true;
     });
@@ -206,7 +206,7 @@
             <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 憲釋','🏛️ 大法庭','⚖ 裁決','📝 考題'][e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(isExam ? e[4] + ' ' + e[3] : fixNo(e[3]))}</span>
-            <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>${rel}
+            <span class="ir-law">${esc(lawNameOf(law[0]) || law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>${rel}
             <div class="ir-title" data-ir-full="${i}">${esc(summary)} <button class="ir-more" data-ir-more="${i}">全文 ▾</button></div></div>`;
     };
     const renderMore = () => {

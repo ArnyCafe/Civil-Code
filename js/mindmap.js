@@ -273,7 +273,7 @@
       inp.style.display = 'none';
       draw();
     };
-    inp.onkeydown = (e) => {
+    inp.onkeydown = (e) => { e.stopPropagation();
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); endEdit(true); }
       else if (e.key === 'Escape') { endEdit(false); }
       else if (e.key === 'Tab') { e.preventDefault(); endEdit(true); addChild(); }

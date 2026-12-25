@@ -18,7 +18,7 @@ function lawLabel(key){const[l,a]=key.split(':');const law=catalog().find(x=>x.i
 function askMount(def){
   const v=prompt('掛載到哪一條？例：民法184、勞基法11（可改）',def||'民法184');
   if(v===null)return null; const k=parseMount(v);
-  if(!k){alert('無法辨識條文，請用「民法184」格式');return null;} return k;
+  if(!k){(window.__toast||alert)('無法辨識條文，請用「民法184」格式');return null;} return k;
 }
 /* ---- 新訊收藏/待收 ---- */
 function decorateNews(root){
@@ -94,7 +94,7 @@ function buildMindmap(){
   return {root:{id:nid(),text:'我的筆記心智圖',color:'navy',children}};
 }
 function openAggregate(){
-  if(!allKeys().length){alert('尚無筆記或問題意識，先寫幾則再生成心智圖');return;}
+  if(!allKeys().length){(window.__toast||alert)('尚無筆記或問題意識，先寫幾則再生成心智圖');return;}
   const data=buildMindmap();
   if(window.SixLawsMindMap)SixLawsMindMap.open({data,title:'我的筆記心智圖（關鍵字聚合）',
     onSave:(d,title)=>{const k=currentKey()||allKeys()[0];const meta=S().addTo('attachments',k,{type:'mindmap',title:title||'我的筆記心智圖'});window.SixLawsAttach&&SixLawsAttach.put(meta.id,{type:'mindmap',data:d});toast('心智圖已存到'+lawLabel(k));},
@@ -104,7 +104,7 @@ function openAggregate(){
 let recorder=null,chunks=[],recKey=null,recStart=0;
 async function toggleRecord(key,btn){
   if(recorder&&recorder.state==='recording'){recorder.stop();return;}
-  if(!navigator.mediaDevices||!window.MediaRecorder){alert('此瀏覽器不支援錄音');return;}
+  if(!navigator.mediaDevices||!window.MediaRecorder){(window.__toast||alert)('此瀏覽器不支援錄音');return;}
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
@@ -121,11 +121,11 @@ async function toggleRecord(key,btn){
       toast('錄音已存：'+title);location.reload();
     };
     recorder.start();btn.textContent='⏹ 停止錄音';toast('錄音中，再按一次停止');
-  }catch(e){alert('無法開啟麥克風：'+e.message);}
+  }catch(e){(window.__toast||alert)('無法開啟麥克風：'+e.message);}
 }
 async function playAudio(id,btn){
   const rec=await window.SixLawsAttach.get(id);
-  if(!rec||!rec.data){alert('此裝置尚無音檔（備份未含音檔或未同步）');return;}
+  if(!rec||!rec.data){(window.__toast||alert)('此裝置尚無音檔（備份未含音檔或未同步）');return;}
   const a=new Audio(rec.data);a.play();btn.textContent='🔊 播放中';
   a.onended=()=>btn.textContent='▶ 播放錄音';
 }
