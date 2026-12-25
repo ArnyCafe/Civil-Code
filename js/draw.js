@@ -5,6 +5,9 @@
 (function (global) {
   const W = 1200;
   const H = 800;
+  // L15 勞動版：明確計算 canvas CSS 顯示尺寸，避免 iPad Safari 以 backing
+  // store 的固有尺寸撐爆 flex stage，造成畫布偏移／被裁切。
+  const IS_LABOR = window.__EDITION__ === 'labor';
   const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#7e57c2', '#e65100', '#00897b', '#6b7280'];
   const TOOLS = [
     ['pen', '✒️', '原子筆'],
@@ -244,8 +247,11 @@
     const undoStack = [];
     let redoStack = [];
     let cur = null;
-    let penSeen = false;
+    let activePointerId = null;
+    let activePointerType = null;
+    let lastPenAt = 0;
     const canvas = modal.querySelector('#drawCanvas');
+    const stage = modal.querySelector('#drawStage');
     const ctx = canvas.getContext('2d');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr; canvas.height = H * dpr;
@@ -270,6 +276,37 @@
     const clearDraft = () => { clearTimeout(draftTimer); try { localStorage.removeItem(draftKey); } catch (e) {} };
     const textInp = modal.querySelector('#drawTextInput');
     let pendingText = null;
+
+    // L15 勞動版畫布定位：backing store 維持 Retina 解析度，但 CSS 顯示尺寸
+    // 一律依 stage 實際可視區等比例計算並置中；旋轉／分割畫面改變時重算。
+    let fitRaf = 0;
+    const fitCanvas = () => {
+      if (!IS_LABOR || !modal.classList.contains('open')) return;
+      const r = stage.getBoundingClientRect();
+      const availW = Math.max(0, r.width - 16);
+      const availH = Math.max(0, r.height - 16);
+      if (!availW || !availH) return;
+      const w = Math.max(1, Math.floor(Math.min(availW, availH * W / H)));
+      const h = Math.max(1, Math.floor(w * H / W));
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+    };
+    const scheduleFit = () => {
+      if (!IS_LABOR) return;
+      cancelAnimationFrame(fitRaf);
+      fitRaf = requestAnimationFrame(fitCanvas);
+    };
+    let stageObserver = null;
+    if (IS_LABOR && window.ResizeObserver) {
+      stageObserver = new ResizeObserver(fitCanvas);
+      stageObserver.observe(stage);
+    }
+    const onViewportResize = () => { fitCanvas(); scheduleFit(); };
+    if (IS_LABOR) {
+      window.addEventListener('resize', onViewportResize);
+      window.addEventListener('orientationchange', onViewportResize);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
+    }
 
     const colorList = [...INKS, ...P.COLORS.map((c) => c.hex)];
     modal.querySelector('#drawColors').innerHTML = colorList.map((c) =>
@@ -320,20 +357,25 @@
       redraw();
     };
 
+    const isPalmTouch = (e) => e.pointerType === 'touch' &&
+      (activePointerType === 'pen' || Date.now() - lastPenAt < 700);
     const onDown = (e) => {
-      if (e.pointerType === 'pen') penSeen = true;
-      if (penSeen && e.pointerType === 'touch') return; // palm rejection
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
+      if (isPalmTouch(e)) return; // Pencil 使用中／剛抬筆時忽略手掌
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
       e.preventDefault();
-      if (pendingText) { commitText(); return; }
-      canvas.setPointerCapture(e.pointerId);
+      activePointerId = e.pointerId;
+      activePointerType = e.pointerType || 'mouse';
+      if (pendingText) { commitText(); activePointerId = null; activePointerType = null; return; }
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件無 active pointer */ }
       const [x, y] = toLogical(e);
       const pr = e.pressure || 0.5;
       if (tool === 'text') {
         pendingText = [x, y];
         const r = canvas.getBoundingClientRect();
-        const stage = modal.querySelector('#drawStage').getBoundingClientRect();
-        textInp.style.left = `${e.clientX - stage.left}px`;
-        textInp.style.top = `${e.clientY - stage.top}px`;
+        const stageRect = stage.getBoundingClientRect();
+        textInp.style.left = `${e.clientX - stageRect.left}px`;
+        textInp.style.top = `${e.clientY - stageRect.top}px`;
         textInp.style.display = 'block';
         textInp.style.color = color;
         textInp.style.fontSize = `${(16 + width * 4) * r.width / W}px`;
@@ -357,9 +399,15 @@
     };
     const onMove = (e) => {
       if (!cur) return;
-      if (penSeen && e.pointerType === 'touch') return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      if (isPalmTouch(e)) return;
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
       e.preventDefault();
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      // Safari／合成事件的 getCoalescedEvents() 可能回傳空陣列；不可因此
+      // 丟棄整段 pointermove，否則筆跡只剩起點，看起來像完全寫不出來。
+      let evs = [];
+      try { evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; } catch (err) { evs = []; }
+      if (!evs || !evs.length) evs = [e];
       if (cur.t === 'eraser') {
         const [x, y] = toLogical(e);
         const before = data.strokes.length;
@@ -380,7 +428,11 @@
       }
       redraw();
     };
-    const onUp = () => {
+    const onUp = (e) => {
+      if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+      if (e && e.pointerType === 'pen') lastPenAt = Date.now();
+      activePointerId = null;
+      activePointerType = null;
       if (!cur) return;
       if (cur.t !== 'eraser') {
         pushUndo();
@@ -408,7 +460,9 @@
       const b = e.target.closest('[data-width]'); if (!b) return;
       width = Number(b.dataset.width); syncUI();
     };
-    modal.querySelector('#drawBg').onchange = (e) => { data.bg = e.target.value; invalidate(); redraw(); };
+    const setBackground = (e) => { data.bg = e.target.value; invalidate(); redraw(); };
+    modal.querySelector('#drawBg').onchange = setBackground;
+    modal.querySelector('#drawBg').oninput = setBackground;
     const undo = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(undoStack.pop()); invalidate(); redraw(); };
     const redo = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(redoStack.pop()); invalidate(); redraw(); };
     modal.querySelector('#drawUndo').onclick = undo;
@@ -425,6 +479,13 @@
       modal.classList.remove('open');
       document.removeEventListener('keydown', keyHandler);
       document.documentElement.classList.remove('editor-open');
+      if (IS_LABOR) {
+        cancelAnimationFrame(fitRaf);
+        if (stageObserver) stageObserver.disconnect();
+        window.removeEventListener('resize', onViewportResize);
+        window.removeEventListener('orientationchange', onViewportResize);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', onViewportResize);
+      }
     };
     modal.querySelector('#drawCancel').onclick = () => { saveDraft(); close(); }; // 草稿暫存，下次開啟回復
     modal.querySelector('#drawSave').onclick = () => {
@@ -445,6 +506,8 @@
     preload(data).then(() => { baseDirty = true; redraw(); });
     modal.classList.add('open');
     document.documentElement.classList.add('editor-open');
+    fitCanvas();
+    scheduleFit();
   }
 
   global.SixLawsDraw = { open, render, toPNG, preload, W, H, esc };

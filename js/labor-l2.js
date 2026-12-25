@@ -70,7 +70,7 @@
   // L11：移除 civil_safety_health（公務人員執行職務安全及衛生防護辦法，非勞動法，
   // 原混入行政分頁各法統計）；其函釋若同時掛勞動法規，仍由該勞動法規檔收錄
   var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','mol_fl015045','mol_fl054051','welfare_fund'];
-  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L14（2026-12-25）' };
+  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L15（2026-12-25）' };
   if (!IS_LABOR) return;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -157,11 +157,26 @@
     Object.keys(st.attachments||{}).forEach(function(k){(st.attachments[k]||[]).filter(function(a){return a.type==='audio';})
       .forEach(function(a){rows.push({key:k,text:'🎙 '+(a.title||'問題意識錄音')+'（'+(a.seconds||'?')+'秒）',sub:'',kw:[]});});});
     rows=rows.filter(function(x){return inLaborScope(x.key);});
-    open('問題意識（勞動六法）',
-      '<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="搜尋問題／關鍵字…">'+
+    var unresolved=rows.filter(function(x){return !x.sub;}).length;
+    var centers=[];rows.forEach(function(x){x.kw.forEach(function(w){if(centers.indexOf(w)<0)centers.push(w);});});
+    var step='flex:1;min-width:0;border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;font-size:13px;line-height:1.6';
+    var demo='<figure style="margin:0 0 12px"><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap">'+
+      '<div style="'+step+'"><b>① 在法條上寫疑問</b><br>勞基法第24條<br>「加班費為何分段計算？」</div>'+
+      '<div style="align-self:center">→</div>'+
+      '<div style="'+step+'"><b>② 疑問集中到這裡</b><br>各條的疑問都列在下面，點一下就跳回那條法條。</div>'+
+      '<div style="align-self:center">→</div>'+
+      '<div style="'+step+'"><b>③ 想通後整理成中心標題</b><br>例：「工資計算」<br>相關疑問歸到同一標題下。</div>'+
+      '</div><figcaption style="font-size:12px;color:var(--text-muted,#777);margin-top:6px">示範：先在條文寫下疑問，疑問會集中到這裡；想通後歸成中心標題，慢慢長成你的體系。</figcaption></figure>';
+    open('🧭 我的標題・集中筆記',
+      '<div class="labor-l2-note" style="font-size:14px;color:inherit">這裡集中你在各條法條上寫的疑問。點疑問，跳回那條法條。想通後把疑問整理成中心標題，就是你的體系。</div>'+
+      demo+
+      '<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="搜尋疑問／關鍵字…">'+
       '<button type="button" class="labor-l2-chip" data-act="map">🧠 筆記心智圖</button></div>'+
-      '<div class="labor-l2-note">關鍵字在條文「問題意識」面板生成與增刪；錄音在同一面板錄製與播放。此處彙整全部條文的問題、關鍵字與錄音，點選跳回條文。</div>'+
-      '<div class="labor-l2-list"></div>',
+      '<div style="font-weight:700;margin:6px 0">❓ 未解決疑問 '+unresolved+'</div>'+
+      '<div class="labor-l2-list"></div>'+
+      '<div style="font-weight:700;margin:14px 0 6px">🏷 我的標題（中心）</div>'+
+      (centers.length?'<div>'+centers.map(function(w){return '<span class="labor-l2-tag">'+esc(w)+'</span>';}).join(' ')+'</div>'
+        :'<div class="labor-l2-empty" style="padding:4px">還沒有中心標題。先在法條上寫疑問、加上關鍵字，關鍵字會集中到這裡，成為你的中心標題。</div>'),
       function(body){
         function render(){
           var q=body.querySelector('.labor-l2-q').value.trim();
@@ -170,7 +185,7 @@
             return '<button type="button" class="labor-l2-row" data-go="'+esc(x.key)+'"><b>'+esc(lawLabel(x.key))+'</b> '+esc(x.text)+
               (x.kw.length?'<br>'+x.kw.map(function(w){return '<span class="labor-l2-tag">'+esc(w)+'</span>';}).join(' '):'')+
               (x.sub?'<br><span class="labor-l2-sub">'+esc(x.sub.slice(0,200))+'</span>':'')+'</button>';
-          }).join(''):'<div class="labor-l2-empty">尚無問題意識。在條文按「問」或問題意識面板新增、錄音後，會彙整在這裡。</div>';
+          }).join(''):'<div class="labor-l2-empty" style="padding:4px">還沒有疑問。先選一條法條，按「問」寫下你的疑問，就會出現在這裡。</div>';
         }
         body.querySelector('.labor-l2-q').addEventListener('input',render);
         body.querySelector('[data-act="map"]').onclick=function(){close();if(window.SixLawsExpand)SixLawsExpand.openAggregate();};

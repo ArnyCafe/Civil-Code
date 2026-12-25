@@ -2628,10 +2628,7 @@ mark.phl { cursor:pointer; }
 .news-edition:hover{background:rgba(143,42,32,.05)}
 
 /* 勞動六法 L1（2026-12-24）：只在 body.labor-l1 生效，大六法不受影響 */
-.labor-mode-switch{display:inline-flex;align-items:center;gap:2px;margin-right:4px}
 .labor-ver{font-size:11px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:1px 5px;margin-right:4px}
-.labor-mode-switch button{border:1px solid var(--border,#cbbfa5);background:none;color:inherit;border-radius:7px;padding:3px 8px;font-size:12.5px;cursor:pointer}
-.labor-mode-switch button.active{background:var(--accent);color:#fff;border-color:transparent}
 .labor-bar-title{font-size:12px;font-weight:700;color:var(--text-muted)}
 /* 勞動六法 L3「問題」分頁與條文反向連結 */
 .labor-problems-head{font-size:14px;font-weight:700;padding:10px 12px 4px}
@@ -2652,8 +2649,7 @@ mark.phl { cursor:pointer; }
 .labor-plain-head{font-size:11.5px;font-weight:700;color:var(--accent);margin-bottom:2px}
 .labor-plain-err{color:#92400e}
 .labor-plain-check{color:var(--text-muted)}
-body.labor-pro .labor-plain{display:none}
-body.labor-practical .study-chip.chip-foreign{display:none}
+body.labor-l1 .study-chip.chip-foreign{display:none}
 .news-effective{font-weight:700;color:var(--accent)}
 
 /* 勞動六法 L2 候選：只在勞動版 labor-l2.js 注入的元素生效 */
@@ -2724,7 +2720,6 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
   body.labor-l1 .omni-search-wrap{min-width:0;flex:1 1 auto}
   body.labor-l1 .topbar-actions{order:3;flex:1 1 100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   body.labor-l1 .topbar-actions::-webkit-scrollbar{display:none}
-  body.labor-l1 .labor-mode-switch button:not(.active){display:none}
 }
 
 /* v252 大六法窄寬（500px）：工具列兩列不重疊、標誌與速查可用、左右欄不疊蓋條文。
@@ -2801,4 +2796,32 @@ body.labor-l1 .hl-mode-pill:not(.active) .dot-row{display:none!important}
   body.labor-l1 .topbar-actions #btnToggleDrawer{order:-1;flex:0 0 auto;display:inline-flex!important;min-width:44px}
   body.labor-l1 .topbar-actions>*{flex:0 0 auto}
   body.labor-l1 .omni-search-wrap{flex:1 1 auto;min-width:120px}
+}
+
+/* L15 勞動版條文手寫畫布：iPad Safari 定位與工具列收斂（大六法不套用） */
+body.labor-l1 .editor-modal{width:100dvw;height:100dvh;overflow:hidden}
+body.labor-l1 .editor-shell{width:min(1280px,100dvw);height:min(940px,100dvh);min-width:0;min-height:0}
+body.labor-l1 .editor-top{flex:0 0 auto;flex-wrap:nowrap;min-width:0}
+body.labor-l1 .editor-title{width:auto;min-width:0;flex:1 1 auto}
+body.labor-l1 .editor-top-actions{flex:0 0 auto}
+body.labor-l1 .editor-toolbar{flex:0 0 auto;min-width:0;gap:6px 8px;padding:6px 8px}
+body.labor-l1 .editor-toolbar .tb-group{min-width:0;flex-wrap:nowrap}
+body.labor-l1 #drawColors{max-width:min(330px,42vw);overflow-x:auto;overflow-y:hidden;padding:3px;scrollbar-width:none}
+body.labor-l1 #drawColors::-webkit-scrollbar{display:none}
+body.labor-l1 .editor-toolbar .ink-dot{flex:0 0 auto;width:22px;height:22px}
+body.labor-l1 #drawBg{width:168px;flex:0 0 168px;padding:6px 28px 6px 9px}
+body.labor-l1 .editor-stage{flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
+body.labor-l1 #drawCanvas{flex:0 0 auto;min-width:0;min-height:0;max-width:calc(100% - 16px);max-height:calc(100% - 16px);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.labor-l1 .editor-hint{flex:0 0 auto}
+@media (max-width:1180px){
+  body.labor-l1 .editor-toolbar .tb-lbl{display:none}
+  body.labor-l1 .editor-toolbar .tb-btn{min-width:34px;padding:0 6px}
+}
+@media (max-width:640px){
+  body.labor-l1 .editor-top{gap:5px;padding:7px 8px}
+  body.labor-l1 .editor-top-actions{gap:4px}
+  body.labor-l1 .editor-top-actions button{padding-left:8px;padding-right:8px}
+  body.labor-l1 #drawColors{max-width:46vw}
+  body.labor-l1 #drawBg{width:132px;flex-basis:132px}
+  body.labor-l1 .editor-hint{display:none}
 }
