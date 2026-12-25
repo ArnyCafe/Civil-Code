@@ -317,7 +317,7 @@
     const dd = deduped(e || {});
     const totalItems = dd.notes.length + dd.fk.length;
     if (totalItems > 12) {
-      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則中篩選關鍵字或字號" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
+      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條書載判解 ${totalItems} 則中篩選（晶片數另含其他判決）" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
     }
     if (dd.merged) h += `<div class="bk-merged">已合併兩書重複收錄的 ${dd.merged} 則（文字相同者只顯示一次，字號保留）</div>`;
     // 兩書資料統一依性質分組；只有一類時不顯示分類名。

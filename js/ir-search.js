@@ -41,7 +41,7 @@
   function load() {
     if (!cache) cache = Promise.all(Array.from({ length: CHUNKS }, (_, i) => loadChunk(i)))
       .then((parts) => ({ laws: parts.reduce((a,p)=>((p.laws||[]).length>a.length?p.laws:a),[]), e: parts.flatMap((p) => p.e || []) }))
-      .then(addUflb);
+      .then(addUflb).then(addGrand);
     return cache;
   }
   // v133 不當勞動行為裁決：由 data/uflb.json 轉為 type 4 條目（每則一筆，掛第一實體法；e[9] 為完整檢索文字）
@@ -64,6 +64,19 @@
       return [4, (u.y || 0) + 1911, u.date || '', u.no, head, idx(lid), art || '', 'uflb', (head + '　' + body).slice(0, 200), head + ' ' + body + ' ' + (u.main || '')];
     });
     return { laws, e: data.e.concat(add) };
+  }
+  async function addGrand(data) {
+    try {
+      const r = await fetch(`${DB}grand.json`); if (!r.ok) return data;
+      const g = await r.json(); const list = Array.isArray(g) ? g : (g.items || []);
+      const byNo = new Map(list.map((x) => [String(x.no || '').replace(/\s/g, ''), x]));
+      for (const e of data.e) {
+        if (e[0] !== 3) continue;
+        const x = byNo.get(String(e[3] || '').replace(/\s/g, ''));
+        if (x) e[9] = ((x.issue || '') + ' ' + (x.main || '') + ' ' + (x.t || '')).slice(0, 2000);
+      }
+    } catch (_) {}
+    return data;
   }
   // 年份輸入：115 → 2026；2026 → 2026；空 → null
   function parseYear(v) {
@@ -108,7 +121,7 @@
       if (cat && lawCat(law[0]) !== cat) return false;
       if (words.length) {
         const hay = (e[3] + ' ' + e[4] + ' ' + e[8] + ' ' + (e[9] || '') + ' ' + (e[12] || '') + ' ' + law[1]).toLowerCase();
-        if (!words.every((w) => hay.includes(w))) return false;
+        if (!words.every((w) => hay.includes(w) || hay.replace(/之/g, '').includes(w.replace(/之/g, '')))) return false;
       }
       return true;
     }).filter((e) => { // 同案號同條分段重複命中只留一筆（與條文面板筆數一致）
@@ -222,7 +235,12 @@
       const y1 = parseYear($('irYearFrom').value), y2 = parseYear($('irYearTo').value) || y1;
       const res = search(data, { kw: $('irKw').value, y1, y2, type: $('irType').value, cat: ($('irCat') || {}).value || '' });
       last = { data, res }; shown = 0;
-      box.innerHTML = `<div class="ip-note">共 ${res.length} 筆。點標題列跳到所屬條文並開啟面板；點「全文」展開完整內容${res.length ? '，或 <button class="ir-more" data-ir-all="1">本頁全部展開</button>' : ''}。</div>`;
+      let hint = '';
+      if (!res.length && (y1 || y2)) {
+        const all = search(data, { kw: $('irKw').value, y1: null, y2: null, type: $('irType').value, cat: ($('irCat') || {}).value || '' });
+        if (all.length) hint = `（不限年份有 ${all.length} 筆，請清除年份再查）`;
+      }
+      box.innerHTML = `<div class="ip-note">共 ${res.length} 筆${hint}。點標題列跳到所屬條文並開啟面板；點「全文」展開完整內容${res.length ? '，或 <button class="ir-more" data-ir-all="1">本頁全部展開</button>' : ''}。</div>`;
       renderMore();
     };
     window.__irFillCats = async () => fillCats(await load());

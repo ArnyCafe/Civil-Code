@@ -2076,7 +2076,7 @@
   function lawSelectHTML(id, selectedId, extra = '') {
     const sel = app.lawMap.get(selectedId) || app.catalog[0];
     return `<select id="${id}" class="select-input" ${extra}>`
-      + (sel ? `<option value="${sel.id}" selected>${Engine.escapeHTML(sel.name)}</option>` : '')
+      + app.catalog.map((l) => `<option value="${l.id}"${sel && l.id === sel.id ? ' selected' : ''}>${Engine.escapeHTML(l.name)}</option>`).join('')
       + '</select>';
   }
   function armLazyLawSelect(id) {
@@ -3122,12 +3122,15 @@
     // Recitation & Cloze Mode Controls
     const rerenderAllVisible = () => {
       if (!app.currentLaw) return;
-      const savedScroll = elReadingScroll.scrollTop;
+      const anchorKey = centralArticleKey();
       const prevCount = Math.max(app.renderedCount, CHUNK_SIZE);
       elReadingContainer.innerHTML = '';
       app.renderedCount = 0;
       appendLawItems(prevCount);
-      elReadingScroll.scrollTop = savedScroll;
+      if (anchorKey) {
+        const card = elReadingContainer.querySelector(`.article-card[data-art-key="${anchorKey}"]`);
+        if (card) elReadingScroll.scrollTop += card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top - 12;
+      }
       updateReciteStat();
     };
 
@@ -3926,7 +3929,17 @@
       }
     });
 
-    window.addEventListener('resize', updateBackdrop);
+    let resizeAnchor = null, resizeTimer = null;
+    window.addEventListener('resize', () => {
+      updateBackdrop();
+      if (!resizeAnchor) resizeAnchor = centralArticleKey();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const card = resizeAnchor && elReadingContainer.querySelector(`.article-card[data-art-key="${resizeAnchor}"]`);
+        if (card) elReadingScroll.scrollTop += card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top - 12;
+        resizeAnchor = null;
+      }, 180);
+    });
     bindNewFeatureEvents();
   }
 
@@ -4559,7 +4572,6 @@
     fresh.querySelector('[data-ref-box]').innerHTML = refBox;
     el.replaceWith(fresh);
     if (inModal) renderExamHeader();
-    if (app.sidebarTab === 'exams') renderExamsSidebar();
   }
 
   async function exportExamAnswer(qEl, id) {
