@@ -450,13 +450,48 @@
     return JSON.parse(JSON.stringify(state));
   }
 
+  // 附加資料畫線／筆記（panel-hl）與右欄舊畫線（drawer_hl）存獨立 localStorage key，
+  // L17 起一併進備份（panelData）與同步；合併以 id 聯集（刪除不跨裝置傳播，同函釋釘選等本機資料）。
+  const PANEL_KEYS = { panelHl: 'sixlaws_panelHl', panelNotes: 'sixlaws_panelNotes', drawerHl: 'sixlaws_drawer_hl' };
+  function panelDataSnapshot() {
+    const out = {};
+    for (const [name, key] of Object.entries(PANEL_KEYS)) {
+      try { out[name] = JSON.parse(localStorage.getItem(key) || (name === 'drawerHl' ? '[]' : '{}')); }
+      catch (_) { out[name] = name === 'drawerHl' ? [] : {}; }
+    }
+    return out;
+  }
+  function mergePanelData(incoming, replace) {
+    if (!incoming || typeof incoming !== 'object') return; // 舊備份無此欄：保留本機
+    const cur = panelDataSnapshot();
+    for (const name of ['panelHl', 'panelNotes']) {
+      if (!isObj(incoming[name])) continue;
+      const merged = replace ? {} : { ...cur[name] };
+      for (const [k, list] of Object.entries(incoming[name])) {
+        if (!Array.isArray(list)) continue;
+        const byId = new Map((merged[k] || []).map((x) => [x.id, x]));
+        for (const x of list) if (x && x.id) byId.set(x.id, x);
+        merged[k] = [...byId.values()];
+      }
+      try { localStorage.setItem(PANEL_KEYS[name], JSON.stringify(merged)); } catch (_) {}
+    }
+    if (Array.isArray(incoming.drawerHl)) {
+      const byId = new Map((replace ? [] : cur.drawerHl).map((x) => [x.id, x]));
+      for (const x of incoming.drawerHl) if (x && x.id) byId.set(x.id, x);
+      try { localStorage.setItem(PANEL_KEYS.drawerHl, JSON.stringify([...byId.values()])); } catch (_) {}
+    }
+    if (global.SixLawsPanelHL) global.SixLawsPanelHL.decorate(document);
+  }
+
   function mergeIncoming(rawIncoming, mode = 'merge') {
     const inc = normalizeData(rawIncoming);
     if (mode === 'replace') {
       state = inc;
+      mergePanelData(rawIncoming && rawIncoming.panelData, true);
       persistNow();
       return state;
     }
+    mergePanelData(rawIncoming && rawIncoming.panelData, false);
 
     // Merge tombstones first so deletions propagate across devices
     for (const [id, ts] of Object.entries(inc.tombstones)) {
@@ -595,6 +630,7 @@
 
   async function getFullSnapshot(opts = {}) {
     const snap = getSnapshot();
+    snap.panelData = panelDataSnapshot(); // 附加資料畫線／筆記＋右欄舊畫線（L17）
     if (global.SixLawsAttach) {
       snap.attachmentsData = await global.SixLawsAttach.getMany(allAttachmentIds());
       if (opts.includeAudio === false) {
@@ -701,6 +737,19 @@
         lines.push('');
       }
     }
+
+    // 附加資料（函釋／判決／修法理由／比較法／問答等）畫線與筆記（L17）
+    const pd = panelDataSnapshot();
+    const panelLines = [];
+    for (const [k, list] of Object.entries(pd.panelNotes)) {
+      if (onlyLawId && !k.startsWith(onlyLawId + ':')) continue;
+      for (const n of list || []) panelLines.push(`- [${k}] ${n.quote ? `「${n.quote}」 ` : ''}${n.text || ''}`);
+    }
+    for (const [k, list] of Object.entries(pd.panelHl)) {
+      if (onlyLawId && !k.startsWith(onlyLawId + ':')) continue;
+      for (const h of list || []) panelLines.push(`- [${k}] 畫線「${h.text || ''}」`);
+    }
+    if (panelLines.length) lines.push('## 附加資料畫線與筆記', '', ...panelLines, '');
 
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;

@@ -1291,6 +1291,8 @@
   // Main Reading Pane: Load & Progressive Render
   // =========================================================================
   const CHUNK_SIZE = 60;
+  // L16：窄寬手機首批與續載只渲染 24 條（卡片含晶片／畫線／名詞標註，60 條一次建置會卡住切換與捲動）
+  const chunkSize = () => (window.innerWidth <= 600 ? 24 : CHUNK_SIZE);
 
   // 勞基法子法：顯示母法依據條文與其立法院修正理由（data/interp/basis.json）
   async function renderBasisBox(law) {
@@ -1313,6 +1315,7 @@
     if (meta.cmp) await SixLawsInterp.load('compare');
     if (!app.currentLaw || app.currentLaw.id !== law.id) return;
     const html = (meta.cmp ? SixLawsInterp.compareHTML(law.id) : '') + (law.parent ? SixLawsInterp.basisHTML(law.id) : '') + (meta.regs ? SixLawsInterp.childrenHTML(law.id) : '');
+    box.dataset.phlLaw = law.id; // L17：子法說明盒畫線／筆記定位 law:<id>，總覽可跳回本法
     box.innerHTML = html;
     box.style.display = html ? '' : 'none';
   }
@@ -1652,7 +1655,7 @@
         preserveArtId = best;
       }
     }
-    let initialLimit = Math.min(items.length, CHUNK_SIZE);
+    let initialLimit = Math.min(items.length, chunkSize());
     if (targetArtId || preserveArtId) {
       const idx = items.findIndex((it) => it.t === 'A' && it.id === (targetArtId || preserveArtId));
       if (idx >= 0) initialLimit = Math.min(items.length, Math.max(initialLimit, idx + 24));
@@ -1793,7 +1796,7 @@
       moreBar.className = 'load-more-bar';
       moreBar.innerHTML = `<button class="btn-secondary" id="btnLoadMore">載入更多條文（已顯示 ${app.renderedCount} / 共 ${items.length} 條，含刪除條文）</button>`;
       moreBar.querySelector('button').addEventListener('click', () => {
-        appendLawItems(app.renderedCount + CHUNK_SIZE);
+        appendLawItems(app.renderedCount + chunkSize());
       });
       elReadingContainer.appendChild(moreBar);
     }
@@ -2310,8 +2313,13 @@
     if (!law) return null;
     const sr = elReadingScroll.getBoundingClientRect();
     const cards = elReadingContainer.querySelectorAll('.article-card');
-    const rectOf = new Map();
-    for (const c of cards) rectOf.set(c, c.getBoundingClientRect());
+    // L16：卡片依文件順序排列，bottom 單調遞增；只量測二分搜尋命中的少數卡片，
+    // 不再每幀對全部已渲染卡片 getBoundingClientRect（捲動卡頓主因）。
+    const rectCache = new Map();
+    const rectOfCard = (c) => {
+      if (!rectCache.has(c)) rectCache.set(c, c.getBoundingClientRect());
+      return rectCache.get(c);
+    };
     // 1) hash／定位條文：仍在頂端附近（或正跨越頂端）即為目前條文
     const parsed = parseLocationHash();
     const explicitIds = [];
@@ -2327,7 +2335,7 @@
       const card = elReadingContainer.querySelector(
         `.article-card[data-art-key="${law.id}:${aid}"]`);
       if (!card) continue;
-      const r = rectOf.get(card) || card.getBoundingClientRect();
+      const r = rectOfCard(card);
       if (r.bottom > sr.top + 8 && r.top <= sr.top + 140 && r.top < sr.bottom) {
         return card.dataset.artKey;
       }
@@ -2335,17 +2343,20 @@
     // 2) 幾何判定：跨越頂端錨線（定位對齊位置 sr.top+12）的卡片；
     //    錨線落在條間空隙／章節標題時，取錨線下方第一張。
     const anchorY = sr.top + 12;
-    let belowAnchor = null;
-    let lastVisible = null;
-    for (const c of cards) {
-      const r = rectOf.get(c);
-      if (r.bottom <= sr.top + 8 || r.top >= sr.bottom) continue;
-      lastVisible = c;
-      if (r.top <= anchorY && r.bottom > anchorY) return c.dataset.artKey;
-      if (r.top > anchorY && !belowAnchor) belowAnchor = c;
+    // 二分搜尋第一張 bottom 越過錨線的卡片，再只檢查其前後鄰居
+    let lo = 0, hi = cards.length - 1, hit = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (rectOfCard(cards[mid]).bottom > anchorY) { hit = mid; hi = mid - 1; }
+      else lo = mid + 1;
     }
-    if (belowAnchor) return belowAnchor.dataset.artKey;
-    if (lastVisible) return lastVisible.dataset.artKey;
+    if (hit >= 0) {
+      const c = cards[hit], r = rectOfCard(c);
+      if (r.top < sr.bottom) return c.dataset.artKey; // 跨越錨線，或錨線下方第一張
+      if (hit > 0) return cards[hit - 1].dataset.artKey;
+    } else if (cards.length) {
+      return cards[cards.length - 1].dataset.artKey;
+    }
     if (app.currentArtId && law._artMap && law._artMap.has(app.currentArtId)) {
       return `${law.id}:${app.currentArtId}`;
     }
@@ -3566,13 +3577,17 @@
     });
 
     // Infinite scroll chunk loader
+    let appendTick = false;
     elReadingScroll.addEventListener('scroll', () => {
-      const items = app.filteredItems || (app.currentLaw ? app.currentLaw.items : []);
-      if (!app.currentLaw || app.renderedCount >= items.length) return;
-      const dist = elReadingScroll.scrollHeight - elReadingScroll.scrollTop - elReadingScroll.clientHeight;
-      if (dist < 900) {
-        appendLawItems(app.renderedCount + CHUNK_SIZE);
-      }
+      if (appendTick) return;
+      appendTick = true;
+      requestAnimationFrame(() => {
+        appendTick = false;
+        const items = app.filteredItems || (app.currentLaw ? app.currentLaw.items : []);
+        if (!app.currentLaw || app.renderedCount >= items.length) return;
+        const dist = elReadingScroll.scrollHeight - elReadingScroll.scrollTop - elReadingScroll.clientHeight;
+        if (dist < 900) appendLawItems(app.renderedCount + chunkSize());
+      });
     }, { passive: true });
 
     // Article Filter Bar (Current Law)
@@ -4279,7 +4294,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L15（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L17（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');
@@ -4466,17 +4481,16 @@
     let resizeAnchor = null, resizeTimer = null;
     // L13 勞動版旋轉/改尺寸跑位：平時記錄中央條文與其頂端偏移，
     // resize 後還原同一偏移（原作法每次對齊頂端+12 且錨點可能差一條，逐次往前退）。
-    let laborAnchor = null, laborAnchorTick = false;
+    let laborAnchor = null, laborAnchorTimer = null;
     if (IS_LABOR) {
+      // L16：錨點只供 resize 還原，捲動停頓後記錄即可；原作法每幀量測全部卡片，捲動跟不上手指
       elReadingScroll.addEventListener('scroll', () => {
-        if (laborAnchorTick) return;
-        laborAnchorTick = true;
-        requestAnimationFrame(() => {
-          laborAnchorTick = false;
+        clearTimeout(laborAnchorTimer);
+        laborAnchorTimer = setTimeout(() => {
           const key = centralArticleKey();
           const card = key && elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
           if (card) laborAnchor = { key, delta: card.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top };
-        });
+        }, 160);
       }, { passive: true });
     }
     window.addEventListener('resize', () => {
@@ -5876,6 +5890,9 @@
       const panel = elDrawerBody.querySelector('.study-panel-body');
       if (!panel || !sel.anchorNode || !panel.contains(sel.anchorNode)) return;
       if (sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest('mark.drawer-hl')) return;
+      // L17：panel-hl 區（函釋／判決／修法理由／比較法等）選字改出十色＋筆記 popover，
+      // 不再自動上預設色並清除選取（桌機滑鼠與觸控行為一致）；其餘右欄文字維持原自動畫線。
+      if (window.SixLawsPanelHL && SixLawsPanelHL.isZone(sel.anchorNode)) return;
       const h = { id: 'dh' + Date.now().toString(36), kind: panel.dataset.panelKind, key: panel.dataset.artKey, text, color: app.hlPresetColor || 'yellow', note: '', at: Date.now() };
       const a = drawerHls(); a.push(h); saveDrawerHls(a);
       sel.removeAllRanges(); applyDrawerHls();
@@ -6033,6 +6050,7 @@
     currentLawId: () => (app.currentLaw ? app.currentLaw.id : null),
     currentArtKey: () => centralArticleKey(),
     openLaw: (lid, aid) => openLaw(lid, aid),
+    openData: (key, view) => openArticleData(key, view), // 筆記總覽跳回附加資料面板（L17）
     lawName: (lid) => ((app.lawMap.get(lid) || {}).name || lid),
     catalog: () => app.catalog,
     edition: () => (IS_LABOR ? 'labor' : 'full'),
