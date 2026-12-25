@@ -51,6 +51,12 @@
     try { idx = await Engine.loadIndex(); } catch (e) { idx = null; }
     const laws = (idx && (idx.laws || idx)) || [];
     const byId = new Map(laws.map((l) => [l.id, l]));
+    // L5：勞動六法朗讀清單改勞動範圍（目錄順序、主法在前），不用國考引用排序
+    if (window.__EDITION__ === 'labor' && window.SixLawsLabor) {
+      st.examLaws = laws.filter((l) => SixLawsLabor.isLaborLaw(l))
+        .map((l) => ({ id: l.id, name: l.name, n: 0 }));
+      return st.examLaws;
+    }
     st.examLaws = Object.keys(cnt)
       .filter((id) => byId.has(id))
       .sort((a, b) => cnt[b] - cnt[a])
@@ -319,7 +325,7 @@
       <div class="tts-head"><b>🔊 條文朗讀</b><span class="tts-sub">只讀條號與條文</span><button class="tts-x" id="ttsClose" title="關閉（停止朗讀）">✕</button></div>
       <label>法規<select id="ttsLaw">${opts.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}${l.n ? `（國考引用 ${l.n}）` : ''}</option>`).join('')}</select></label>
       <label>範圍<select id="ttsScope"></select></label>
-      <div class="tts-row"><label>從第<input id="ttsFrom" inputmode="text" placeholder="例 125"></label><label>到第<input id="ttsTo" inputmode="text" placeholder="例 147">條</label></div>
+      <div class="tts-row"><label>從第<input id="ttsFrom" inputmode="text" placeholder="例 ${window.__EDITION__ === 'labor' ? '11' : '125'}"></label><label>到第<input id="ttsTo" inputmode="text" placeholder="例 ${window.__EDITION__ === 'labor' ? '24' : '147'}">條</label></div>
       <div class="tts-row"><label>語速<select id="ttsRate">${[0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.8, 2].map((r) => `<option value="${r}">${r}×</option>`).join('')}</select></label>
         <label class="tts-voice">語音<select id="ttsVoice"></select></label></div>
       <div class="tts-btns">

@@ -16,9 +16,11 @@ function parseMount(txt){
 function currentKey(){const h=decodeURIComponent((location.hash||'').slice(1));return /^[a-z0-9_]+:[0-9-]+$/i.test(h)?h:null;}
 function lawLabel(key){const[l,a]=key.split(':');const law=catalog().find(x=>x.id===l);return (law?law.name:l)+'第'+a+'條';}
 function askMount(def){
-  const v=prompt('掛載到哪一條？例：民法184、勞基法11（可改）',def||'民法184');
+  const labor=window.__EDITION__==='labor';
+  const v=prompt(labor?'掛載到哪一條？例：勞基法11、工會法35（可改）':'掛載到哪一條？例：民法184、勞基法11（可改）',
+    def||(labor?'勞動基準法11':'民法184'));
   if(v===null)return null; const k=parseMount(v);
-  if(!k){(window.__toast||alert)('無法辨識條文，請用「民法184」格式');return null;} return k;
+  if(!k){(window.__toast||alert)('無法辨識條文，請用「'+(labor?'勞基法11':'民法184')+'」格式');return null;} return k;
 }
 /* ---- 新訊收藏/待收 ---- */
 function decorateNews(root){
@@ -30,12 +32,19 @@ function decorateNews(root){
     const url=link?link.href:(el.tagName==='A'?el.href:'');
     const meta=(el.querySelector('.news-item-meta')||{}).textContent||'';
     const bar=document.createElement('div');bar.className='expand-bar';
-    bar.innerHTML='<button type="button" data-exp="collect">＋收進我的法典</button><button type="button" data-exp="pending">建議</button>';
+    const already=(S().state.pendingCases||[]).some(x=>x.title===title.trim()&&x.url===url);
+    bar.innerHTML='<button type="button" data-exp="collect">＋收進我的法典</button><button type="button" data-exp="pending">'+(already?'已建議・取消':'建議')+'</button>';
     bar.addEventListener('click',e=>{
       e.preventDefault();e.stopPropagation();
       const item={title:title.trim(),summary:sums.trim().slice(0,500),url,date:meta.split('・')[0]||'',source:meta};
-      if(e.target.dataset.exp==='pending'){S().addPendingCase(item);toast('已加入建議收錄清單');}
-      else{const k=askMount(currentKey()?lawLabel(currentKey()).replace('第','').replace('條',''):'民法184');if(k){S().addUserCase(k,item);toast('已收進我的法典：'+lawLabel(k));}}
+      if(e.target.dataset.exp==='pending'){
+        const dup=(S().state.pendingCases||[]).find(x=>x.title===item.title&&x.url===item.url);
+        if(dup){S().removePendingCase(dup.id);e.target.textContent='建議';toast('已取消建議');}
+        else{S().addPendingCase(item);e.target.textContent='已建議・取消';toast('已加入建議收錄清單');}
+        const box=root.querySelector('.expand-pending-box');
+        if(box)box.dispatchEvent(new Event('click'));
+      }
+      else{const k=askMount(currentKey()?lawLabel(currentKey()).replace('第','').replace('條',''):(window.__EDITION__==='labor'?'勞動基準法11':'民法184'));if(k){S().addUserCase(k,item);toast('已收進我的法典：'+lawLabel(k));}}
     });
     el.appendChild(bar);
   });

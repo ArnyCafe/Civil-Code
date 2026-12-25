@@ -1,4 +1,4 @@
-/* 勞動六法 L2（2026-12-24）：筆記／問題意識／名詞解釋／函釋索引／判決關鍵字強化。
+/* 勞動六法 L2（2026-12-24）／L5（2026-12-25）修正：筆記／問題意識／名詞解釋／函釋索引／判決關鍵字強化。
    只在勞動版啟用；大六法/小六法載入不做任何事。資料共用既有 storage 與 data/，不複製。 */
 (function () {
   var IS_LABOR = window.__EDITION__ === 'labor' || /\/labor(\/|$)/.test(location.pathname);
@@ -68,7 +68,7 @@
     ['函釋','主管機關就法令適用疑義所為之解釋性行政規則或個案函復，實務辦理依據。','labor_std:1']
   ];
   var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','civil_safety_health','mol_fl015045','mol_fl054051','welfare_fund'];
-  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L2候選（2026-12-24）' };
+  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L5（2026-12-25）' };
   if (!IS_LABOR) return;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -89,7 +89,25 @@
     });
     if(onReady)onReady(modal.querySelector('.labor-l2-body'));
   }
-  function lawLabel(key){var p=key.split(':');return p[0]+' 第'+(p[1]||'')+'條';}
+  var LAW_NAMES={labor_std:'勞動基準法',emp_serv:'就業服務法',labor_ins:'勞工保險條例',emp_ins:'就業保險法',
+    osha:'職業安全衛生法',gender_work:'性別平等工作法',labor_union:'工會法',labor_occ_ins:'勞工職業災害保險及保護法',
+    labor_pen:'勞工退休金條例',labor_disp:'勞資爭議處理法',coll_agree:'團體協約法',bully_complaint:'地方主管機關受理最高負責人職場霸凌事件申訴處理辦法',
+    gender_work_rules:'性別平等工作法施行細則',civil_safety_health:'公務人員執行職務安全及衛生防護辦法',
+    mol_fl015045:'勞動部主管法規（函釋彙編）',mol_fl054051:'勞動部主管法規（函釋彙編）',welfare_fund:'職工福利金條例',
+    labor_inc:'勞動事件法',labor_insp:'勞動檢查法',mass_layoff:'大量解僱勞工保護法',min_wage:'最低工資法',civil:'民法'};
+  function lawName(id){
+    var cat=(window.SixLawsApp&&SixLawsApp.catalog&&SixLawsApp.catalog())||[];
+    var law=cat.filter(function(l){return l.id===id;})[0];
+    return (law&&law.name)||LAW_NAMES[id]||id;
+  }
+  function lawLabel(key){var p=String(key).split(':');return lawName(p[0])+(p[1]?' 第'+p[1]+'條':'');}
+  // L5：筆記／問題意識只列勞動範圍（大六法的民法等筆記不混入）；catalog 未就緒時以已知勞動法 id 判斷
+  function inLaborScope(key){
+    var id=String(key).split(':')[0];
+    var set=(window.SixLawsApp&&SixLawsApp.laborSet&&SixLawsApp.laborSet())||null;
+    if(set&&set.size)return set.has(id);
+    return !!LAW_NAMES[id]&&id!=='civil';
+  }
 
   /* ---- 筆記總覽：條文筆記＋判決/函釋面板筆記＋畫線＋收藏，搜尋與分類 ---- */
   function collectNotes(){
@@ -102,7 +120,7 @@
     Object.keys(st.highlights||{}).forEach(function(k){(st.highlights[k]||[]).forEach(function(h){out.push({cat:'畫線重點',key:k,text:(h.text||'')+(h.note?' — '+h.note:'')});});});
     Object.keys(st.stickies||{}).forEach(function(k){(st.stickies[k]||[]).forEach(function(s){out.push({cat:'便利貼',key:k,text:s.text||''});});});
     Object.keys(st.userCases||{}).forEach(function(k){(st.userCases[k]||[]).forEach(function(c){out.push({cat:'收藏判決',key:k,text:(c.title||'')+' '+(c.summary||'')});});});
-    return out.filter(function(x){return x.text.trim();});
+    return out.filter(function(x){return x.text.trim()&&inLaborScope(x.key);});
   }
   function openNotes(){
     var items=collectNotes(),cats=['全部'].concat([...new Set(items.map(function(x){return x.cat;}))]);
@@ -133,6 +151,7 @@
       rows.push({key:k,text:q.text||'',sub:q.answer||'',kw:((st.noteKeywords||{})[k]||{}).words||[]});});});
     Object.keys(st.attachments||{}).forEach(function(k){(st.attachments[k]||[]).filter(function(a){return a.type==='audio';})
       .forEach(function(a){rows.push({key:k,text:'🎙 '+(a.title||'問題意識錄音')+'（'+(a.seconds||'?')+'秒）',sub:'',kw:[]});});});
+    rows=rows.filter(function(x){return inLaborScope(x.key);});
     open('問題意識（勞動六法）',
       '<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="搜尋問題／關鍵字…">'+
       '<button type="button" class="labor-l2-chip" data-act="map">🧠 筆記心智圖</button></div>'+
@@ -213,13 +232,22 @@
       fetch('./data/book/ref-cases.json').then(function(r){return r.json();}).catch(function(){return {};}),
       fetch('./data/uflb.json').then(function(r){return r.json();}).catch(function(){return [];})
     ]).then(function(res){
-      var out=[],rc=res[0]||{};
+      var out=[],rc=res[0]||{},byNo={};
+      // L5：以勞動範圍（catalog 分類）判斷，不用 id 字串比對（舊法 coll 誤配 tax_coll 稅法判決）；
+      // 同案掛多條只列一則，掛載條文併列；連結與案號不符者不顯示（避免連到下級審）。
       Object.keys(rc).forEach(function(lid){Object.keys(rc[lid]||{}).forEach(function(art){
         (rc[lid][art]||[]).forEach(function(c){
-          if(!/labor|emp_|gender|osha|coll|mass|min_wage|occ/.test(lid))return;
-          out.push({kind:'法院判決',no:c.no||'',date:c.date||'',title:c.cause||'',text:c.t||'',url:c.src||c.url||'',key:lid+':'+art});
+          if(!inLaborScope(lid+':'+art))return;
+          var no=c.no||'',url=c.src||c.url||'';
+          var m=no.match(/(\d+)年度?(.+?)字第(\d+)號/);
+          if(url&&m){var dec='';try{dec=decodeURIComponent(url);}catch(_){dec=url;}
+            if(dec.indexOf(m[1])<0||dec.indexOf(m[2])<0||dec.indexOf(m[3])<0)url='';}
+          if(byNo[no]){byNo[no].keys.push(lid+':'+art);return;}
+          var item={kind:'法院判決',no:no,date:c.date||'',title:c.cause||'',text:c.t||'',url:url,key:lid+':'+art,keys:[lid+':'+art]};
+          byNo[no]=item;out.push(item);
         });});});
-      (res[1]||[]).forEach(function(c){out.push({kind:'不當勞動行為裁決',no:c.no||'',date:c.date||'',title:'',text:c.gist||'',url:c.url||'',key:'labor_union:35'});});
+      (res[1]||[]).forEach(function(c){out.push({kind:'不當勞動行為裁決',no:c.no||'',date:c.date||'',title:'',text:c.gist||'',url:c.url||'',key:'labor_union:35',keys:['labor_union:35']});});
+      out.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
       out.forEach(function(c){c.kw=keywordsOf(c.title+' '+c.text);});
       caseCache=out;return out;
     });
@@ -242,7 +270,7 @@
             return '<div class="labor-l2-row2"><span class="labor-l2-tag">'+esc(c.kind)+'</span> <b>'+esc(c.no)+'</b> '+esc(c.date)+' '+esc(c.title)+
               '<br>'+c.kw.map(function(w){return '<span class="labor-l2-tag">'+esc(w)+'</span>';}).join(' ')+
               '<br><span class="labor-l2-sub">'+esc(c.text.replace(/\s+/g,' ').slice(0,180))+'…</span>'+
-              '<br><button type="button" class="labor-l2-chip" data-go="'+esc(c.key)+'">掛載條文 ›</button>'+
+              '<br>'+(c.keys||[c.key]).map(function(k){return '<button type="button" class="labor-l2-chip" data-go="'+esc(k)+'">'+esc(lawLabel(k))+' ›</button>';}).join(' ')+
               (c.url?' <a class="labor-l2-chip" href="'+esc(c.url)+'" target="_blank" rel="noopener">全文↗</a>':'')+'</div>';
           }).join(''):'<div class="labor-l2-empty">查無符合判決。</div>';
         }
@@ -264,21 +292,27 @@
         .then(function(d){return {file:f,docs:d.docs||{},arts:d.arts||{}};})
         .catch(function(){return {file:f,docs:{},arts:{}};});
     })).then(function(list){
-      var docs=[];
+      var docs=[],seenDoc={};
       list.forEach(function(x){
         var mount={};Object.keys(x.arts).forEach(function(art){(x.arts[art]||[]).forEach(function(id){if(!mount[id])mount[id]=art;});});
         Object.keys(x.docs).forEach(function(id){var d=x.docs[id];
-          docs.push({file:x.file,no:d.no||'',date:d.date||'',subject:d.subject||'',art:mount[id]||''});});
+          // 同一函釋掛多部法只列一則（掛載併列），不重複顯示
+          var dk=(d.date||'')+'|'+String(d.no||'').replace(/\s/g,'');
+          if(seenDoc[dk]){if(mount[id])seenDoc[dk].mounts.push(x.file+':'+mount[id]);return;}
+          var item={file:x.file,no:d.no||'',date:d.date||'',subject:d.subject||'',art:mount[id]||'',
+            mounts:mount[id]?[x.file+':'+mount[id]]:[]};
+          seenDoc[dk]=item;docs.push(item);});
       });
+      docs.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
       interpCache={list:list,docs:docs};return interpCache;
     });
   }
   function openInterp(){
     open('勞動部函釋索引（全收核對）','<div class="labor-l2-empty">載入函釋索引中…</div>',function(body){
       loadInterp().then(function(data){
-        var counts=data.list.map(function(x){return x.file+' '+Object.keys(x.docs).length;}).join('、');
+        var counts=data.list.map(function(x){return lawName(x.file)+' '+Object.keys(x.docs).length;}).join('、');
         body.innerHTML='<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="以字號數字搜尋，例：1150254518"></div>'+
-          '<div class="labor-l2-note">站內勞動函釋共 <b>'+data.docs.length+'</b> 則（'+esc(counts)+'）。查漏先查站內字號數字；搜尋引擎未索引不代表漏收。</div>'+
+          '<div class="labor-l2-note">站內勞動函釋共 <b>'+data.docs.length+'</b> 則（同函掛多部法去重後；各檔收錄：'+esc(counts)+'）。查漏先查站內字號數字；搜尋引擎未索引不代表漏收。</div>'+
           '<div class="labor-l2-list"></div>';
         function render(){
           var q=body.querySelector('.labor-l2-q').value.replace(/\D/g,'');
@@ -287,7 +321,7 @@
             '<div class="labor-l2-empty">輸入字號數字查詢是否已收錄與掛載條文。</div>':
             (rs.length?rs.slice(0,80).map(function(d){
               return '<div class="labor-l2-row2"><b>'+esc(d.no)+'</b> '+esc(d.date)+'<br>'+esc(d.subject.slice(0,160))+
-                (d.art?'<br><button type="button" class="labor-l2-chip" data-go="'+esc(d.file+':'+d.art)+'">掛載條文 ›</button>':'')+'</div>';
+                ((d.mounts&&d.mounts.length)?'<br>'+d.mounts.map(function(k){return '<button type="button" class="labor-l2-chip" data-go="'+esc(k)+'">'+esc(lawLabel(k))+' ›</button>';}).join(' '):'')+'</div>';
             }).join(''):'<div class="labor-l2-empty">站內查無此字號數字。再查勞動法令查詢系統（只用數字部分）確認後，列入待補清單。</div>');
         }
         body.querySelector('.labor-l2-q').addEventListener('input',render);render();

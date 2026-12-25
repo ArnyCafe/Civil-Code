@@ -111,12 +111,20 @@
   function search(data, { kw, y1, y2, type, cat }) {
     const words = String(kw || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const seen = new Set();
-    return data.e.filter((e) => {
+    let unknownYear = 0;
+    const out = data.e.filter((e) => {
       if (!firstKeepOk(data, e)) return false;
       if (!inLaborScope(data, e)) return false;
       if (type !== 'all' && e[0] !== Number(type)) return false;
-      if (y1 && (!e[1] || e[1] < y1)) return false;
-      if (y2 && (!e[1] || e[1] > y2)) return false;
+      if ((y1 || y2) && !e[1]) { // 無日期資料不列入年份篩選，但計數提示（報告2）
+        const law0 = data.laws[e[5]] || ['', ''];
+        if ((!cat || lawCat(law0[0]) === cat) && (!words.length ||
+          words.every((w) => (e[3] + ' ' + e[4] + ' ' + e[8] + ' ' + (e[9] || '') + ' ' + (e[12] || '') + ' ' + law0[1]).toLowerCase().includes(w))))
+          unknownYear++;
+        return false;
+      }
+      if (y1 && e[1] < y1) return false;
+      if (y2 && e[1] > y2) return false;
       const law = data.laws[e[5]] || ['', ''];
       if (cat && lawCat(law[0]) !== cat) return false;
       if (words.length) {
@@ -126,10 +134,17 @@
       return true;
     }).filter((e) => { // 同案號同條分段重複命中只留一筆（與條文面板筆數一致）
       if (e[0] === 5) return true;
-      const dk = e[0] + '|' + String(e[3] || '').replace(/\s/g, '') + '|' + String(e[4] || '').slice(0, 40);
+      // L5：同一函釋／裁決掛多部法只列一則（報告17）
+      const dk = (e[0] === 0 || e[0] === 4)
+        ? e[0] + '|' + String(e[3] || '').replace(/\s/g, '') + '|' + (e[2] || '')
+        : e[0] + '|' + String(e[3] || '').replace(/\s/g, '') + '|' + String(e[4] || '').slice(0, 40);
       if (seen.has(dk)) return false;
       seen.add(dk); return true;
     });
+    // L5：依日期新到舊（無日期殿後）
+    out.sort((a, b) => String(b[2] || '').localeCompare(String(a[2] || '')) || (b[1] || 0) - (a[1] || 0));
+    out.unknownYear = unknownYear;
+    return out;
   }
   const fixNo = (no) => (({ '117年台抗字第145號': '27年渝抗字第145號', '104年度台抗字第2429號': '104年度台上字第2429號', '44年台上字第7002號': '44年台上字第702號', '58年台上字第107197號': '58年台上字第1071號', '63年台上字第965013號': '63年台上字第965號', '68年台上字第268695號': '68年台上字第2686號', '94年度台上字第0號': '94年度台上字第652號', '97年度台上字第17433號': '97年度台上字第2593號', '台中高分院九三勞簡上四': '台中地院93年度勞簡上字第4號', '台北地院九三勞上三一': '高院93年度勞上字第31號' })[String(no || '').replace(/\s+/g, '')] || String(no || '')).replace(/^最高法院?(?=\d+年(?:度)?台)/, '').replace(/^最高(?=[零〇一二三四五六七八九\d]+台)/, '');
   // 全文：索引只存前 200 字，展開時自原始資料（判解 rulings／函釋 interp／書載判解 book）載入完整內容
@@ -240,7 +255,7 @@
         const all = search(data, { kw: $('irKw').value, y1: null, y2: null, type: $('irType').value, cat: ($('irCat') || {}).value || '' });
         if (all.length) hint = `（不限年份有 ${all.length} 筆，請清除年份再查）`;
       }
-      box.innerHTML = `<div class="ip-note">共 ${res.length} 筆${hint}。點標題列跳到所屬條文並開啟面板；點「全文」展開完整內容${res.length ? '，或 <button class="ir-more" data-ir-all="1">本頁全部展開</button>' : ''}。</div>`;
+      box.innerHTML = `<div class="ip-note">共 ${res.length} 筆${res.unknownYear ? `（另有 ${res.unknownYear} 筆無日期資料未列入年份篩選）` : ''}${hint}。點標題列跳到所屬條文並開啟面板；點「全文」展開完整內容${res.length ? '，或 <button class="ir-more" data-ir-all="1">本頁全部展開</button>' : ''}。</div>`;
       renderMore();
     };
     window.__irFillCats = async () => fillCats(await load());

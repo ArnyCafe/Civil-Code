@@ -40,7 +40,7 @@ out = out.replace('placeholder="🌐 全法典速查：民184、釋字748、關�
                   'placeholder="🌐 勞動六法速查：勞基11、工會35、關鍵字 (⌘K)" aria-label="勞動六法速查" title="搜尋勞動六法：條號速跳、法規名稱、條文主旨與全文"')
 # 版號：勞動六法 L 系列（與大六法 V 分開遞增）
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 L4（2026-12-25）">', out)
+          '<meta name="app-build" content="勞動六法 L5（2026-12-25）">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)

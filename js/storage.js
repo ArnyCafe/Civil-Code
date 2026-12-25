@@ -810,6 +810,8 @@
   // ---- Local Mac Wi-Fi Sync API ----
   async function checkLocalServer() {
     if (location.protocol === 'file:') return null;
+    // L5：公開託管（GitHub Pages）沒有本機同步伺服器，不探測 /api/info（免主控台 404）
+    if (/\.github\.io$/.test(location.hostname)) return null;
     try {
       const resp = await fetch('./api/info', { cache: 'no-store' });
       if (!resp.ok) return null;

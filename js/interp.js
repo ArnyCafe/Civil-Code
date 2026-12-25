@@ -322,7 +322,8 @@
       let body = joinPara(String(x.body || '').replace(/\s*:::[\s\S]*$/, '')).trim();
       if (body.length > 420) body = body.slice(0, 420) + '…（全文見函釋面板）';
       const head = [x.unit, x.no, x.date].filter(Boolean).join(' ');
-      return { q, a: `【${head}】${body}`, tag: '函釋' };
+      // L5：標記自動產生與已不適用，供勞動版與真問題意識分開呈現（大六法呈現不變）
+      return { q, a: `【${head}】${body}`, tag: '函釋', auto: true, obsolete: isObsolete(x) };
     });
     issueCache.set(ck, out);
     return out;

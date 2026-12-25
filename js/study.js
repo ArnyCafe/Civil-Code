@@ -119,6 +119,19 @@
     }
     return base.concat(sz, xf, ip);
   }
+  // L5（勞動版）：函釋自動問題與真問題意識分開；已不適用函釋的自動問題不列（Arny 2026-12-25 定）
+  const IS_LABOR = global.__EDITION__ === 'labor';
+  function splitIssues(key) {
+    const all = getIssues(key);
+    const real = all.filter((it) => !it.auto);
+    const autoAll = all.filter((it) => it.auto);
+    const auto = IS_LABOR ? autoAll.filter((it) => !it.obsolete) : autoAll;
+    return { real, auto, autoObsolete: autoAll.length - auto.length };
+  }
+  function issueCounts(key) {
+    const s = splitIssues(key);
+    return { real: s.real.length, auto: s.auto.length, autoObsolete: s.autoObsolete };
+  }
   function grandFor(key) { return (grandList || []).filter((g) => (g.arts || []).includes(key)); }
   function grandCountFor(key) { return grandFor(key).length; }
   function shiziFor(key, ty) { return (shiziList || []).filter((g) => (g.arts || []).includes(key) && (!ty || g.ty === ty)); }
@@ -244,20 +257,33 @@
   }
 
   function renderIssuesHTML(key, userList) {
-    const authored = getIssues(key);
-    const a = authored.map((it, i) => `
+    const split = IS_LABOR ? splitIssues(key) : null;
+    const authored = split ? split.real : getIssues(key);
+    const itemHTML = (it) => `
       <div class="issue-item">
         <div class="issue-q"><span class="issue-tag t-${esc(it.tag || '爭點')}">${esc(it.tag || '爭點')}</span>${esc(it.q)}</div>
         ${it.a ? `<details class="issue-a"><summary>💡 解析</summary><div>${linkLaws(it.a)}${it.src ? `<div><a href="${esc(it.src)}" target="_blank" rel="noopener">來源：臺灣高等法院法律座談</a></div>` : ''}</div></details>` : ''}
-      </div>`).join('');
+      </div>`;
+    const a = authored.map(itemHTML).join('');
     const u = (userList || []).map((it) => `
       <div class="issue-item mine">
         <div class="issue-q"><span class="issue-tag t-我的">我的</span>${esc(it.text)}
           <span class="ruling-tools"><button class="art-btn" data-uissue-edit="${it.id}" title="編輯">✎</button><button class="art-btn" data-uissue-del="${it.id}" title="刪除" style="color:var(--danger)">✕</button></span></div>
         ${it.answer ? `<details class="issue-a"><summary>💡 我的解答</summary><div>${esc(it.answer)}</div></details>` : ''}
       </div>`).join('');
-    return `${a}${u}${!a && !u ? '<div class="empty-hint" style="padding:10px;">本條尚無整理的問題意識，可自行新增。</div>' : ''}
-      <button class="btn-secondary" data-uissue-add="1" style="margin-top:6px;">＋ 新增我的問題意識</button>`;
+    const addBtn = '<button class="btn-secondary" data-uissue-add="1" style="margin-top:6px;">＋ 新增我的問題意識</button>';
+    if (!split) {
+      return `${a}${u}${!a && !u ? '<div class="empty-hint" style="padding:10px;">本條尚無整理的問題意識，可自行新增。</div>' : ''}${addBtn}`;
+    }
+    // L5 勞動版：真問題意識在前；函釋自動問題另區收合（預設收合，避免淹沒真問題），已不適用者不列
+    const realHead = (a || u) ? '<div class="fk-kind">【問題意識】</div>' : '';
+    const autoSection = split.auto.length ? `
+      <details class="issue-auto" style="margin-top:8px;">
+        <summary style="cursor:pointer;font-weight:700;padding:6px 2px;">函釋自動問題（${split.auto.length} 題）</summary>
+        <div class="empty-hint" style="padding:2px 2px 8px;">由本條函釋主旨自動產生，解析為函釋摘錄；全文見函釋面板。${split.autoObsolete ? `已不適用函釋的自動問題 ${split.autoObsolete} 題不列。` : ''}</div>
+        ${split.auto.map(itemHTML).join('')}
+      </details>` : '';
+    return `${realHead}${a}${u}${!a && !u ? '<div class="empty-hint" style="padding:10px;">本條尚無整理的問題意識，可自行新增。</div>' : ''}${autoSection}${addBtn}`;
   }
 
   global.SixLawsStudy = {
@@ -274,6 +300,7 @@
     loadRulingCounts,
     rulingCountsFor,
     getIssues,
+    issueCounts,
     isImportant,
     isAbolished,
     rulingText,
