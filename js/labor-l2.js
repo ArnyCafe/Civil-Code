@@ -68,7 +68,7 @@
     ['函釋','主管機關就法令適用疑義所為之解釋性行政規則或個案函復，實務辦理依據。','labor_std:1']
   ];
   var INTERP_FILES = ['labor_std','emp_serv','labor_ins','emp_ins','osha','gender_work','labor_union','labor_occ_ins','labor_pen','labor_disp','coll_agree','bully_complaint','gender_work_rules','civil_safety_health','mol_fl015045','mol_fl054051','welfare_fund'];
-  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L6（2026-12-25）' };
+  window.SixLawsLaborL2 = { isLabor: IS_LABOR, terms: TERMS, interpFiles: INTERP_FILES, version: 'L7（2026-12-25）' };
   if (!IS_LABOR) return;
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
