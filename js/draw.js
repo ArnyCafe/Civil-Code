@@ -10,12 +10,9 @@
   const IS_LABOR = window.__EDITION__ === 'labor';
   const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#e65100', '#7e57c2'];
   const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495', '#6ec6ff'];
-  const PEN_TYPES = ['fountain', 'ball', 'marker', 'pencil'];
+  const PEN_TYPES = ['fountain']; // 筆型只留鋼筆（＋螢光筆）
   const TOOLS = [
     ['fountain', '🖋', '鋼筆'],
-    ['ball', '✒️', '原子筆'],
-    ['marker', '🖊', '麥克筆'],
-    ['pencil', '✏️', '鉛筆'],
     ['hl', '🖍', '螢光筆'],
     ['line', '╱', '直線'],
     ['arrow', '➜', '箭頭'],
@@ -683,7 +680,7 @@
   const PENINK_KEY = 'sixlaws_penink_v1';
   const PENTOOL_KEY = 'sixlaws_pentool_v1';
   function loadPenTool() {
-    try { return Object.assign({ tool: 'fountain', color: INKS[0], width: 3 }, JSON.parse(localStorage.getItem(PENTOOL_KEY) || '{}')); }
+    try { const t = Object.assign({ tool: 'fountain', color: INKS[0], width: 3 }, JSON.parse(localStorage.getItem(PENTOOL_KEY) || '{}')); if (['ball','marker','pencil'].includes(t.tool)) t.tool = 'fountain'; return t; }
     catch (_) { return { tool: 'fountain', color: INKS[0], width: 3 }; }
   }
   function savePenTool(tool, color, width) {
