@@ -903,15 +903,56 @@
       : '<div class="empty-hint">找不到符合的法規名稱</div>';
   }
 
+  // L12：勞動版目錄標示各章節起迄條號（共享目錄程式，僅勞動版呈現）
+  function laborTocArticleLabel(it) {
+    const m = String(it && it.id || '').match(/^(\d+)(?:-(\d+))?$/);
+    const base = m ? `第${m[1]}條${m[2] ? `之${m[2]}` : ''}`
+      : String(it && it.no || '').replace(/\s+/g, '').replace(/、$/, '');
+    return base ? base + (it.d ? '（刪除）' : '') : '';
+  }
+  function laborTocRangeLabel(articles) {
+    if (!articles.length) return '';
+    const first = articles[0];
+    const last = articles[articles.length - 1];
+    const firstLabel = laborTocArticleLabel(first);
+    const lastLabel = laborTocArticleLabel(last);
+    if (!firstLabel || !lastLabel) return '';
+    if (articles.length === 1 || firstLabel === lastLabel) return `（${firstLabel}）`;
+    const fm = String(first.id || '').match(/^(\d+)$/);
+    const lm = String(last.id || '').match(/^(\d+)$/);
+    if (fm && lm && !first.d && !last.d) return `（第${fm[1]}–${lm[1]}條）`;
+    return `（${firstLabel}–${lastLabel}）`;
+  }
+  function laborTocChapterRange(chapters, chapterIndex) {
+    const chapter = chapters[chapterIndex];
+    const items = app.currentLaw.items || [];
+    let endIdx = items.length;
+    for (let i = chapterIndex + 1; i < chapters.length; i++) {
+      if (chapters[i].indent <= chapter.indent) { endIdx = chapters[i].idx; break; }
+    }
+    return laborTocRangeLabel(items.slice(chapter.idx + 1, endIdx).filter((it) => it.t === 'A'));
+  }
+
   function renderLawTOC() {
     if (!app.currentLaw) {
       elSidebarBody.innerHTML = '<div class="empty-hint">請先選擇一部法規</div>';
       return;
     }
-    const chapters = app.currentLaw.chapters || [];
+    let chapters = app.currentLaw.chapters || [];
+    if (IS_LABOR && chapters.length) {
+      // 性平法增訂尚未施行條文後，預存 chapters.idx 落後實際 items；勞動版以章節標題實際位置為準
+      const actualIdx = (app.currentLaw.items || [])
+        .map((it, i) => it.t === 'C' ? i : -1).filter((i) => i >= 0);
+      if (actualIdx.length === chapters.length) {
+        chapters = chapters.map((c, i) => ({ ...c, idx: actualIdx[i] }));
+      }
+    }
     if (chapters.length === 0) {
       const tocStatus = IS_LABOR ? laborLawStatus(app.currentLaw) : '';
-      elSidebarBody.innerHTML = `<div class="empty-hint">《${Engine.escapeHTML(app.currentLaw.name)}》無分編章節，共有 ${app.currentLaw.activeCount} 條${tocStatus ? `（${tocStatus}）` : '有效條文'}。</div>` + lawExamTocHTML();
+      const tocRange = IS_LABOR
+        ? laborTocRangeLabel((app.currentLaw.items || []).filter((it) => it.t === 'A'))
+        : '';
+      elSidebarBody.innerHTML = `<div class="empty-hint">《${Engine.escapeHTML(app.currentLaw.name)}》無分編章節，共有 ${app.currentLaw.activeCount} 條${tocStatus ? `（${tocStatus}）` : '有效條文'}${tocRange}。</div>` + lawExamTocHTML();
       return;
     }
     // Determine relative indent levels
@@ -923,7 +964,9 @@
     }
     const parts = chapters.map((c, i) => {
       const lvl = Math.min(3, Math.max(0, uniqueIndents.indexOf(c.indent)));
-      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}</button>`;
+      const range = IS_LABOR ? laborTocChapterRange(chapters, i) : '';
+      const rangeHTML = range ? `<span class="toc-range">${Engine.escapeHTML(range)}</span>` : '';
+      return `<button class="toc-item lvl-${lvl}${i === curIdx ? ' toc-current' : ''}" data-jump-idx="${c.idx}">${Engine.escapeHTML(c.text)}${rangeHTML}</button>`;
     });
     elSidebarBody.innerHTML = parts.join('') + lawExamTocHTML();
   }
@@ -1929,8 +1972,9 @@
 
     app.pendingSel = { lawId, artId, start: offsets.start, end: offsets.end, text };
 
-    // Instant Highlighter Mode on desktop mouseup
-    if (app.hlMode && (isPointerUp || app.isCoarsePointer)) {
+    // Instant Highlighter Mode on desktop mouseup. L12 勞動版觸控：長按先選一詞，
+    // 不在選取變動時自動上色，改顯示底部確認列讓使用者調整選取後再點顏色。
+    if (app.hlMode && (isPointerUp || (app.isCoarsePointer && !IS_LABOR))) {
       commitPendingHighlight(app.hlPresetColor, false);
       return;
     }
@@ -3200,7 +3244,15 @@
         const idx = Number(tocBtn.dataset.jumpIdx);
         if (idx >= app.renderedCount) appendLawItems(idx + 24);
         const el = elReadingContainer.querySelector(`[data-item-idx="${idx}"]`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (el && IS_LABOR) {
+          // L12：增量渲染下 smooth 捲動落點會被版面位移打斷；勞動版直接定位並在側欄收合後校正。
+          const land = () => {
+            elReadingScroll.style.scrollBehavior = 'auto';
+            elReadingScroll.scrollTop += el.getBoundingClientRect().top - elReadingScroll.getBoundingClientRect().top - 8;
+          };
+          land(); requestAnimationFrame(land);
+          setTimeout(() => { land(); elReadingScroll.style.scrollBehavior = ''; }, 260);
+        } else if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (window.innerWidth <= 860) {
           elSidebar.classList.add('collapsed');
           updateBackdrop();
@@ -3287,7 +3339,7 @@
       inLawTimer = setTimeout(() => {
         app.inLawQuery = e.target.value;
         rebuildFilteredItemsAndRender();
-      }, 140);
+      }, IS_LABOR && app.isCoarsePointer ? 650 : 140);
     });
 
     // Recitation & Cloze Mode Controls
@@ -3917,7 +3969,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L11（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L12（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -5242,6 +5294,7 @@
       data: rec ? rec.data : preset,
       title: meta ? meta.title : (preset && preset.bg === 'article' ? '條文手寫筆記' : ''),
       bgText: articleText(key),
+      draftKey: IS_LABOR ? `${key}:${id || 'new'}` : null,
       onSave: (data, title) => saveAttachment(key, 'drawing', data, title || '手繪圖', id),
       onDelete: id ? () => deleteAttachment(key, id) : null
     });
