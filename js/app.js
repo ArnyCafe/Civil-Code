@@ -42,7 +42,9 @@
     searchIndex: [],        // [ [lawId, artId, title], ... ]
     currentLaw: null,       // hydrated law object
     renderedCount: 0,
-    sidebarTab: 'laws',     // 'laws'法典 | 'toc'目錄 | 'book'判決 | 'shizi'釋字 | 'grand'大法庭 | 'study'筆記 | 'exams'考題
+    sidebarTab: 'laws',     // 'laws'法典 | 'toc'目錄 | 'book'判決 | 'shizi'釋字 | 'grand'大法庭 | 'study'筆記 | 'exams'考題；勞動版另有 'judicial'司法 | 'admin'行政
+    judicialView: 'book',   // 勞動版司法分頁小類：book判決 | shizi憲釋 | grand大法庭 | uflb裁決
+    adminView: 'interp',    // 勞動版行政分頁小類：interp函釋 | regs命令
     indexView: 'grand',     // 左欄索引種類（與右欄 sideView 同步）
     indexLawId: null,       // 左欄索引所屬法規
     studyFilter: 'all',     // 'all' | 'yellow' | 'pink' | 'green' | 'blue' | 'orange' | 'notes' | 'bookmarks' | 'links'
@@ -540,6 +542,14 @@
     }
     else if (app.sidebarTab === 'labor-exams' && window.SixLawsLaborExams && SixLawsLaborExams.renderSidebar) {
       SixLawsLaborExams.renderSidebar(elSidebarBody);
+    }
+    else if (IS_LABOR && app.sidebarTab === 'judicial') {
+      app.indexView = app.judicialView;
+      if (app.currentLaw) app.indexLawId = app.currentLaw.id;
+      renderLawIndexSidebar();
+    }
+    else if (IS_LABOR && app.sidebarTab === 'admin') {
+      renderLaborAdminSidebar();
     }
     else if (['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab)) {
       app.indexView = app.sidebarTab;
@@ -2093,9 +2103,18 @@
   // 左欄索引分類：判決（含判例）／釋字（不含判例）／大法庭／考題；
   // 左欄只顯示目前這部法全體的該類內容，右欄顯示目前條文的該類內容。
   const INDEX_TAB_OF_VIEW = { book: 'book', rulings: 'shizi', xianfa: 'shizi', grand: 'grand', exams: 'exams' };
+  const JUDICIAL_VIEW_OF = { book: 'book', rulings: 'shizi', xianfa: 'shizi', grand: 'grand', uflb: 'uflb' };
   function openArticleData(key, view = 'home', opts = {}) {
     if (!key) return;
-    if (INDEX_TAB_OF_VIEW[view] && !opts.noIndex) {
+    if (IS_LABOR && JUDICIAL_VIEW_OF[view] && !opts.noIndex) {
+      // L9：判決／憲釋／大法庭／裁決左欄合併為「司法」分頁小類
+      app.judicialView = JUDICIAL_VIEW_OF[view];
+      app.indexView = app.judicialView;
+      app.indexLawId = key.split(':')[0];
+      app.sidebarTab = 'judicial';
+      if (window.innerWidth > 860) elSidebar.classList.remove('collapsed');
+      renderSidebar();
+    } else if (INDEX_TAB_OF_VIEW[view] && !opts.noIndex) {
       app.indexView = INDEX_TAB_OF_VIEW[view];
       app.indexLawId = key.split(':')[0];
       app.sidebarTab = INDEX_TAB_OF_VIEW[view];
@@ -3077,7 +3096,7 @@
       {
         app.sidebarTab = btn.dataset.stab;
         renderSidebar();
-        const viewOfTab = { book: 'book', shizi: 'rulings', xianfa: 'rulings', grand: 'grand', exams: 'exams' };
+        const viewOfTab = { book: 'book', shizi: 'rulings', xianfa: 'rulings', grand: 'grand', exams: 'exams', judicial: { book: 'book', shizi: 'rulings', grand: 'grand', uflb: 'uflb' }[app.judicialView] };
         if (viewOfTab[app.sidebarTab]) {
           // 未選具體條文只選法律時，左欄顯示本法全體該類內容（考題依年份、不分科），右欄不硬開某一條；
           // 已選條文時，右欄顯示該條該類內容（考題只該條、依年份）。
@@ -3147,11 +3166,15 @@
       const idxViewBtn = e.target.closest('[data-index-view]');
       if (idxViewBtn) {
         app.indexView = idxViewBtn.dataset.indexView;
+        if (IS_LABOR && app.sidebarTab === 'judicial') app.judicialView = app.indexView;
         renderLawIndexSidebar();
         const cur = app.sideKey || centralArticleKey();
-        if (cur && cur.split(':')[0] === app.indexLawId) openArticleData(cur, app.indexView);
+        const viewMap = { book: 'book', shizi: 'rulings', grand: 'grand', uflb: 'uflb', exams: 'exams' };
+        if (cur && cur.split(':')[0] === app.indexLawId && viewMap[app.indexView]) openArticleData(cur, viewMap[app.indexView]);
         return;
       }
+      const adminViewBtn = e.target.closest('[data-admin-view]');
+      if (adminViewBtn) { app.adminView = adminViewBtn.dataset.adminView; renderLaborAdminSidebar(); return; }
       const jumpKeyBtn = e.target.closest('[data-jump-key]');
       if (jumpKeyBtn) {
         const [lid, aid] = jumpKeyBtn.dataset.jumpKey.split(':');
@@ -3844,7 +3867,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L8（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L9（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });
@@ -4165,21 +4188,15 @@
     const uc = window.SixLawsUflb ? SixLawsUflb.countFor(key) : 0;
     if (!rc && !xc && !rg && !iq && !ec && !ic && !rgc && !scc && !fx && !bk && !uc && !IS_LABOR) return '';
     if (IS_LABOR) {
-      // 勞動六法來源分類（2026-12-25 Arny 定案）：行政＝函釋、命令（子法）；司法＝判決、裁決、憲釋、大法庭
-      const adminChips = [
-        (ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : '',
-        rgc ? chip('regs', '📜 命令', rgc) : '',
-        scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : '',
-      ].filter(Boolean).join('');
-      const judicialChips = [
-        bk ? chip('book', '📕 判決', bk) : '',
-        uc ? chip('uflb', '⚖ 裁決', uc) : '',
-        (rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : '',
-        rg ? chip('grand', '🏛 大法庭', rg) : '',
-      ].filter(Boolean).join('');
+      // L9（2026-12-25 Arny 定案）：司法／行政只作左欄分頁，條文旁回復 L7 按鈕列（無分組標籤）
       return `<div class="study-row">
-      ${adminChips ? `<span class="src-group src-admin" title="行政：函釋、命令">行政</span>${adminChips}` : ''}
-      ${judicialChips ? `<span class="src-group src-judicial" title="司法：判決、裁決、憲釋、大法庭">司法</span>${judicialChips}` : ''}
+      ${(ic || icc.obsolete) ? chip('interp', '🏛 函釋', ic, icc.obsolete ? `<span class="chip-obs" title="已不適用函釋">+${icc.obsolete}不適用</span>` : '') : ''}
+      ${rgc ? chip('regs', '📜 子法', rgc) : ''}
+      ${scc ? chip('scope', SixLawsInterp.scopeLabelFor(lawId, art.id), scc) : ''}
+      ${bk ? chip('book', '📕 判決', bk) : ''}
+      ${uc ? chip('uflb', '⚖ 裁決', uc) : ''}
+      ${(rc + xc) ? chip('rulings', '⚖️ 憲釋', rc + xc) : ''}
+      ${rg ? chip('grand', '🏛 大法庭', rg) : ''}
       ${penaltyFor(lawId, art.id).length ? chip('penalty', '⚠ 裁罰・期限', penaltyFor(lawId, art.id).length) : ''}
       ${(iq || iqAuto) ? chip('issues', '💡 問題', iq).replace('class="study-chip', 'class="study-chip chip-issue') : ''}
       ${fx ? chip('foreign', `${SixLawsForeign.flagFor(lawId, art.id)} 比較`, fx).replace('class="study-chip', 'class="study-chip chip-foreign') : ''}
@@ -4393,11 +4410,16 @@
   const INDEX_VIEW_META = [
     ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🏛 大法庭'], ['exams', '📝 考題']
   ];
+  // L9 勞動版「司法」分頁小類（裁決獨立小類，與判決分開呈現）
+  const JUDICIAL_META = [
+    ['book', '📕 判決'], ['shizi', '⚖️ 憲釋'], ['grand', '🏛 大法庭'], ['uflb', '⚖ 裁決']
+  ];
   let _indexSeq = 0;
   async function renderLawIndexSidebar() {
     const seq = ++_indexSeq;
     const lawId = app.indexLawId || (app.currentLaw && app.currentLaw.id);
-    const view = INDEX_VIEW_META.some(([v]) => v === app.indexView) ? app.indexView : 'grand';
+    const judicial = IS_LABOR && app.sidebarTab === 'judicial';
+    const view = (judicial ? JUDICIAL_META : INDEX_VIEW_META).some(([v]) => v === app.indexView) ? app.indexView : (judicial ? 'book' : 'grand');
     if (!lawId) { elSidebarBody.innerHTML = '<div class="empty-hint">先在中央選擇一部法規，左欄會顯示該法全體的索引清單。</div>'; return; }
     elSidebarBody.innerHTML = '<div class="empty-hint">載入本法索引中...</div>';
     let law;
@@ -4408,11 +4430,12 @@
       if (window.SixLawsBook) jobs.push(SixLawsBook.loadLaw(lawId));
       if (window.SixLawsExams) jobs.push(SixLawsExams.loadRefs(), SixLawsExams.loadBylaw(), SixLawsExams.loadIndex());
       if (view === 'shizi') jobs.push(Study.loadRulingIndex());
+      if (view === 'uflb' && window.SixLawsUflb) jobs.push(SixLawsUflb.load());
       await Promise.all(jobs);
     } catch (_) {}
-    if (seq !== _indexSeq || app.sidebarTab !== view) return;
+    if (seq !== _indexSeq || (app.sidebarTab !== view && !(judicial && app.sidebarTab === 'judicial'))) return;
     const esc = Engine.escapeHTML;
-    const label = (INDEX_VIEW_META.find(([v]) => v === view) || [])[1] || view;
+    const label = ((judicial ? JUDICIAL_META : INDEX_VIEW_META).find(([v]) => v === view) || [])[1] || view;
     const explicitKey = explicitArticleKey();
     const curKey = explicitKey && explicitKey.startsWith(lawId + ':') ? explicitKey
       : (view !== 'exams' && app.sideKey && app.sideKey.startsWith(lawId + ':') ? app.sideKey : null);
@@ -4449,6 +4472,19 @@
           <div class="study-card-head"><span>${esc(r[0])}</span><span class="rbadge ${(Study.TYPE_META[r[1]] || {}).cls || ''}">${(Study.TYPE_META[r[1]] || {}).short || r[1]}</span></div>
           <div class="study-card-text">第 ${esc(r[3])} 條${r[4] ? '｜' + esc(r[4]) : ''}</div></button>`;
       }).join('') + (idx.length > shown.length ? `<div class="empty-hint">共 ${idx.length} 筆，先顯示前 ${shown.length} 筆；點條文晶片可在右欄看該條全部。</div>` : '');
+    } else if (view === 'uflb') {
+      // 裁決：目前這部法掛載的不當勞動行為裁決（去重），點選跳掛載條文並開裁決面板
+      const all = window.SixLawsUflb ? await SixLawsUflb.load() : [];
+      const mine = all.filter((e) => (e.arts || []).some((k) => k.startsWith(lawId + ':')))
+        .sort((a, b) => String(b.date || b.y).localeCompare(String(a.date || a.y)));
+      total = mine.length;
+      listHTML = mine.map((e) => {
+        const k = (e.arts || []).find((x) => x.startsWith(lawId + ':'));
+        return `<button class="study-card${k === curKey ? ' index-active' : ''}" data-jump-key="${esc(k)}" data-open-study="uflb">
+          <div class="study-card-head"><span>${esc(e.no)}</span><span class="index-count">${esc(e.date || (e.y + '年'))}${e.res ? '・' + esc(e.res) : ''}</span></div>
+          <div class="study-card-text clamp3">${esc(e.gist || e.main || '')}</div>
+          <div class="study-card-text">第 ${esc(k.split(':')[1])} 條</div></button>`;
+      }).join('');
     } else if (view === 'exams') {
       // 考題左欄依年份、不分科：未選條文＝本法所有考題；選條文＝只該條考題
       const refs = await Exams.loadRefs();
@@ -4485,15 +4521,81 @@
         </button>`;
       }).join('');
     }
-    if (seq !== _indexSeq || app.sidebarTab !== view) return;
+    if (seq !== _indexSeq || (app.sidebarTab !== view && !(judicial && app.sidebarTab === 'judicial'))) return;
+    const subTabs = judicial ? `<div class="labor-subtabs">${JUDICIAL_META.map(([v, l]) =>
+      `<button type="button" class="filter-chip${v === view ? ' active' : ''}" data-index-view="${v}">${l}</button>`).join('')}</div>
+      <div class="labor-subsearch"><input type="search" class="labor-side-q" placeholder="搜尋本小類（案號、關鍵字）"></div>` : '';
     elSidebarBody.innerHTML = `
       <div class="index-head">
-        <div class="index-title">${esc(law.name)}｜${esc(label)}索引</div>
+        ${judicial ? `<div class="index-title">司法｜${esc(law.name)}</div>` : `<div class="index-title">${esc(law.name)}｜${esc(label)}索引</div>`}
+        ${subTabs}
         <div class="index-sub">左欄：${view === 'exams' ? (curKey ? `第 ${esc(curKey.split(':')[1])} 條考題 ${total} 題（依年份）` : `本法所有考題 ${total} 題（依年份、不分科）`) : `${app.currentLaw ? app.currentLaw.name : '本法'}全體 ${total} 則`}・右欄：目前條文${curKey ? `（第 ${esc(curKey.split(':')[1])} 條）` : ''}</div>
       </div>
       ${listHTML || '<div class="empty-hint">本法目前沒有這項索引資料。</div>'}`;
+    const sideQ = elSidebarBody.querySelector('.labor-side-q');
+    if (sideQ) sideQ.addEventListener('input', () => {
+      const q = sideQ.value.trim();
+      elSidebarBody.querySelectorAll('.study-card, .grand-card').forEach((el) => {
+        el.style.display = !q || el.textContent.includes(q) ? '' : 'none';
+      });
+    });
     const cur = elSidebarBody.querySelector('.index-active');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+
+  // L9 勞動版「行政」分頁：函釋（索引全收）／命令（勞動法規命令）兩小類
+  let _adminSeq = 0;
+  async function renderLaborAdminSidebar() {
+    const seq = ++_adminSeq;
+    const esc = Engine.escapeHTML;
+    const view = app.adminView === 'regs' ? 'regs' : 'interp';
+    const subTabs = `<div class="labor-subtabs">${[['interp', '🏛 函釋'], ['regs', '📜 命令']].map(([v, l]) =>
+      `<button type="button" class="filter-chip${v === view ? ' active' : ''}" data-admin-view="${v}">${l}</button>`).join('')}</div>`;
+    if (view === 'regs') {
+      const regs = app.catalog.filter((l) => app.laborSet.has(l.id) && l.category === '勞動法規命令')
+        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+      elSidebarBody.innerHTML = `<div class="index-head"><div class="index-title">行政｜命令</div>${subTabs}
+        <div class="index-sub">勞動法規命令共 ${regs.length} 部，點選開啟該命令</div>
+        <div class="labor-subsearch"><input type="search" class="labor-side-q" placeholder="搜尋命令名稱"></div></div>
+        <div class="labor-admin-list">${regs.map((l) =>
+          `<button class="study-card" data-open-law="${esc(l.id)}"><div class="study-card-head"><span>${esc(l.name)}</span><span class="index-count">${l.activeCount || ''}條</span></div></button>`).join('')}</div>`;
+    } else {
+      elSidebarBody.innerHTML = `<div class="index-head"><div class="index-title">行政｜函釋</div>${subTabs}
+        <div class="index-sub">載入函釋索引中…</div></div>`;
+      const L2 = window.SixLawsLaborL2;
+      const data = L2 && L2.loadInterp ? await L2.loadInterp() : { docs: [], list: [] };
+      if (seq !== _adminSeq || app.sidebarTab !== 'admin' || app.adminView !== 'interp') return;
+      const counts = (data.list || []).map((x) => (L2.lawName ? L2.lawName(x.file) : x.file) + ' ' + Object.keys(x.docs).length).join('、');
+      elSidebarBody.innerHTML = `<div class="index-head"><div class="index-title">行政｜函釋</div>${subTabs}
+        <div class="index-sub">站內勞動函釋共 ${data.docs.length} 則（同函掛多部法去重；各檔：${esc(counts)}）</div>
+        <div class="labor-subsearch"><input type="search" class="labor-side-q" placeholder="字號數字或主旨關鍵字，例：1150254518"></div></div>
+        <div class="labor-admin-list"></div>`;
+      const listEl = elSidebarBody.querySelector('.labor-admin-list');
+      const qEl = elSidebarBody.querySelector('.labor-side-q');
+      const renderList = () => {
+        const q = qEl.value.trim();
+        const digits = q.replace(/\D/g, '');
+        const rs = !q ? data.docs.slice(0, 60)
+          : data.docs.filter((d) => (digits && d.no.replace(/\D/g, '').includes(digits)) || d.subject.includes(q) || d.no.includes(q)).slice(0, 80);
+        listEl.innerHTML = (q ? '' : '<div class="empty-hint">最新 60 則；輸入字號數字或主旨關鍵字搜尋全部。</div>') +
+          (rs.length ? rs.map((d) => `<div class="study-card labor-admin-card">
+            <div class="study-card-head"><span>${esc(d.no)}</span><span class="index-count">${esc(d.date)}</span></div>
+            <div class="study-card-text clamp3">${esc(d.subject.slice(0, 160))}</div>
+            ${(d.mounts && d.mounts.length) ? `<div class="grand-refs">${d.mounts.map((k) =>
+              `<span class="mini-ref" data-jump-key="${esc(k)}" data-open-study="interp">${esc(L2.lawLabel ? L2.lawLabel(k) : k)} ›</span>`).join('')}</div>` : ''}
+          </div>`).join('') : '<div class="empty-hint">站內查無。再查勞動法令查詢系統（只用字號數字）確認後列入待補。</div>');
+      };
+      qEl.addEventListener('input', renderList);
+      renderList();
+      return;
+    }
+    const sideQ = elSidebarBody.querySelector('.labor-side-q');
+    if (sideQ) sideQ.addEventListener('input', () => {
+      const q = sideQ.value.trim();
+      elSidebarBody.querySelectorAll('.study-card').forEach((el) => {
+        el.style.display = !q || el.textContent.includes(q) ? '' : 'none';
+      });
+    });
   }
 
   // =========================================================================
