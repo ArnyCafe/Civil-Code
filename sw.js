@@ -24,6 +24,8 @@ const APP_SHELL = [
   './labor/index.html',
   './labor/manifest.json',
   './labor/icon.svg',
+  './js/labor-faq.js',
+  './data/labor-faq.json',
   './ml/index.html',
   './ml/manifest.json',
   './ml/icon.svg',
