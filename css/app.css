@@ -2703,9 +2703,8 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 [data-theme=dark] a,[data-theme=dark] .settings-link{color:#8ab4ff}
 /* L7 勞動版七分類樹 */
 .law-nav-item.labor-main .law-nav-name { font-weight: 700; }
-/* L8 勞動版來源分組：行政（函釋、命令）／司法（判決、裁決、憲釋、大法庭） */
-.study-row .src-group { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; margin-right: 2px; }
-.study-row .src-admin { background: rgba(59,130,246,.14); color: #1d4ed8; }
-.study-row .src-judicial { background: rgba(168,85,247,.14); color: #7e22ce; margin-left: 8px; }
-[data-theme="dark"] .study-row .src-admin { color: #93c5fd; }
-[data-theme="dark"] .study-row .src-judicial { color: #d8b4fe; }
+/* L9 勞動版左欄司法／行政分頁小類切換 */
+.labor-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.labor-subsearch { margin: 6px 0; }
+.labor-subsearch .labor-side-q { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); color: inherit; }
+.labor-admin-card { cursor: default; }
