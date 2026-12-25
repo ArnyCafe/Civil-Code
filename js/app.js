@@ -2180,6 +2180,7 @@
   }
 
   function inspectCurrentSelection(isPointerUp = false) {
+    if (app.isCoarsePointer && !app.hlMode) { hideSelectionUI(); return; } // 手只上下滑動；選螢光筆才選字
     if (app.reciteMode) {
       hideSelectionUI();
       return;
@@ -3027,7 +3028,7 @@
     `;
 
     hydrateAttachmentThumbs(elDrawerBody);
-    const area = $('drawerNoteArea');
+    const area = $('drawerNoteArea'); if (area && app.isCoarsePointer) setTimeout(()=>area.focus(),80); // 選筆記直接打字註解
     let selectedColor = curNoteColor;
     const saveNoteNow = (silent = false) => {
       Storage.setNote(key, area.value, selectedColor);
@@ -3754,7 +3755,7 @@
     // Highlighter Mode Topbar Controls
     $('btnHlMode').addEventListener('click', () => {
       app.hlMode = !app.hlMode;
-      $('hlModePill').classList.toggle('active', app.hlMode);
+      $('hlModePill').classList.toggle('active', app.hlMode); document.body.classList.toggle('hl-mode', app.hlMode); if(!app.hlMode) window.getSelection()?.removeAllRanges();
       showToast(app.hlMode ? `螢光筆模式已開啟（選字即畫${COLOR_META[app.hlPresetColor].name}色）` : '已關閉自動螢光筆模式');
     });
 
@@ -5919,7 +5920,7 @@
       if (!dot) return;
       app.hlPresetColor = dot.dataset.hlPreset;
       document.querySelectorAll('[data-hl-preset]').forEach((d) => d.classList.toggle('selected', d === dot));
-      if (!app.hlMode) { app.hlMode = true; $('hlModePill').classList.add('active'); }
+      if (!app.hlMode) { app.hlMode = true; $('hlModePill').classList.add('active'); document.body.classList.add('hl-mode'); }
       showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`);
     });
 
