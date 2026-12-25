@@ -205,7 +205,7 @@
         : (e[8] && e[8].length > e[4].length ? e[8] : e[4]);
       return `<div class="ir-hit" data-ir-i="${i}">
             <div class="ir-hit-head" data-ir-law="${esc(law[0])}" data-ir-art="${esc(e[6])}" data-ir-panel="${esc(e[7])}" title="${isExam && !e[7] ? '跳到相關條文' : '跳到所屬條文並開啟面板'}">
-            <span class="ir-tag">${['🏛 函釋','⚖️ 判決','📜 憲釋','🏛️ 大法庭','⚖ 裁決','📝 考題'][e[0]] || '判決'}</span>
+            <span class="ir-tag">${(IS_LABOR ? ['行政・函釋','司法・判決','司法・憲釋','司法・大法庭','司法・裁決','📝 考題'] : ['🏛 函釋','⚖️ 判決','📜 憲釋','🏛️ 大法庭','⚖ 裁決','📝 考題'])[e[0]] || '判決'}</span>
             <span class="ir-date">${esc(e[2] || (e[1] ? (e[1] - 1911) + '年' : ''))}</span>
             <span class="ir-no">${esc(isExam ? e[4] + ' ' + e[3] : fixNo(e[3]))}</span>
             <span class="ir-law">${esc(law[1])}${e[6] ? ' 第' + esc(e[6]) + '條' : ''}${lawCat(law[0]) ? '・' + esc(lawCat(law[0])) : ''}</span></div>${rel}
