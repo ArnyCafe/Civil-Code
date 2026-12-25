@@ -14,8 +14,11 @@
     ['hl', '🖍', '螢光筆'],
     ['line', '╱', '直線'],
     ['arrow', '➜', '箭頭'],
-    ['rect', '▭', '方框'],
-    ['ellipse', '◯', '圓圈'],
+    ['underline', 'U̲', '底線'],
+    ['wavy', '∿', '波浪線'],
+    ['bracket', '⎡', '括號'],
+    ['star', '★', '星號'],
+    ['question', '？', '問號'],
     ['text', 'T', '文字'],
     ['eraser', '🧽', '橡皮擦']
   ];
@@ -137,6 +140,20 @@
       ctx.beginPath();
       ctx.ellipse((p[0] + p[3]) / 2, (p[1] + p[4]) / 2, Math.abs(p[3] - p[0]) / 2 || 1, Math.abs(p[4] - p[1]) / 2 || 1, 0, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (s.t === 'underline' || s.t === 'wavy') {
+      ctx.lineWidth = s.w;
+      const x0=p[0],x1=p[3],y=(p[1]+p[4])/2;
+      ctx.beginPath();
+      if(s.t==='underline'){ctx.moveTo(x0,y);ctx.lineTo(x1,y);}
+      else{const n=Math.max(4,Math.round(Math.abs(x1-x0)/18));for(let i=0;i<=n*8;i++){const x=x0+(x1-x0)*i/(n*8);const yy=y+Math.sin(i/(n*8)*n*Math.PI*2)*5;i?ctx.lineTo(x,yy):ctx.moveTo(x,yy);}}
+      ctx.stroke();
+    } else if (s.t === 'bracket') {
+      ctx.lineWidth=s.w;const x=p[0],y0=Math.min(p[1],p[4]),y1=Math.max(p[1],p[4]),d=(p[3]>=p[0]?1:-1)*18;
+      ctx.beginPath();ctx.moveTo(x+d,y0);ctx.lineTo(x,y0);ctx.lineTo(x,(y0+y1)/2-10);ctx.lineTo(x-d*0.7,(y0+y1)/2);ctx.lineTo(x,(y0+y1)/2+10);ctx.lineTo(x,y1);ctx.lineTo(x+d,y1);ctx.stroke();
+    } else if (s.t === 'star' || s.t === 'question') {
+      const r=Math.max(18,Math.hypot(p[3]-p[0],p[4]-p[1])||28);
+      ctx.font=`bold ${r*1.6}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(s.t==='star'?'★':'？',p[0],p[1]);
     } else if (s.t === 'text') {
       ctx.font = `${s.w}px "PingFang TC","Noto Sans TC",sans-serif`;
       ctx.textBaseline = 'top';
@@ -167,6 +184,7 @@
       const w = Math.max(...lines.map((l) => l.length)) * s.w;
       return x >= s.x - r && x <= s.x + w + r && y >= s.y - r && y <= s.y + lines.length * s.w * 1.3 + r;
     }
+    if (s.t === 'star' || s.t === 'question') return Math.hypot(x-p[0],y-p[1])<r+30;
     if (s.t === 'rect' || s.t === 'ellipse') {
       const x0 = Math.min(p[0], p[3]), x1 = Math.max(p[0], p[3]), y0 = Math.min(p[1], p[4]), y1 = Math.max(p[1], p[4]);
       const inside = x >= x0 - r && x <= x1 + r && y >= y0 - r && y <= y1 + r;
@@ -228,7 +246,7 @@
           <canvas id="drawCanvas" width="${W}" height="${H}"></canvas>
           <textarea id="drawTextInput" class="draw-text-input" placeholder="輸入文字，點畫布其他處完成"></textarea>
         </div>
-        <div class="editor-hint">提示：Apple Pencil 有壓力感應；使用 Pencil 時手掌觸碰不會畫線。未儲存草稿會暫存，關閉重開可回復。「以本條條文為底」可直接在條文上圈畫。</div>
+        <div class="editor-hint">提示：Apple Pencil 有壓力感應；使用 Pencil 時手掌觸碰不會畫線。未儲存草稿會暫存，關閉重開可回復。打開即可用 Apple Pencil 直接在條文上寫；箭頭、底線、波浪線、括號、★、？標重點。</div>
       </div>`;
     document.body.appendChild(modal);
   }
@@ -240,7 +258,7 @@
     if (!modal) buildModal();
     const P = global.SixLawsPalette;
     const data = JSON.parse(JSON.stringify(opts.data || { w: W, h: H, bg: 'grid', strokes: [] }));
-    if (opts.bgText) data.bgText = opts.bgText;
+    if (opts.bgText) { data.bgText = opts.bgText; if (!opts.data || data.bg === 'article' || !data.strokes.length) data.bg = 'article'; }
     let tool = 'pen';
     let color = INKS[0];
     let width = 4;
@@ -281,7 +299,7 @@
     // 一律依 stage 實際可視區等比例計算並置中；旋轉／分割畫面改變時重算。
     let fitRaf = 0;
     const fitCanvas = () => {
-      if (!IS_LABOR || !modal.classList.contains('open')) return;
+      if (!modal.classList.contains('open')) return;
       const r = stage.getBoundingClientRect();
       const availW = Math.max(0, r.width - 16);
       const availH = Math.max(0, r.height - 16);
@@ -292,18 +310,16 @@
       canvas.style.height = h + 'px';
     };
     const scheduleFit = () => {
-      if (!IS_LABOR) return;
       cancelAnimationFrame(fitRaf);
       fitRaf = requestAnimationFrame(fitCanvas);
     };
     let stageObserver = null;
-    if (IS_LABOR && window.ResizeObserver) {
+    if (window.ResizeObserver) {
       stageObserver = new ResizeObserver(fitCanvas);
       stageObserver.observe(stage);
     }
     const onViewportResize = () => { fitCanvas(); scheduleFit(); };
-    if (IS_LABOR) {
-      window.addEventListener('resize', onViewportResize);
+    { window.addEventListener('resize', onViewportResize);
       window.addEventListener('orientationchange', onViewportResize);
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
     }
@@ -479,8 +495,7 @@
       modal.classList.remove('open');
       document.removeEventListener('keydown', keyHandler);
       document.documentElement.classList.remove('editor-open');
-      if (IS_LABOR) {
-        cancelAnimationFrame(fitRaf);
+      { cancelAnimationFrame(fitRaf);
         if (stageObserver) stageObserver.disconnect();
         window.removeEventListener('resize', onViewportResize);
         window.removeEventListener('orientationchange', onViewportResize);
