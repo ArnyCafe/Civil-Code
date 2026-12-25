@@ -1,10 +1,12 @@
-/* 勞動六法 L1–L6（2026-12-25）：實務任務導向呈現層。
+/* 勞動六法 L1–L7（2026-12-25）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
    L4 新增「問答」分頁（js/labor-faq.js，勞動部常見問答全收），與「問題」並存。
    L5 依 L3 功能測試報告修勞動範圍問題（版號點擊、提示文字、說明橫幅等）。
-   L6 加回「考題」分頁（js/labor-exams.js，只收律師二試選試勞動社會法），與問答分開。 */
+   L6 加回「考題」分頁（js/labor-exams.js，只收律師二試選試勞動社會法），與問答分開。
+   L7 左欄法典改以勞動法為核心的七分類（定義 js/labor-laws.js TAXONOMY），
+   民法僱傭（§482–489）節錄置個別勞動關係首位，子法跟母法、歸位不明列「其他」。 */
 (function () {
   var IS_LABOR = window.__EDITION__ === 'labor' || /\/labor(\/|$)/.test(location.pathname);
   var MODE_KEY = 'sixlaws.laborMode'; // 'practical'（實務版，預設）| 'pro'（專業版）
@@ -181,7 +183,7 @@
     isLabor: IS_LABOR, mode: mode, setMode: setMode,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L6（2026-12-25）'
+    version: 'L7（2026-12-25）'
   };
   if (!IS_LABOR) return;
 
@@ -273,13 +275,14 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L6（2026-12-25）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L7（2026-12-25）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
       '勞動法規' + (set && set.size ? ' ' + set.size + ' 部' : '') + '，與大六法共用同一份資料。' +
       'L4 新增「問答」分頁（勞動部常見問答 300 則）；L5 依功能測試報告修勞動範圍問題：' +
       '裁罰・期限逐條、朗讀清單改勞動範圍、判決關鍵字去重、問題意識與筆記只列勞動範圍、' +
-      '函釋索引顯示法規名稱、提示文字改勞動法舉例；L6 加回「考題」分頁（律師二試選試勞動社會法），與問答分開。</div></div></div>';
+      '函釋索引顯示法規名稱、提示文字改勞動法舉例；L6 加回「考題」分頁（律師二試選試勞動社會法），與問答分開；' +
+      'L7 左欄法典改七分類（個別勞動關係、集體勞動關係、社會保險與退休、職業安全衛生、行政管理與就業促進、程序與爭議處理、其他），民法僱傭節錄置首，子法跟母法歸位。</div></div></div>';
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       if (e.target === m || e.target.closest('.labor-l2-x')) m.remove();
@@ -337,14 +340,14 @@
       }, true);
     }
     applyMode();
-    // 版號 L6 + 實務/專業切換（頁首）；點版號看版本資訊
+    // 版號 L7 + 實務/專業切換（頁首）；點版號看版本資訊
     var actions = document.querySelector('.topbar-actions');
     if (actions && !document.getElementById('laborModeSwitch')) {
       var sw = document.createElement('span');
       sw.id = 'laborModeSwitch';
       sw.className = 'labor-mode-switch';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L6</button>' +
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L7</button>' +
         '<button type="button" data-labor-mode="practical" title="實務版：白話要點、函釋結論先行（人資、調解人、勞工局）">實務</button>' +
         '<button type="button" data-labor-mode="pro" title="專業版：完整判解、沿革理由、比較法（律師、法官）">專業</button>';
       actions.insertBefore(sw, actions.firstChild);

@@ -170,6 +170,8 @@
   // =========================================================================
   // Initialization
   // =========================================================================
+  // L7：民法僱傭節錄（債編第八節 §482–489），只在勞動版呈現，指向民法資料不複製
+  const LABOR_EMPLOYMENT = { id: 'civil_employment', count: 8, name: '民法僱傭', short: '僱傭', from: 482, to: 489 };
   const CIVIL_PARTS = [
     { id: 'civil_zongze', count: 154, name: '民法總則', short: '總則', from: 1, to: 152 },
     { id: 'civil_zhaibian', count: 672, name: '民法債編', short: '債編', from: 153, to: 756 },
@@ -282,6 +284,13 @@
       const par = app.catalog.find((l) => l.id === nl.parent);
       if (par) app.catalog.splice(app.catalog.indexOf(par) + 1, 0, nl); else app.catalog.push(nl);
     }
+    if (IS_LABOR && !app.catalog.some((l) => l.id === LABOR_EMPLOYMENT.id)) {
+      const cm = app.catalog.find((l) => l.id === 'civil');
+      if (cm) app.catalog.push({ ...cm, id: LABOR_EMPLOYMENT.id, name: '民法僱傭（債編第八節）',
+        shorts: ['民法僱傭', '僱傭'], note: '民法第482–489條節錄（共用民法判解與筆記）',
+        category: '個別勞動關係', parent: 'civil', virtual: true,
+        activeCount: LABOR_EMPLOYMENT.count, totalCount: LABOR_EMPLOYMENT.count });
+    }
     app.catalog.forEach((l) => app.lawMap.set(l.id, l));
     app.laborSet = new Set(app.catalog.filter((l) => LaborSel.isLaborLaw(l)).map((l) => l.id));
     try { app.navOpen = new Map(JSON.parse(localStorage.getItem('sixlaws_navOpen') || '[]')); } catch (_) {}
@@ -312,7 +321,7 @@
       return;
     }
     const settings = Storage.getSettings();
-    const startLaw = (app.lawMap.has(settings.lastLawId) && (!IS_LABOR || app.laborSet.has(settings.lastLawId))) ? settings.lastLawId : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
+    const startLaw = (app.lawMap.has(settings.lastLawId) && (!IS_LABOR || app.laborSet.has(settings.lastLawId) || settings.lastLawId === LABOR_EMPLOYMENT.id)) ? settings.lastLawId : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
     await openLaw(startLaw, settings.lastArtId);
   }
 
@@ -618,8 +627,8 @@
     try { localStorage.setItem('sixlaws_pinnedLaws', JSON.stringify(a)); } catch (_) {}
   }
   function quickSectionsHTML() {
-    const pinned = navList('sixlaws_pinnedLaws').filter((id) => !IS_LABOR || app.laborSet.has(id));
-    const recent = navList('sixlaws_recentLaws').filter((id) => !pinned.includes(id) && (!IS_LABOR || app.laborSet.has(id))).slice(0, 5);
+    const pinned = navList('sixlaws_pinnedLaws').filter((id) => !IS_LABOR || app.laborSet.has(id) || id === LABOR_EMPLOYMENT.id);
+    const recent = navList('sixlaws_recentLaws').filter((id) => !pinned.includes(id) && (!IS_LABOR || app.laborSet.has(id) || id === LABOR_EMPLOYMENT.id)).slice(0, 5);
     if (!pinned.length && !recent.length) return '';
     const sec = (key, name, ids) => {
       if (!ids.length) return '';
@@ -734,9 +743,9 @@
     const q0 = (elSidebarLawFilter.value || '').trim().toLowerCase();
     if (IS_LABOR) {
       _pinCache = null;
-      renderLawsListByCategory(app.laborSet);
+      renderLaborTaxonomy(q0);
       if (!q0) elSidebarBody.insertAdjacentHTML('afterbegin',
-        `<div class="eink-scope">勞動六法：勞動部主管法規與勞動相關法規 ${app.laborSet.size} 部（大六法共收錄 ${app.catalog.length} 部），勞動部函釋、不當勞動行為裁決與組織法群全收；介面與資料與大六法相同。</div>` + quickSectionsHTML());
+        `<div class="eink-scope">勞動六法：以勞動法為核心的七分類，共 ${app.laborSet.size} 部＋民法僱傭節錄（子法跟母法歸位，歸位不明者列「其他」）；勞動部函釋、不當勞動行為裁決與組織法群全收，資料與大六法共用。</div>` + quickSectionsHTML());
       return;
     }
     if (isEink() && !app.einkShowAll) { _pinCache = null; renderEinkLawsList(); return; }
@@ -753,6 +762,61 @@
       return;
     }
     renderLawsListByCategory();
+  }
+
+  // L7：勞動版七分類樹（定義見 js/labor-laws.js TAXONOMY）；子法跟母法，歸位不明進「其他」
+  function renderLaborTaxonomy(q) {
+    const Sel = window.SixLawsLabor;
+    const laws = app.catalog.filter((l) => app.laborSet.has(l.id) || l.id === LABOR_EMPLOYMENT.id);
+    const match = (law, catName) => !q ||
+      `${law.name} ${(law.shorts || []).join(' ')} ${law.note || ''} ${catName}`.toLowerCase().includes(q);
+    const byCat = Sel.TAXONOMY.map(() => new Map()); // cat -> rootId -> [law]
+    for (const law of laws) {
+      const { cat, root } = Sel.classify(law, (id) => app.lawMap.get(id));
+      if (!match(law, Sel.TAXONOMY[cat].name)) continue;
+      if (!byCat[cat].has(root)) byCat[cat].set(root, []);
+      byCat[cat].get(root).push(law);
+    }
+    const navItem = (law, sub) => {
+      const active = (app.currentVirtualId || (app.currentLaw && app.currentLaw.id)) === law.id ? ' active' : '';
+      const sc = Storage.getLawStudyCount(law.id === LABOR_EMPLOYMENT.id ? 'civil' : law.id);
+      const badge = sc > 0 ? `<span class="study-dot" title="已畫線/註解/書籤條數">${sc}</span>` : '';
+      const tag = law.id === 'labor_contract' ? '<span class="stale-tag" title="尚未施行">未施行</span>' : '';
+      return `<button class="law-nav-item${sub ? ' sub' : ' labor-main'}${active}" data-open-law="${law.id}">
+        <span class="law-nav-name" title="${Engine.escapeHTML(law.name)}">${Engine.escapeHTML(law.name)}${lawDateTag(law)}</span>
+        <span class="law-nav-meta">${law.stale ? '<span class="stale-tag" title="111.05.01 起不再適用">停用</span>' : ''}${tag}${badge}<span>${law.activeCount}條</span></span>
+      </button>`;
+    };
+    const parts = [];
+    Sel.TAXONOMY.forEach((c, ci) => {
+      const groups = byCat[ci];
+      const total = [...groups.values()].reduce((n, a) => n + a.length, 0);
+      if (!total) return;
+      const catKey = 'labor:' + c.name;
+      const isClosed = !q && app.closedCats.has(catKey);
+      parts.push(`<div class="cat-group labor-cat${isClosed ? ' closed' : ''}" data-cat="${Engine.escapeHTML(catKey)}">`);
+      parts.push(`<button class="cat-header" data-toggle-cat="${Engine.escapeHTML(catKey)}">
+          <span>${Engine.escapeHTML(c.name)} (${total})</span><span class="cat-chevron">▼</span></button>`);
+      parts.push('<div class="cat-list">');
+      // 主法依 TAXONOMY 順序；其他類依母法名分組
+      const roots = c.mains.filter((id) => groups.has(id))
+        .concat([...groups.keys()].filter((id) => !c.mains.includes(id)));
+      for (const root of roots) {
+        const arr = groups.get(root);
+        const main = arr.find((l) => l.id === root);
+        const subs = arr.filter((l) => l.id !== root);
+        if (main) parts.push(navItem(main, false));
+        else if (ci === Sel.TAXONOMY.length - 1) {
+          const pm = app.lawMap.get(root);
+          parts.push(`<div class="labor-other-head">${Engine.escapeHTML(pm ? '母法：' + pm.name : '母法未收錄')}</div>`);
+        }
+        for (const law of subs) parts.push(navItem(law, true));
+        if (!main && ci !== Sel.TAXONOMY.length - 1) for (const law of arr) if (!subs.includes(law)) parts.push(navItem(law, true));
+      }
+      parts.push('</div></div>');
+    });
+    elSidebarBody.innerHTML = parts.length ? parts.join('')
+      : '<div class="empty-hint">找不到符合的法規名稱</div>';
   }
 
   function renderLawsListByCategory(only) {
@@ -1068,7 +1132,8 @@
         const pt = CIVIL_PARTS.find((x) => n >= x.from && n <= x.to) || CIVIL_PARTS[0];
         return openLaw(pt.id, targetArtId, targetIdx, opts);
       }
-      const part = CIVIL_PARTS.find((pt) => pt.id === lawId);
+      const part = CIVIL_PARTS.find((pt) => pt.id === lawId)
+        || (IS_LABOR && lawId === LABOR_EMPLOYMENT.id ? LABOR_EMPLOYMENT : null);
       const baseId = part ? 'civil' : lawId;
       let law = await Engine.loadLaw(baseId);
       if (part) {
@@ -1083,7 +1148,8 @@
         while (items.length && items[items.length - 1].t === 'C') items.pop();
         const chapters = [];
         items.forEach((it, i) => { if (it.t === 'C') chapters.push({ idx: i, indent: it.i || 0, text: it.x }); });
-        law = { ...law, name: part.name, note: `民法第${part.from}–${part.to}條（共用民法判解與筆記）`,
+        law = { ...law, name: part.id === LABOR_EMPLOYMENT.id ? '民法僱傭（債編第八節）' : part.name,
+          note: `民法第${part.from}–${part.to}條${part.id === LABOR_EMPLOYMENT.id ? '節錄' : ''}（共用民法判解與筆記）`,
           items, chapters, activeCount: items.filter((it) => it.t === 'A').length,
           _artMap: new Map(items.filter((it) => it.t === 'A').map((it) => [it.id, it])) };
       }
@@ -3782,7 +3848,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L6（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L7（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? app.laborSet.size : app.catalog.length} 部法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       openModal('settingsModal');
     });

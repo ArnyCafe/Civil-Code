@@ -29,5 +29,86 @@
   function isLaborId(id, category) {
     return extra.has(id) || CATEGORIES.includes(category);
   }
-  global.SixLawsLabor = { CATEGORIES, EXTRA_IDS, isLaborLaw, isLaborId };
+  // 七分類：主法依序歸位；子法沿 parent 鏈跟母法，找不到主法者進「其他」
+  const TAXONOMY = [
+    { name: '個別勞動關係', mains: ['civil_employment', 'labor_std', 'labor_std_rules', 'labor_leave',
+      'gender_work', 'min_wage', 'mass_layoff', 'delivery', 'labor_contract'] },
+    { name: '集體勞動關係', mains: ['labor_union', 'coll_agree', 'welfare_fund'] },
+    { name: '社會保險與退休', mains: ['labor_ins', 'emp_ins', 'labor_occ_ins', 'labor_pen', 'occ_victim'] },
+    { name: '職業安全衛生', mains: ['osha'] },
+    { name: '行政管理與就業促進', mains: ['labor_insp', 'emp_serv', 'voc_train', 'senior_emp',
+      'foreign_talent', 'mol_org', 'mol_bli_org', 'mol_wda_org', 'mol_ilosh_org', 'mol_blf_org', 'mol_osha_org'] },
+    { name: '程序與爭議處理', mains: ['labor_disp', 'labor_inc', 'labor_inc_rules', 'labor_inc_trial_rules'] },
+    { name: '其他', mains: [] },
+  ];
+  const MAIN_CAT = new Map();
+  TAXONOMY.forEach((c, i) => c.mains.forEach((id) => MAIN_CAT.set(id, i)));
+  const OTHER = TAXONOMY.length - 1;
+  // 主題覆寫（2026-12-25 Arny 定案）：母法不在勞動清單的子法，依主題歸位；
+  // 未列者（純規費、獎章、交代、兵役、科研成果等）留「其他」，不硬塞。
+  const OVERRIDE = {
+    // 行政管理與就業促進
+    mol_fl002599: 4, // 特殊境遇家庭創業貸款補助辦法
+    mol_fl014948: 4, // 勞工教育實施辦法
+    mol_fl015134: 4, // 就業安定基金收支保管及運用辦法
+    mol_fl015135: 4, // 取得華僑身分香港澳門居民聘僱及管理辦法
+    mol_fl015141: 4, // 進用身心障礙者工作績優機關（構）獎勵辦法
+    mol_fl015143: 4, // 身心障礙者職業輔導評量實施方式及補助準則
+    mol_fl022793: 4, // 勞工志願服務獎勵辦法
+    mol_fl033749: 4, // 原住民待工期間職前訓練經費補助辦法
+    mol_fl036324: 4, // 律師聘僱外國人從事助理或顧問工作許可及管理辦法
+    mol_fl044165: 4, // 家庭暴力被害人創業貸款補助辦法
+    mol_fl045260: 4, // 身心障礙者職務再設計實施方式及補助準則
+    mol_fl045261: 4, // 身心障礙者庇護工場設立管理及補助準則
+    mol_fl045262: 4, // 身心障礙者創業輔導服務實施方式及補助準則
+    mol_fl045263: 4, // 庇護工場身心障礙者職業災害補償費用補助辦法
+    mol_fl045264: 4, // 身心障礙者職業訓練機構設立管理及補助準則
+    mol_fl045265: 4, // 身心障礙者職業重建服務專業人員遴用及培訓準則
+    mol_fl045266: 4, // 身心障礙者就業基金撥交就業安定基金提撥及分配辦法
+    mol_fl045267: 4, // 身心障礙者就業服務機構設立管理及補助準則
+    mol_fl048019: 4, // 從事精神疾病病人社區支持及復健服務獎勵補助辦法
+    mol_fl049404: 4, // 人口販運被害人工作許可及管理辦法
+    mol_fl061502: 4, // 視覺功能障礙者按摩工作輔導及補助辦法
+    mol_fl063950: 4, // 身心障礙者定額進用不列入員工總人數計算單位職務分析標準
+    mol_fl070132: 4, // 人力仲介業個人資料檔案安全維護計畫及處理辦法
+    mol_fl073488: 4, // 私立職業訓練機構個人資料檔案安全維護計畫及處理辦法
+    mol_fl073542: 4, // 金融監督管理委員會輔導及獎勵主管事業機構成立關係企業僱用身心障礙者辦法
+    mol_fl073750: 4, // 交通部主管事業機構成立關係企業僱用身心障礙者輔導及獎勵辦法
+    mol_fl074315: 4, // 文化部輔導及獎勵主管事業機構成立關係企業僱用身心障礙者辦法
+    mol_fl079178: 4, // 家庭暴力被害人就業服務辦法
+    mol_fl082982: 4, // 因應貿易自由化勞工就業調整支援措施實施辦法
+    mol_fl091622: 4, // 勞動財團法人會計處理及財務報告編製準則
+    mol_fl091623: 4, // 勞動財團法人工作計畫經費預算工作報告及財務報表編製辦法
+    mol_fl092280: 4, // 內政部輔導及獎勵主管事業機構成立關係企業僱用身心障礙者辦法
+    mol_fl092798: 4, // 勞動部主管勞動財團法人誠信經營規範指導原則
+    mol_fl093530: 4, // 勞動部對受嚴重特殊傳染性肺炎影響勞工紓困辦法
+    mol_fl098454: 4, // 人力供應業個人資料檔案安全維護計畫及處理辦法
+    mol_fl105433: 4, // 因應國際情勢支持勞工安定就業辦法
+    // 集體勞動關係
+    mol_fl044341: 1, // 民間參與勞工福利設施接管營運辦法
+    mol_fl093381: 1, // 勞動部主管職工福利委員會財團法人會計處理及財務報告編製準則
+    mol_fl093382: 1, // 勞動部主管職工福利委員會財團法人工作計畫經費預算工作報告及財務報表編製辦法
+    mol_fl093383: 1, // 勞動部主管職工福利委員會財團法人誠信經營規範指導原則
+    // 社會保險與退休
+    mol_fl014090: 2, // 全民健康保險保險人受託辦理職業災害保險醫療給付費用償付辦法
+    mol_fl043109: 2, // 勞工退休基金監理會編制表
+    mol_fl072979: 2, // 勞動業務公益信託許可及監督辦法
+    mol_fl081603: 2, // 災區受災勞工保險與勞工職業災害保險及就業保險被保險人保險費支應及傷病給付辦法
+    // 職業安全衛生
+    mol_fl025345: 3, // 船員體格健康檢查及醫療機構指定辦法
+  };
+  // 回傳 { cat: 分類索引, root: 歸位的主法 id（其他類為鏈末端 id） }
+  function classify(law, getLaw) {
+    if (law && OVERRIDE[law.id] !== undefined) return { cat: OVERRIDE[law.id], root: law.parent || '' };
+    let cur = law;
+    for (let i = 0; i < 10 && cur; i++) {
+      if (MAIN_CAT.has(cur.id)) return { cat: MAIN_CAT.get(cur.id), root: cur.id };
+      const p = cur.parent && getLaw ? getLaw(cur.parent) : null;
+      if (!p) return { cat: OTHER, root: cur === law ? '' : cur.id };
+      cur = p;
+    }
+    return { cat: OTHER, root: law ? law.id : '' };
+  }
+  const EMPLOYMENT = { id: 'civil_employment', name: '民法僱傭', from: 482, to: 489 };
+  global.SixLawsLabor = { CATEGORIES, EXTRA_IDS, isLaborLaw, isLaborId, TAXONOMY, OVERRIDE, classify, EMPLOYMENT };
 })(window);
