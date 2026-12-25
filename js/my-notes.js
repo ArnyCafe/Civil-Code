@@ -128,7 +128,7 @@
     const btn = document.createElement('button');
     btn.className = 'icon-btn'; btn.id = 'btnMyTitles';
     btn.title = '我的標題・集中筆記・疑問';
-    btn.innerHTML = '<span class="btn-lbl">意識</span>';
+    btn.innerHTML = '<span>🧭</span><span class="btn-lbl">意識</span>';
     bar.insertBefore(btn, document.querySelector('#btnGuide'));
     const panel = document.createElement('div');
     panel.id = 'myTitlesPanel';

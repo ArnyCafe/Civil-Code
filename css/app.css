@@ -1628,6 +1628,8 @@ a.xref-link:hover {
   }
   .brand-text { display: none; }
   .icon-btn .btn-lbl { display: none; }
+  #btnNews .btn-lbl, #btnMyTitles .btn-lbl, #btnToggleDrawer .btn-lbl { display: inline; }
+  .topbar .icon-btn, .topbar .toggle-pill { min-height: 44px; min-width: 44px; }
   .reading-scroll { padding: 14px 12px calc(120px + var(--safe-bottom)); }
   .law-subbar { padding: 10px 14px; }
   .article-card { padding: 13px 14px; }

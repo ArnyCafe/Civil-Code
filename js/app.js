@@ -2940,6 +2940,7 @@
   function bindEvents() {
     // Sidebar Toggle
     $('btnToggleSidebar').addEventListener('click', () => {
+      if (window.innerWidth <= 900 && elSidebar.classList.contains('collapsed') && app.drawerOpen) closeDrawer();
       elSidebar.classList.toggle('collapsed');
       app.sidebarAutoCollapsed = false;
       updateBackdrop();
@@ -2947,7 +2948,7 @@
 
     $('btnToggleDrawer').addEventListener('click', () => {
       if (app.drawerOpen) closeDrawer();
-      else openSidePanel();
+      else { if (window.innerWidth <= 900) elSidebar.classList.add('collapsed'); openSidePanel(); }
     });
     $('btnCloseDrawer').addEventListener('click', closeDrawer);
 
