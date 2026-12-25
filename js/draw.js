@@ -785,6 +785,48 @@
     document.addEventListener('touchstart', stylusGuard, { passive: false, capture: true });
     document.addEventListener('touchmove', stylusGuard, { passive: false, capture: true });
 
+    // 常駐小工具列：直接手寫時改顏色／橡皮擦／鋼筆・螢光筆
+    const penBar = document.createElement('div');
+    penBar.className = 'penink-bar';
+    penBar.setAttribute('aria-label', '手寫工具');
+    penBar.innerHTML =
+      '<button type="button" data-ptool="fountain" title="鋼筆" aria-label="鋼筆">🖋</button>' +
+      '<button type="button" data-ptool="hl" title="螢光筆" aria-label="螢光筆">🖍</button>' +
+      '<button type="button" data-ptool="eraser" title="橡皮擦" aria-label="橡皮擦">🧽</button>' +
+      '<span class="penink-sep"></span>' +
+      [...INKS, ...HL_INKS].map((c) => `<button type="button" class="penink-dot" data-pcolor="${c}" style="background:${c}" title="顏色 ${c}" aria-label="顏色 ${c}"></button>`).join('') +
+      '<button type="button" data-pcollapse title="收起工具列" aria-label="收起工具列">▾</button>';
+    document.body.appendChild(penBar);
+    const syncPenBar = () => {
+      const pref = loadPenTool();
+      penBar.querySelectorAll('[data-ptool]').forEach((b) => b.classList.toggle('active', b.dataset.ptool === pref.tool));
+      penBar.querySelectorAll('[data-pcolor]').forEach((b) => b.classList.toggle('active', b.dataset.pcolor === pref.color && pref.tool !== 'eraser'));
+    };
+    penBar.addEventListener('click', (e) => {
+      const pref = loadPenTool();
+      const collapse = e.target.closest('[data-pcollapse]');
+      if (collapse) {
+        const collapsed = penBar.classList.toggle('collapsed');
+        collapse.textContent = collapsed ? '✒️' : '▾';
+        collapse.title = collapsed ? '展開手寫工具' : '收起工具列';
+        return;
+      }
+      const toolBtn = e.target.closest('[data-ptool]');
+      if (toolBtn) {
+        pref.tool = toolBtn.dataset.ptool;
+        if (pref.tool === 'hl' && !HL_INKS.includes(pref.color)) pref.color = HL_INKS[0];
+        if (pref.tool === 'fountain' && !INKS.includes(pref.color)) pref.color = INKS[0];
+        savePenTool(pref.tool, pref.color, pref.width); syncPenBar(); return;
+      }
+      const colorBtn = e.target.closest('[data-pcolor]');
+      if (colorBtn) {
+        pref.color = colorBtn.dataset.pcolor;
+        pref.tool = HL_INKS.includes(pref.color) ? 'hl' : 'fountain';
+        savePenTool(pref.tool, pref.color, pref.width); syncPenBar();
+      }
+    });
+    syncPenBar();
+
     let cur = null; // {anchor,key,rect,stroke,live,ctx,erase}
     const liveCanvas = () => {
       let cv = document.getElementById('peninkLive');
@@ -832,7 +874,7 @@
       if (e.pointerType !== 'pen') return; // 手指／滑鼠不落筆：手指捲動、滑鼠選字
       const t = e.target;
       if (!t || t.nodeType !== 1) return;
-      if (t.closest('button,a,input,select,textarea,[contenteditable="true"],.ink-toolbar,.ink-canvas-edit,#drawCanvas,.modal,header,nav,.sidebar-tabs')) return;
+      if (t.closest('button,a,input,select,textarea,[contenteditable="true"],.ink-toolbar,.penink-bar,.ink-canvas-edit,#drawCanvas,.modal,header,nav,.sidebar-tabs')) return;
       const anchor = penAnchorFor(t);
       if (!anchor) return;
       e.preventDefault();

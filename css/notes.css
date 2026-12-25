@@ -408,3 +408,13 @@
 .penink-anchor { position: relative; }
 .penink-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .penink-live { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 999; }
+
+.penink-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 16px); overflow-x: auto; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 18px rgba(0,0,0,.18); scrollbar-width: none; }
+.penink-bar::-webkit-scrollbar { display: none; }
+.penink-bar button { flex: 0 0 auto; min-width: 38px; height: 38px; border: 1px solid transparent; border-radius: 999px; background: transparent; font-size: 19px; cursor: pointer; }
+.penink-bar button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.penink-bar .penink-dot { width: 26px; min-width: 26px; height: 26px; border: 2px solid rgba(127,127,127,.45); padding: 0; }
+.penink-bar .penink-dot.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.penink-sep { flex: 0 0 auto; width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
+.penink-bar.collapsed > *:not([data-pcollapse]) { display: none; }
+@media print { .penink-bar { display: none; } }
