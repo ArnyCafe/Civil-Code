@@ -798,7 +798,7 @@
       parts.push(`<button class="cat-header" data-toggle-cat="${Engine.escapeHTML(catKey)}">
           <span>${Engine.escapeHTML(c.name)} (${total})</span><span class="cat-chevron">▼</span></button>`);
       parts.push('<div class="cat-list">');
-      // 主法依 TAXONOMY 順序；其他類依母法名分組
+      // 主法依 TAXONOMY 順序；不在勞動清單的母法不作分組標題，子法直接列出（2026-12-25 Arny 定案）
       const roots = c.mains.filter((id) => groups.has(id))
         .concat([...groups.keys()].filter((id) => !c.mains.includes(id)));
       for (const root of roots) {
@@ -806,10 +806,6 @@
         const main = arr.find((l) => l.id === root);
         const subs = arr.filter((l) => l.id !== root);
         if (main) parts.push(navItem(main, false));
-        else if (ci === Sel.TAXONOMY.length - 1) {
-          const pm = app.lawMap.get(root);
-          parts.push(`<div class="labor-other-head">${Engine.escapeHTML(pm ? '母法：' + pm.name : '母法未收錄')}</div>`);
-        }
         for (const law of subs) parts.push(navItem(law, true));
         if (!main && ci !== Sel.TAXONOMY.length - 1) for (const law of arr) if (!subs.includes(law)) parts.push(navItem(law, true));
       }
