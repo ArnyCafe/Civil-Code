@@ -328,9 +328,11 @@
           (law.artList ? '<div class="dash-amend-gist">共修正 ' + law.count + ' 條：' +
             esc(law.artList.map(artLabel).join('、')) + '</div>' : '');
       }
-      var rel = isOrder
-        ? '命令位階：看母法授權依據、授權明確性與是否逾越母法；細節數字（費率、期限、表單）是一試選擇題考點。'
-        : '法律位階：新法改變要件與效果，申論與選擇都考；注意施行日與新舊法適用，點法名回條文做筆記。';
+      var rel = (law.core ? '核心法典' : '考試相關') +
+        (law.examCount ? '・本法典收錄考題掛載 ' + law.examCount + ' 題' : '') + '。' +
+        (isOrder
+        ? '命令位階：看母法授權依據、授權明確性與是否逾越母法，不必背太細的表單費率。'
+        : '法律位階：新法改變要件與效果，申論與選擇都考；注意施行日與新舊法適用，點法名回條文做筆記。');
       return '<div class="dash-amend-item">' +
         row(law.id, '<b>' + esc(law.name) + '</b>', esc(law.category || ''), rocDate(law.modifiedDate)) +
         '<div class="dash-amend-body">' + body +
@@ -342,8 +344,8 @@
     }
     if (!am.laws && !am.orders) return empty('儀表板索引載入失敗，請跑 tools/build_dashboard.py 重新產生。');
     return '<div class="dash-cols">' +
-      col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', am.laws, false) +
-      col('🏛 命令修正（行政機關依授權發布）', 'dash-order', am.orders, true) + '</div>';
+      col('⚖ 法律修正（只列與考試最相關）', 'dash-law', am.laws, false) +
+      col('🏛 命令修正（只列核心子法，不列太細）', 'dash-order', am.orders, true) + '</div>';
   }
 
   /* ---------- 4. 解釋儀表板 ---------- */
@@ -393,7 +395,7 @@
       why: '為何看：進度看得見，才知道今天該讀哪一法、哪一條落後。',
       exam: '考試連結：一一一一——最後一個月讀懂所有要考法典、最後一週查筆記無疑問、最後一天第三次、最後一小時看結構第四次。設考試日後自動排節點。' },
     { id: 'amend', title: '📜 修法儀表板', wide: true,
-      why: '為何看：條文會變，背舊法答錯。每部列修正重點；修正十條以下者，條號與內容直接寫出，不必另查。',
+      why: '為何看：條文會變，背舊法答錯。只列與考試最相關者（核心法典＋考題掛載＋近期修正排序），太細的內部規範與表單費率不列；每部列修正重點，修正十條以下者條號與內容直接寫出。',
       exam: '考試連結：法律修正改變權利義務的要件與效果，是申論與選擇題直接考點，常考新舊法適用與施行日。命令修正位階不同：行政機關依法律授權訂的細節（程序、費率、表單），不得逾越母法；考點在授權明確性、法律保留、逾越授權是否無效。兩者不同格，故分欄看：法律先看修正重點，命令看它有沒有母法依據。' },
     { id: 'interp', title: '📩 解釋儀表板', wide: false,
       why: '為何看：法條文字抽象，解釋告訴你機關與憲法法庭實際怎麼讀它。',

@@ -3,10 +3,14 @@
 來源：勞動部新聞公告、全國法規資料庫最新訊息、法務部新聞發布、法源法律新聞（勞動關鍵字）。
 用法：python3 tools/fetch_news.py
 抓取失敗的來源保留舊資料並在 sources 註記 error，不空白假裝最新。
-精選判決 data/featured.json 人工加入，本工具不更動。
+精選判決 data/featured.json 人工加入，本工具不更動，但會同步進儀表板。
+同步：寫完 news.json 後自動重跑 tools/build_dashboard.py 更新共用
+ data/dashboard-index.json/.js（大/勞動共用）；全國法規資料庫新訊
+ （與電子報同源）有新修正時，儀表板修法/命令清單一併重算，
+ 精選判決 featured.json 亦由同一索引帶入儀表板。
 news.json 中 manual=true 的項目（如法源新聞全文、聯合新聞網連結）重抓時保留並置前，同標題自動抓取項目去重；不在自動抓取清單的 manual 來源（如 udn）整組保留。
 """
-import json, re, sys, urllib.request, urllib.parse
+import json, re, subprocess, sys, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
@@ -159,6 +163,11 @@ def main():
             'featuredNote': '精選判決人工加入 data/featured.json（title/caseNo/gist/url），目前留空。'}
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     print('wrote', OUT)
+    # 每日新聞同步儀表板共用索引（修法/命令/釋令/精選判決同一份）
+    bd = ROOT / 'tools' / 'build_dashboard.py'
+    if bd.exists():
+        r = subprocess.run([sys.executable, str(bd)], capture_output=True, text=True)
+        print('dashboard-index sync:', (r.stdout or r.stderr).strip()[:300])
 
 if __name__ == '__main__':
     main()

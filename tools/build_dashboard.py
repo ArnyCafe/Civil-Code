@@ -2,14 +2,36 @@
 """產出儀表板索引 data/dashboard-index.json 與 data/dashboard-index.js。
 
 資料來源：repo 內 data/（若存在）優先，否則抓 GitHub Pages 線上 data/。
-內容：最近法律/命令修正（修正重點＋十條以下條號內容）、考題分母與
+內容：與考試最相關的法律/命令修正（核心95部＋考題掛載數＋近期加權
+篩選排序，法律12部、命令8部，不列太細的內部規範與表單費率細節；
+修正重點＋十條以下條號內容）、考題分母與
 民法實例題號清單、重要釋令、最新憲釋、近日重要判決。
 用法：python3 tools/build_dashboard.py [--base-url URL] [--out-dir DIR]
+同步：每日新聞 tools/fetch_news.py 更新 news.json 後自動重跑本工具；
+全國法規資料庫新訊（電子報同源）觸發修法清單重算；精選判決
+featured.json 與新聞共用同一 dashboard-index，大/勞動共用不各修一套。
 """
 import argparse, json, re, sys, urllib.request
 from pathlib import Path
 
 DEFAULT_BASE = "https://arnycafe.github.io/Civil-Code"
+
+CORE95 = set("""const const_add civil civ_proc crim crim_proc admin_proc admin_lit
+comp_exec family non_lit conflict_laws company insurance bill securities maritime
+const_proc admin_pen admin_exec state_comp admin_app court_org land land_reg_rules
+labor_std lawyer lawyer_ethics crsl local_gov law_d0030001 consumer fair_trade
+copyright trademark patent pdpa gov_info law_h0080067 dom_violence trade_secret
+labor_union coll_agree labor_disp labor_ins emp_ins labor_occ_ins gender_work
+labor_pen tax_coll income_tax vat estate_tax land_tax house_tax fiscal_div taxpayer
+ocean_basic territorial_sea eez ship seafarer civil_gen_enf civil_obl_enf
+civil_prop_enf civil_fam_enf civil_succ_enf civ_proc_enf crim_enf crim_proc_enf
+law_a0030156 law_d0060002 family_rules non_lit_rules law_g0380029 law_g0390003
+law_g0400002 labor_std_rules law_i0020005 law_i0020007 law_d0030022 law_j0170002
+law_d0050072 law_j0070008 law_j0070002 law_j0150006 union_rules gender_work_rules
+labor_ins_rules emp_ins_rules labor_occ_ins_rules labor_pen_rules law_g0340039
+law_g0340004 law_g0340097""".split())
+# 太細、不列：機關內部規範/參考範例、基金專戶表單類細節
+TOO_FINE = re.compile(r"機關內部規範|參考範例|基金|專戶|表單|收費標準|規費|扶助|補助|閱卷|設置標準")
 
 
 def load(base, root, rel):
@@ -97,11 +119,44 @@ def main():
     index = load(a.base_url, root, "data/index.json") or {}
     laws = [l for l in index.get("laws", []) if l.get("modifiedDate")]
     laws.sort(key=lambda l: l["modifiedDate"], reverse=True)
-    amend_laws = [amend_entry(a.base_url, root, l) for l in [x for x in laws if not is_order(x)][:30]]  # 近日修法保留最近30部
-    amend_orders = [amend_entry(a.base_url, root, l) for l in [x for x in laws if is_order(x)][:30]]  # 近日命令修正保留最近30部
 
     exam_index = load(a.base_url, root, "data/exams/index.json") or []
     bylaw = load(a.base_url, root, "data/exams/bylaw.json") or {}
+    # 考試相關度：核心95部（或其子法）＋本法典考題掛載題數＋近期加權。
+    # 不要太細：內部規範/基金專戶表單類不列；只留最相關，法律12部、命令8部。
+    exam_count = {lid: len({(x[0], x[1]) for x in lst}) for lid, lst in bylaw.items()}
+    import datetime
+    today = datetime.date.today()
+    def exam_score(l):
+        md = str(l.get("modifiedDate", ""))
+        try:
+            days = (today - datetime.date(int(md[:4]), int(md[4:6]), int(md[6:8]))).days
+        except Exception:
+            days = 9999
+        recency = 20 if days <= 180 else 10 if days <= 365 else 0
+        core = 50 if (l["id"] in CORE95 or l.get("parent") in CORE95) else 0
+        return core + min(exam_count.get(l["id"], 0), 200) / 10 + recency, days
+    def pick(pool, cap, min_score):
+        scored = []
+        for l in pool[:160]:
+            if exam_score(l)[1] > 540:  # 只看近一年半修正，太舊不算近日修法
+                continue
+            if TOO_FINE.search((l.get("name") or "") + (l.get("category") or "")):
+                continue
+            sc, days = exam_score(l)
+            if sc >= min_score:
+                scored.append((sc, l))
+        scored.sort(key=lambda t: (t[0], t[1]["modifiedDate"]), reverse=True)
+        out = []
+        for sc, l in scored[:cap]:
+            e = amend_entry(a.base_url, root, l)
+            e["examScore"] = round(sc, 1)
+            e["examCount"] = exam_count.get(l["id"], 0)
+            e["core"] = l["id"] in CORE95 or l.get("parent") in CORE95
+            out.append(e)
+        return out
+    amend_laws = pick([x for x in laws if not is_order(x)], 12, 30)
+    amend_orders = pick([x for x in laws if is_order(x)], 8, 60)  # 命令更嚴：核心子法/高考題才列
     test_of = {x["id"]: x.get("test") for x in exam_index}
     civil_essay = sorted({f"{pid}#{n}" for lid, lst in bylaw.items()
                           if lid.startswith("civil")
@@ -146,11 +201,7 @@ def main():
                         lambda i: (i.get("url") or i.get("link") or "", i.get("title", "")))
     cases = merge_keep(cases, prev.get("cases"),
                        lambda i: (i.get("url", ""), i.get("title", "")))
-    prev_amend = prev.get("amendments") or {}
-    amend_laws = merge_keep(amend_laws, prev_amend.get("laws"),
-                            lambda i: (i.get("id", ""), i.get("modifiedDate", "")))
-    amend_orders = merge_keep(amend_orders, prev_amend.get("orders"),
-                              lambda i: (i.get("id", ""), i.get("modifiedDate", "")))
+    # 修法/命令依考試相關篩選，不合併舊清單（太細者汰除）；判決/新聞仍全保留。
 
     payload = {
         "version": 1,
