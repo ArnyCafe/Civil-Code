@@ -57,6 +57,11 @@
       (right ? '<span class="dash-row-right">' + esc(right) + '</span>' : '') + '</a>';
   }
   function empty(t) { return '<div class="dash-empty">' + esc(t) + '</div>'; }
+  // 每則：內容重點＋考試關連
+  function gistRel(gist, rel) {
+    return (gist ? '<span class="dash-row-sub">重點：' + esc(String(gist).slice(0, 160)) + '</span>' : '') +
+      '<span class="dash-row-sub dash-exam-rel">🎯 考試關連：' + esc(rel) + '</span>';
+  }
 
   /* ---------- 1. 近日筆記速覽 ---------- */
   function collectNotes() {
@@ -305,7 +310,7 @@
   }
   function amendHTML(dashIndex) {
     var am = (dashIndex && dashIndex.amendments) || {};
-    function item(law) {
+    function item(law, isOrder) {
       var entries = (law.articles || []).map(function (a) {
         return { art: a.art, action: a.action, content: a.content, r: '' };
       });
@@ -323,18 +328,22 @@
           (law.artList ? '<div class="dash-amend-gist">共修正 ' + law.count + ' 條：' +
             esc(law.artList.map(artLabel).join('、')) + '</div>' : '');
       }
+      var rel = isOrder
+        ? '命令位階：看母法授權依據、授權明確性與是否逾越母法；細節數字（費率、期限、表單）是一試選擇題考點。'
+        : '法律位階：新法改變要件與效果，申論與選擇都考；注意施行日與新舊法適用，點法名回條文做筆記。';
       return '<div class="dash-amend-item">' +
         row(law.id, '<b>' + esc(law.name) + '</b>', esc(law.category || ''), rocDate(law.modifiedDate)) +
-        '<div class="dash-amend-body">' + body + '</div></div>';
+        '<div class="dash-amend-body">' + body +
+        '<div class="dash-amend-gist dash-exam-rel">🎯 考試關連：' + esc(rel) + '</div></div></div>';
     }
-    function col(title, cls, list) {
+    function col(title, cls, list, isOrder) {
       return '<div class="dash-col"><div class="dash-subhead ' + cls + '">' + title + '</div>' +
-        (list && list.length ? list.map(item).join('') : empty('近期無')) + '</div>';
+        (list && list.length ? list.map(function (l) { return item(l, isOrder); }).join('') : empty('近期無')) + '</div>';
     }
     if (!am.laws && !am.orders) return empty('儀表板索引載入失敗，請跑 tools/build_dashboard.py 重新產生。');
     return '<div class="dash-cols">' +
-      col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', am.laws) +
-      col('🏛 命令修正（行政機關依授權發布）', 'dash-order', am.orders) + '</div>';
+      col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', am.laws, false) +
+      col('🏛 命令修正（行政機關依授權發布）', 'dash-order', am.orders, true) + '</div>';
   }
 
   /* ---------- 4. 解釋儀表板 ---------- */
@@ -342,15 +351,20 @@
     var items = (dashIndex && dashIndex.interp) || [];
     var html = '';
     if (items.length) {
-      html += '<div class="dash-subhead">重要釋令・法規新訊</div>' + items.map(function (i) {
-        return i.url ? extRow(i.url, esc(i.title), esc(i.source || ''), i.rssDate || i.date || '')
-                     : '<div class="dash-row dash-row-static"><span class="dash-row-main">' + esc(i.title) + '</span></div>';
+      html += '<div class="dash-subhead">重要釋令・法規新訊（全保留）</div>' + items.map(function (i) {
+        var rel = i.category === '重要釋令'
+          ? '函釋是行政見解、不拘束法院；命題常由此出爭點，答案要分清位階並提出法院可能的不同見解。'
+          : '法規新訊是新法／新制上路訊號；先確認施行日與適用範圍，再回條文筆記，選擇題考新數字與新要件。';
+        var main = '<b>' + esc(i.title) + '</b>' + gistRel(i.summary, rel);
+        return i.url ? extRow(i.url, main, esc(i.source || ''), i.rssDate || i.date || '')
+                     : '<div class="dash-row dash-row-static"><span class="dash-row-main">' + main + '</span></div>';
       }).join('');
     }
     var sz = (dashIndex && dashIndex.shizi) || [];
     if (sz.length) {
       html += '<div class="dash-subhead">最新憲釋（站內收錄）</div>' + sz.map(function (x) {
-        var main = '<b>' + esc(x.no) + '</b> ' + esc(x.gist || '');
+        var main = '<b>' + esc(x.no) + '</b>' +
+          gistRel(x.gist, '憲釋有拘束力，是憲法申論的答案來源；記審查基準與結論，點入掛載條文做筆記。');
         return x.hash ? row(x.hash, main, '', x.date || '') : extRow(x.url || '#', main, '', x.date || '');
       }).join('');
     }
@@ -362,8 +376,8 @@
     var items = (dashIndex && dashIndex.cases) || [];
     if (!items.length) return empty('尚無精選判決。');
     return items.map(function (i) {
-      var main = '<b>' + esc(i.title) + '</b>' +
-        (i.gist ? '<span class="dash-row-sub">' + esc(String(i.gist).slice(0, 90)) + '</span>' : '');
+      var main = '<b>' + esc(i.title) + '</b>' + gistRel(i.gist,
+        '判決給爭點的事實與法院理由：申論舉例、實務見解由此來；新聞標題不等於判決理由，點原文核對後筆記回該條。');
       return i.url ? extRow(i.url, main, esc(i.sub || ''), i.date || '')
                    : '<div class="dash-row dash-row-static"><span class="dash-row-main">' + main + '</span>' +
                      '<span class="dash-row-right">' + esc(i.date || '') + '</span></div>';

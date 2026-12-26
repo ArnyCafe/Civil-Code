@@ -110,3 +110,4 @@
 .dash-gauge-hub { fill:var(--accent,#2f6f4f); }
 .dash-card.dash-fmt-gauge .dash-kpi-v { font-size:22px; margin-top:-16px; }
 @media (max-width:760px){ .dash-card.dash-fmt-gauge .dash-kpis{grid-template-columns:repeat(3,1fr);} .dash-theme-bar{display:none;} }
+.dash-exam-rel { color: var(--accent, #2f6f4f); opacity: .95; }

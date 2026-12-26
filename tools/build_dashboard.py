@@ -97,8 +97,8 @@ def main():
     index = load(a.base_url, root, "data/index.json") or {}
     laws = [l for l in index.get("laws", []) if l.get("modifiedDate")]
     laws.sort(key=lambda l: l["modifiedDate"], reverse=True)
-    amend_laws = [amend_entry(a.base_url, root, l) for l in [x for x in laws if not is_order(x)][:6]]
-    amend_orders = [amend_entry(a.base_url, root, l) for l in [x for x in laws if is_order(x)][:6]]
+    amend_laws = [amend_entry(a.base_url, root, l) for l in [x for x in laws if not is_order(x)][:30]]  # 近日修法保留最近30部
+    amend_orders = [amend_entry(a.base_url, root, l) for l in [x for x in laws if is_order(x)][:30]]  # 近日命令修正保留最近30部
 
     exam_index = load(a.base_url, root, "data/exams/index.json") or []
     bylaw = load(a.base_url, root, "data/exams/bylaw.json") or {}
@@ -136,6 +136,22 @@ def main():
                      "hash": x["arts"][0] if x.get("arts") else "", "url": x.get("url", "")}
                     for x in sorted(shizi, key=sz_key, reverse=True)[:6]]
 
+    # 保留原則：近日修法、判決、新聞都要保留——重生時合併舊索引，
+    # 舊項目不因來源輪替或排序改變而被汰除（以 url/標題/法id+日期去重）。
+    prev = load(a.base_url, root, "data/dashboard-index.json") or {}
+    def merge_keep(new_items, old_items, keyfn):
+        seen = {keyfn(i) for i in new_items}
+        return new_items + [i for i in (old_items or []) if keyfn(i) not in seen]
+    interp = merge_keep(interp, prev.get("interp"),
+                        lambda i: (i.get("url") or i.get("link") or "", i.get("title", "")))
+    cases = merge_keep(cases, prev.get("cases"),
+                       lambda i: (i.get("url", ""), i.get("title", "")))
+    prev_amend = prev.get("amendments") or {}
+    amend_laws = merge_keep(amend_laws, prev_amend.get("laws"),
+                            lambda i: (i.get("id", ""), i.get("modifiedDate", "")))
+    amend_orders = merge_keep(amend_orders, prev_amend.get("orders"),
+                              lambda i: (i.get("id", ""), i.get("modifiedDate", "")))
+
     payload = {
         "version": 1,
         "examDates": {"exam1": "2027-08-07", "exam2": "2027-10-24",
@@ -143,9 +159,9 @@ def main():
         "exams": {"civilEssayQids": civil_essay, "civilTotal": len(civil_essay),
                   "choicePaperIds": choice_papers, "choiceTotal": choice_total},
         "amendments": {"laws": amend_laws, "orders": amend_orders},
-        "interp": interp[:8],
+        "interp": interp,  # 新聞/釋令全保留，不截斷
         "shizi": latest_shizi,
-        "cases": cases[:10],
+        "cases": cases,  # 近日判決全保留，不截斷
         "lawNames": {l["id"]: l["name"] for l in index.get("laws", [])},
     }
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
