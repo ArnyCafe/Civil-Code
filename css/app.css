@@ -2874,3 +2874,7 @@ body.labor-l1 .penink-bar{gap:3px}
 body.labor-l1 .penink-bar .penink-dot{width:18px;min-width:18px;height:18px}
 body.labor-l1 .ink-toolbar .ink-dot{width:18px;height:18px}
 body.labor-l1 .editor-toolbar .ink-dot{width:18px;height:18px}
+
+/* L28 筆上功能：工具列橫捲＋pan-x 會把 Pencil 點按當捲動吞掉，
+   按鈕改 manipulation，點按直接啟動（橫捲改拖工具列空白處） */
+body.labor-l1 .penink-bar button,body.labor-l1 .ink-toolbar button,body.labor-l1 .editor-toolbar button,body.labor-l1 .editor-top button{touch-action:manipulation}
