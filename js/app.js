@@ -449,6 +449,9 @@
     if ($('lineHeightSlider')) $('lineHeightSlider').value = lh;
     if ($('lineHeightVal')) $('lineHeightVal').textContent = Number(lh).toFixed(2);
     $('chkParaNums').checked = !!s.showParaNums;
+    const dashCfg = Storage.getDashCfg ? Storage.getDashCfg() : {};
+    if ($('chkDashDaily')) $('chkDashDaily').checked = dashCfg.dashDaily !== false;
+    if ($('dashFormatSelect')) $('dashFormatSelect').value = dashCfg.dashFormat || 'grid';
 
     document.querySelectorAll('#segTheme .seg-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.val === (s.theme || 'paper'))
@@ -4448,6 +4451,12 @@
     $('lineHeightSlider')?.addEventListener('input', (e) => {
       Storage.updateSettings({ lineHeight: Number(e.target.value) });
       applySettingsToDOM();
+    });
+    $('chkDashDaily')?.addEventListener('change', (e) => {
+      const cfg = Storage.getDashCfg(); cfg.dashDaily = e.target.checked; Storage.setDashCfg(cfg);
+    });
+    $('dashFormatSelect')?.addEventListener('change', (e) => {
+      const cfg = Storage.getDashCfg(); cfg.dashFormat = e.target.value; Storage.setDashCfg(cfg);
     });
     $('chkParaNums').addEventListener('change', (e) => {
       Storage.updateSettings({ showParaNums: e.target.checked });

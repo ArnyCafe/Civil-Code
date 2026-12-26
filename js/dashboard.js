@@ -98,8 +98,29 @@
   }
 
   /* ---------- 2. 讀書進度安排（一一一一） ---------- */
-  function dashCfg() { return readLS(DASH_KEY); }
-  function saveCfg(c) { try { localStorage.setItem(DASH_KEY, JSON.stringify(c)); } catch (e) {} }
+  function dashCfg() {
+    if (window.SixLawsStorage && window.SixLawsStorage.getDashCfg) return window.SixLawsStorage.getDashCfg();
+    return readLS(DASH_KEY);
+  }
+  function saveCfg(c) {
+    if (window.SixLawsStorage && window.SixLawsStorage.setDashCfg) { window.SixLawsStorage.setDashCfg(c); return; }
+    try { localStorage.setItem(DASH_KEY, JSON.stringify(c)); } catch (e) {}
+  }
+  var FORMATS = [['grid', '卡片'], ['list', '清單'], ['large', '大字']];
+  function dashFormat() {
+    var f = dashCfg().dashFormat;
+    return FORMATS.some(function (x) { return x[0] === f; }) ? f : 'grid';
+  }
+  function applyFormat() {
+    if (!modal) return;
+    var card = modal.querySelector('.dash-card');
+    FORMATS.forEach(function (x) { card.classList.toggle('dash-fmt-' + x[0], x[0] === dashFormat()); });
+    modal.querySelectorAll('[data-dash-fmt]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-dash-fmt') === dashFormat());
+    });
+    var sel = document.getElementById('dashFormatSelect');
+    if (sel) sel.value = dashFormat();
+  }
   // 116年律師/司法官預定日期（考選部期日計畫）：一試 2027-08-07、二試 2027-10-24 起；考生可自填覆蓋
   var EXAM1_DEFAULT = '2027-08-07', EXAM2_DEFAULT = '2027-10-24';
   function examDates() {
@@ -117,26 +138,21 @@
     return d.getTime();
   }
   // 本週練習：examMarks 以 pid#n 為鍵、updatedAt 計時；民法實例=民法二試題、選擇=一試題
-  function weeklyCounts(examIndex, bylaw) {
+  function weeklyCounts(dashIndex) {
     var u = readLS('sixlaws_userdata_v1'), marks = u.examMarks || {}, ws = weekStart();
-    var testOf = {};
-    (examIndex || []).forEach(function (x) { testOf[x.id] = x.test; });
+    var ex = (dashIndex && dashIndex.exams) || {};
     var civilEssay = {};
-    Object.keys(bylaw || {}).forEach(function (lid) {
-      if (lid.indexOf('civil') !== 0) return;
-      (bylaw[lid] || []).forEach(function (e) {
-        if (testOf[e[0]] === 2) civilEssay[e[0] + '#' + e[1]] = 1;
-      });
-    });
-    var choiceTotal = 0;
-    (examIndex || []).forEach(function (x) { if (x.test === 1) choiceTotal += x.n || 0; });
+    (ex.civilEssayQids || []).forEach(function (q) { civilEssay[q] = 1; });
+    var choicePapers = {};
+    (ex.choicePaperIds || []).forEach(function (id) { choicePapers[id] = 1; });
+    var choiceTotal = ex.choiceTotal || 0;
     var civilWeek = 0, choiceWeek = 0;
     Object.keys(marks).forEach(function (k) {
       var m = marks[k] || {};
       if (!m.updatedAt || m.updatedAt < ws) return;
       var pid = k.split('#')[0];
       if (civilEssay[k] && (m.answer || '').trim()) civilWeek++;
-      if (testOf[pid] === 1 && m.pick) choiceWeek++;
+      if (choicePapers[pid] && m.pick) choiceWeek++;
     });
     // 分子：法典依考生寫過的作答代填；考生自填則以自填為準（只限本週，跨週重置）
     var ov = dashCfg().weekOverride || {};
@@ -272,77 +288,70 @@
       });
     });
   }
-  function amendHTML(index) {
-    var all = ((index && index.laws) || []).filter(function (l) { return l.modifiedDate; })
-      .sort(function (a, b) { return b.modifiedDate.localeCompare(a.modifiedDate); });
-    if (!all.length) return empty('法規索引載入失敗。');
+  function amendHTML(dashIndex) {
+    var am = (dashIndex && dashIndex.amendments) || {};
+    function item(law) {
+      var entries = (law.articles || []).map(function (a) {
+        return { art: a.art, action: a.action, content: a.content, r: '' };
+      });
+      var body;
+      if (entries.length) {
+        body = '<div class="dash-amend-gist">修正重點：' + esc(law.gist || ('修正 ' + law.count + ' 條')) + '</div>' +
+          '<details class="dash-amend-arts"><summary>修正條文 ' + entries.length + ' 條（條號與內容）</summary>' +
+          entries.map(function (e) {
+            return '<div class="dash-amend-art"><b>' + esc(artLabel(e.art)) + '</b>' +
+              (e.action ? '（' + esc(e.action) + '）' : '') +
+              '<div class="dash-amend-text">' + esc(e.content || '（刪除）') + '</div></div>';
+          }).join('') + '</details>';
+      } else {
+        body = '<div class="dash-amend-gist">修正重點：' + esc(law.gist || '見條文') + '</div>' +
+          (law.artList ? '<div class="dash-amend-gist">共修正 ' + law.count + ' 條：' +
+            esc(law.artList.map(artLabel).join('、')) + '</div>' : '');
+      }
+      return '<div class="dash-amend-item">' +
+        row(law.id, '<b>' + esc(law.name) + '</b>', esc(law.category || ''), rocDate(law.modifiedDate)) +
+        '<div class="dash-amend-body">' + body + '</div></div>';
+    }
     function col(title, cls, list) {
       return '<div class="dash-col"><div class="dash-subhead ' + cls + '">' + title + '</div>' +
-        (list.length ? list.map(amendItemHTML).join('') : empty('近期無')) + '</div>';
+        (list && list.length ? list.map(item).join('') : empty('近期無')) + '</div>';
     }
-    var laws = all.filter(function (l) { return !isOrder(l); }).slice(0, 6);
-    var orders = all.filter(isOrder).slice(0, 6);
-    setTimeout(function () { laws.concat(orders).forEach(fillAmend); }, 0);
+    if (!am.laws && !am.orders) return empty('儀表板索引載入失敗，請跑 tools/build_dashboard.py 重新產生。');
     return '<div class="dash-cols">' +
-      col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', laws) +
-      col('🏛 命令修正（行政機關依授權發布）', 'dash-order', orders) + '</div>';
+      col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', am.laws) +
+      col('🏛 命令修正（行政機關依授權發布）', 'dash-order', am.orders) + '</div>';
   }
 
   /* ---------- 4. 解釋儀表板 ---------- */
-  function interpHTML(news, shizi) {
-    var items = [];
-    ((news && news.sources) || []).forEach(function (s) {
-      (s.items || []).forEach(function (i) {
-        if (i.category === '法規新訊' || i.category === '重要釋令') items.push(i);
-      });
-    });
-    items.sort(function (a, b) { return String(b.rssDate || b.date || '').localeCompare(String(a.rssDate || a.date || '')); });
+  function interpHTML(dashIndex) {
+    var items = (dashIndex && dashIndex.interp) || [];
     var html = '';
     if (items.length) {
-      html += '<div class="dash-subhead">重要釋令・法規新訊</div>' + items.slice(0, 8).map(function (i) {
+      html += '<div class="dash-subhead">重要釋令・法規新訊</div>' + items.map(function (i) {
         return i.url ? extRow(i.url, esc(i.title), esc(i.source || ''), i.rssDate || i.date || '')
                      : '<div class="dash-row dash-row-static"><span class="dash-row-main">' + esc(i.title) + '</span></div>';
       }).join('');
     }
-    var sz = (Array.isArray(shizi) ? shizi : []).slice().sort(function (a, b) {
-      function key(x) {
-        var m = /(\d+)\s*年\s*(\d+)\s*月\s*(\d+)/.exec(x.date || '');
-        return m ? (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]) : 0;
-      }
-      return key(b) - key(a);
-    }).slice(0, 6);
+    var sz = (dashIndex && dashIndex.shizi) || [];
     if (sz.length) {
       html += '<div class="dash-subhead">最新憲釋（站內收錄）</div>' + sz.map(function (x) {
-        var gist = x.parts && x.parts[0] ? String(x.parts[0][1] || '').slice(0, 70) : '';
-        var hash = x.arts && x.arts[0] ? x.arts[0] : '';
-        var main = '<b>' + esc(x.no) + '</b> ' + esc(gist);
-        return hash ? row(hash, main, '', x.date || '') : extRow(x.url || '#', main, '', x.date || '');
+        var main = '<b>' + esc(x.no) + '</b> ' + esc(x.gist || '');
+        return x.hash ? row(x.hash, main, '', x.date || '') : extRow(x.url || '#', main, '', x.date || '');
       }).join('');
     }
     return html || empty('解釋資料載入失敗。');
   }
 
   /* ---------- 5. 近日重要判決 ---------- */
-  function casesHTML(news, featured) {
-    var items = [];
-    ((featured && featured.items) || []).forEach(function (i) {
-      items.push({ title: i.title, sub: (i.court || '') + ' ' + (i.caseNo || '') + (i.arts ? '・' + i.arts : ''),
-                   date: i.date || '', url: i.url || '', gist: i.gist || '' });
-    });
-    ((news && news.sources) || []).forEach(function (s) {
-      (s.items || []).forEach(function (i) {
-        if (i.category === '司法新聞' && /法院|判決|裁定/.test(i.title + (i.source || '')))
-          items.push({ title: i.title, sub: i.source || '', date: i.date || i.rssDate || '', url: i.url || '', gist: i.summary || '' });
-      });
-    });
-    items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  function casesHTML(dashIndex) {
+    var items = (dashIndex && dashIndex.cases) || [];
     if (!items.length) return empty('尚無精選判決。');
-    return items.slice(0, 10).map(function (i) {
+    return items.map(function (i) {
       var main = '<b>' + esc(i.title) + '</b>' +
         (i.gist ? '<span class="dash-row-sub">' + esc(String(i.gist).slice(0, 90)) + '</span>' : '');
-      return i.url ? extRow(i.url, main, esc(i.sub), i.date)
+      return i.url ? extRow(i.url, main, esc(i.sub || ''), i.date || '')
                    : '<div class="dash-row dash-row-static"><span class="dash-row-main">' + main + '</span>' +
-                     '<span class="dash-row-right">' + esc(i.date) + '</span></div>';
+                     '<span class="dash-row-right">' + esc(i.date || '') + '</span></div>';
     }).join('');
   }
 
@@ -373,6 +382,10 @@
     modal.innerHTML = '<div class="modal-card dash-card" role="dialog" aria-label="儀表板">' +
       '<div class="modal-head"><span style="font-weight:700;">📊 儀表板</span>' +
       '<span class="dash-head-sub">一眼看：我讀到哪、法變了什麼、法院怎麼判</span>' +
+      '<span class="dash-fmt-bar" role="group" aria-label="儀表板格式">' +
+      FORMATS.map(function (f) {
+        return '<button type="button" class="seg-btn" data-dash-fmt="' + f[0] + '">' + f[1] + '</button>';
+      }).join('') + '</span>' +
       '<button type="button" class="icon-btn" id="dashClose" aria-label="關閉儀表板">✕</button></div>' +
       '<div class="dash-kpis" id="dashKpis"></div>' +
       '<div class="dash-grid">' + SECTIONS.map(function (s) {
@@ -383,6 +396,11 @@
       }).join('') + '</div></div>';
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) {
+      var fb = e.target.closest ? e.target.closest('[data-dash-fmt]') : null;
+      if (fb) {
+        var cfg = dashCfg(); cfg.dashFormat = fb.getAttribute('data-dash-fmt'); saveCfg(cfg);
+        applyFormat(); return;
+      }
       if (e.target === modal || e.target.id === 'dashClose') close();
       var r = e.target.closest ? e.target.closest('[data-hash]') : null;
       if (r) { close(); location.hash = r.getAttribute('data-hash'); }
@@ -419,21 +437,20 @@
       tile(collectNotes().length, '筆記・問題・畫線', '自己的理解累積');
   }
   function render() {
+    applyFormat();
     document.getElementById('dashKpis').innerHTML = kpisHTML(null);
     document.getElementById('dash-notes').innerHTML = notesHTML();
-    Promise.all([loadJSON('./data/index.json'), loadJSON('./data/news.json'),
-                 loadJSON('./data/featured.json'), loadJSON('./data/shizi.json'),
-                 loadJSON('./data/exams/index.json'), loadJSON('./data/exams/bylaw.json')])
-      .then(function (r) {
-        var index = r[0], news = r[1], featured = r[2], shizi = r[3];
-        var weekly = weeklyCounts(r[4], r[5]);
-        ((index && index.laws) || []).forEach(function (l) { lawNames[l.id] = l.name; });
+    var pre = window.__DASHBOARD_INDEX__ || null;
+    (pre ? Promise.resolve(pre) : loadJSON('./data/dashboard-index.json'))
+      .then(function (dashIndex) {
+        var weekly = weeklyCounts(dashIndex);
+        lawNames = (dashIndex && dashIndex.lawNames) || lawNames;
         document.getElementById('dashKpis').innerHTML = kpisHTML(weekly);
         document.getElementById('dash-notes').innerHTML = notesHTML();
-        document.getElementById('dash-progress').innerHTML = progressHTML(index, weekly);
-        document.getElementById('dash-amend').innerHTML = amendHTML(index);
-        document.getElementById('dash-interp').innerHTML = interpHTML(news, shizi);
-        document.getElementById('dash-cases').innerHTML = casesHTML(news, featured);
+        document.getElementById('dash-progress').innerHTML = progressHTML(null, weekly);
+        document.getElementById('dash-amend').innerHTML = amendHTML(dashIndex);
+        document.getElementById('dash-interp').innerHTML = interpHTML(dashIndex);
+        document.getElementById('dash-cases').innerHTML = casesHTML(dashIndex);
         function bindCfg() {
           var e1 = document.getElementById('dashExam1'), e2 = document.getElementById('dashExam2'),
               dailyEl = document.getElementById('dashDaily'),
@@ -445,9 +462,9 @@
             cfg.weekOverride = { week: weekly.weekStr,
               civil: civilEl ? civilEl.value : '', choice: choiceEl ? choiceEl.value : '' };
             saveCfg(cfg);
-            weekly = weeklyCounts(r[4], r[5]);
+            weekly = weeklyCounts(dashIndex);
             document.getElementById('dashKpis').innerHTML = kpisHTML(weekly);
-            document.getElementById('dash-progress').innerHTML = progressHTML(index, weekly);
+            document.getElementById('dash-progress').innerHTML = progressHTML(null, weekly);
             bindCfg();
           }
           [e1, e2, dailyEl, civilEl, choiceEl].forEach(function (el) { if (el) el.onchange = onCfg; });

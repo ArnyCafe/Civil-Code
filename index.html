@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v280（2026-12-26 20:33 更新）">
+  <meta name="app-build" content="v281（2026-12-26 20:40 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -15,6 +15,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png">
   <link rel="stylesheet" href="./css/app.css">
+  <link rel="stylesheet" href="./css/dashboard.css">
   <link rel="stylesheet" href="./css/notes.css">
 </head>
 <body>
@@ -327,6 +328,7 @@
       </div>
 
       <div class="setting-row"><div><div class="setting-label">新聞</div><div class="setting-desc">開啟時跳出</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
+      <div class="setting-row"><div><div class="setting-label">儀表板格式</div><div class="setting-desc">使用者自選：卡片格線、清單、大字</div></div><select id="dashFormatSelect"><option value="grid">卡片</option><option value="list">清單</option><option value="large">大字</option></select></div>
       <div class="setting-row"><div><div class="setting-label">儀表板每日推送</div><div class="setting-desc">每天開啟時跳出儀表板，關閉後當日不再提醒；非考生可關閉（預設開）</div></div><input type="checkbox" id="chkDashDaily" checked style="width:20px;height:20px;"></div>
       <div class="setting-row">
         <div>
@@ -586,6 +588,7 @@
   <script src="./js/labor-l2.js"></script>
   <script src="./js/tts.js"></script>
   <script src="./js/my-notes.js"></script>
+<script src="./data/dashboard-index.js"></script>
 <script src="./js/dashboard.js"></script>
 
   <!-- 使用說明覆蓋面板：不換頁，底下法條與位置不動，關閉即回原處 -->

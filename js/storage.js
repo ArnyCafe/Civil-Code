@@ -419,6 +419,15 @@
   }
 
   // ---- Settings ----
+  // 儀表板設定（sixlaws_dash_v1）：每日推送、格式、一試二試日期、本週分子自填
+  const DASH_KEY = 'sixlaws_dash_v1';
+  function getDashCfg() {
+    try { return JSON.parse(localStorage.getItem(DASH_KEY) || 'null') || {}; } catch (_) { return {}; }
+  }
+  function setDashCfg(cfg) {
+    try { localStorage.setItem(DASH_KEY, JSON.stringify(cfg || {})); } catch (_) {}
+  }
+
   function getSettings() {
     return state.settings;
   }
@@ -945,6 +954,8 @@
     setCustomTitle,
     getSettings,
     updateSettings,
+    getDashCfg,
+    setDashCfg,
     getLawStudyCount,
     getSnapshot,
     getFullSnapshot,
