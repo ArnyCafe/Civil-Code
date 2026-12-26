@@ -2506,19 +2506,25 @@ mark.search-hit {
 }
 .scrub-rail::before {
   content: ''; position: absolute; right: 5px; top: 0; bottom: 0;
-  width: 3px; border-radius: 2px; background: var(--border);
+  width: 5px; border-radius: 3px; background: var(--accent-hover, var(--accent));
+  box-shadow: 0 0 0 1px var(--accent-light), var(--shadow-sm);
 }
 .scrub-node {
   position: absolute; right: 0; transform: translateY(-50%);
   display: flex; align-items: center; gap: 2px;
-  font-size: 9px; color: var(--text-muted); pointer-events: none;
+  font-size: 10px; font-weight: 800; color: var(--accent-hover, var(--accent)); pointer-events: none;
+  background: var(--accent-light); border: 1px solid var(--accent); border-radius: 999px;
+  padding: 0 2px 0 5px; box-shadow: var(--shadow-sm);
   font-variant-numeric: tabular-nums;
 }
 .scrub-node::after {
-  content: ''; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--surface); border: 2px solid var(--accent); flex: none;
+  content: ''; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--accent-hover, var(--accent)); border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1.5px var(--accent); flex: none;
 }
-.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node { color: var(--accent); font-weight: 700; }
+.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node {
+  background: var(--accent-hover, var(--accent)); color: var(--bg-elevated); }
+.scrub-rail:hover::before, .scrub-rail.scrubbing::before { width: 7px; }
 @media (max-width: 700px) { .scrub-rail { top: 170px; width: 22px; } }
 
 /* 函釋已不適用 + 面板畫重點 */
