@@ -568,6 +568,45 @@
         else out.push([artStart, m.index + m[0].length, parentId, aid]);
       }
     }
+    // 1b) 串列後續條號沿用前一法名（v270 問題6）：子法「本法第三十七條所定
+    //     休假及第三十八條」第二個條號資料誤連子法自己；授權條「○○法（以下
+    //     簡稱本法）第六條第三項、第七條」同類。依序處理，後續條號繼承最近
+    //     一個他法連結；間隔文字含未更正之條號（追繳第二十七條及第二十八條
+    //     之類本子法串列）或本辦法／本細則者不動，避免誤改本子法條文。
+    {
+      const sorted = out.slice().sort((a, b) => a[0] - b[0]);
+      for (const r of sorted) {
+        if (r[2] !== ctx.lawId) continue;
+        const txt = content.slice(r[0], r[1]);
+        if (!/^第.+條/.test(txt)) continue;
+        let prev = null;
+        for (const p of sorted) {
+          if (p[1] <= r[0] && p[2] !== ctx.lawId && (!prev || p[1] > prev[1])) prev = p;
+        }
+        if (!prev) continue;
+        const gap = content.slice(prev[1], r[0]);
+        if (gap.length < 1 || gap.length > 30 || /[。；\n]/.test(gap)) continue;
+        const aliasGap = /^\s*[（(]以下簡稱本(?:法|條例)[）)]\s*$/.test(gap);
+        const quasiGap = new RegExp('^(第' + CN_NUM_RE + '項)?準用$').test(gap);
+        if (!aliasGap && !quasiGap && !/(、|，|及|或|與|至|違反)$/.test(gap)) continue;
+        if (/本(?:辦法|細則|規則|要點|標準)|不受|追繳/.test(gap)) continue;
+        let bad = false;
+        const artRe = new RegExp('第' + CN_NUM_RE + '條', 'g');
+        let am;
+        while ((am = artRe.exec(gap))) {
+          const pos = prev[1] + am.index;
+          if (!sorted.some((rr) => rr[0] === pos && rr[2] !== ctx.lawId)) { bad = true; break; }
+        }
+        if (bad) continue;
+        const direct = aliasGap || quasiGap
+          || new RegExp('^(第' + CN_NUM_RE + '項)?(第' + CN_NUM_RE + '款)?(第' + CN_NUM_RE + '目)?(之' + CN_NUM_RE + ')?(、|，|及|或|與|至)$').test(gap);
+        const following = content.slice(r[1], r[1] + 40);
+        const descriptive = new RegExp('^(所定|所稱|規定|申請|第' + CN_NUM_RE + '項|第' + CN_NUM_RE + '款所定)').test(following);
+        const commaOr = /，或$/.test(gap) && following.slice(0, 35).includes('之規定');
+        if (!direct && !descriptive && !commaOr) continue;
+        r[2] = prev[2];
+      }
+    }
     // 2) 一般「第X條（之Y）」漏連補上：並列／範圍續寫繼承前一連結的法規；
     //    法規名稱在前者依名稱對照；本法不存在該條且為子法者指母法。
     {

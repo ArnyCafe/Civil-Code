@@ -160,7 +160,13 @@
         '<button data-news="today">今日不再顯示</button>' + (daily ? '<button data-news="off">系統關閉（不再跳出）</button>' : '') +
         '<button data-news="close" class="news-primary">關閉</button></div></div>';
       document.body.appendChild(wrap);
-      function closeNews() { document.removeEventListener('keydown', onNewsKey, true); wrap.remove(); }
+      function closeNews() {
+        document.removeEventListener('keydown', onNewsKey, true); wrap.remove();
+        // v270：關閉即今日不再自動跳（原僅「今日不再顯示」按鈕才記錄，
+        // 按關閉後重新載入又跳）；手動點新聞開啟後關閉同樣記錄。
+        try { localStorage.setItem('sixlaws.newsSeen', today()); } catch (_) {}
+        clearDot();
+      }
       function onNewsKey(e) { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopPropagation(); closeNews(); } }
       document.addEventListener('keydown', onNewsKey, true);
       wrap.addEventListener('click', function (e) {
@@ -198,6 +204,35 @@
       host.insertBefore(b, host.firstChild);
     });
   }
+  function newsAgeDays(data) {
+    // 以資料更新時間（或最新 rssDate）計齡；無日期視為舊資料。
+    var stamp = (data && (data.updatedAt || '')) || '';
+    var m = String(stamp).match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!m && data) {
+      var latest = '';
+      (data.sources || []).forEach(function (src) {
+        (src.items || []).forEach(function (i) {
+          if (i.rssDate && String(i.rssDate) > latest) latest = String(i.rssDate);
+        });
+      });
+      m = latest.match(/(\d{4})-(\d{2})-(\d{2})/);
+    }
+    if (!m) return Infinity;
+    var then = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var now = new Date(); now.setHours(0, 0, 0, 0);
+    return Math.round((now - then) / 86400000);
+  }
+  function showDot() {
+    var btn = document.getElementById('btnNews');
+    if (!btn || btn.querySelector('.news-dot')) return;
+    var dot = document.createElement('span');
+    dot.className = 'news-dot'; dot.title = '新聞已超過一天未更新，點此查看';
+    btn.appendChild(dot);
+  }
+  function clearDot() {
+    var dot = document.querySelector('#btnNews .news-dot');
+    if (dot) dot.remove();
+  }
   document.addEventListener('DOMContentLoaded', function () {
     lawBanner();
     window.addEventListener('hashchange', function () { setTimeout(lawBanner, 600); });
@@ -208,9 +243,16 @@
     var btn = document.getElementById('btnNews');
     if (btn) btn.addEventListener('click', function () { open(false); });
     syncToggle();
-    if (localStorage.getItem('sixlaws.newsOff') !== '1' && localStorage.getItem('sixlaws.newsSeen') !== today()) {
+    // v270：深層連結（hash 指定法規／條文）不自動跳新聞蓋住條文；
+    // 新聞超過一天未更新不自動跳，改新聞按鈕紅點；今日已關閉不重跳。
+    var deepLink = !!(location.hash && location.hash.length > 1);
+    if (localStorage.getItem('sixlaws.newsOff') === '1'
+      || localStorage.getItem('sixlaws.newsSeen') === today()) return;
+    load().then(function (res) {
+      var age = newsAgeDays(res && res[0]);
+      if (deepLink || age > 1) { showDot(); return; }
       setTimeout(function () { open(true); }, 900);
-    }
+    }).catch(function () { showDot(); });
   });
-  window.SixLawsNews = { open: open, _itemsHTML: itemsHTML };
+  window.SixLawsNews = { open: open, _itemsHTML: itemsHTML, _newsAgeDays: newsAgeDays };
 })();

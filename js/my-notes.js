@@ -54,6 +54,11 @@
   // ---- 大六法：集中筆記面板（小六法由 m.js 自行呈現，不在此注入） ----
   if (/\/m\/?$/.test(location.pathname) || /\/ml\/?$/.test(location.pathname) || /\/labor\/?$/.test(location.pathname)) return;
   function curKey() {
+    // v270 右欄同步：與右欄共用單一目前條文狀態（hash 優先、次中央條文），
+    // 不再 hash 無條號時說「先選一條」而右欄已顯示某條。
+    const appKey = global.SixLawsApp && global.SixLawsApp.currentArtKey
+      ? global.SixLawsApp.currentArtKey() : null;
+    if (appKey) return appKey;
     const m = decodeURIComponent(location.hash || '').replace(/^#/, '').match(/^([\w-]+):([\w-]+)$/);
     return m ? m[1] + ':' + m[2] : null;
   }
