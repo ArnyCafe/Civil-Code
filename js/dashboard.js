@@ -178,9 +178,12 @@
       : left2 === 0 ? '最後一小時：看完法條結構，第四次'
       : '二試日期已過，請自填下一個目標日';
     html += '<div class="dash-phase">' + esc(phase) + '</div>' +
+      '<div class="dash-subhead">一一一一倒數（目標：二試 ' + esc(ed.d2) + '）</div>' +
       '<div class="dash-1111">' +
-      '<span>一月前 ' + dstr(30) + ' 讀懂</span><span>一週前 ' + dstr(7) + ' 查筆記</span>' +
-      '<span>前一天 ' + dstr(1) + ' 第三次</span><span>當天 結構第四次</span></div>';
+      '<span>最後一個月 ' + dstr(30) + ' 讀懂・倒數 <b>' + Math.max(0, left2 - 30) + '</b> 天</span>' +
+      '<span>最後一週 ' + dstr(7) + ' 查筆記・倒數 <b>' + Math.max(0, left2 - 7) + '</b> 天</span>' +
+      '<span>最後一天 ' + dstr(1) + ' 第三次・倒數 <b>' + Math.max(0, left2 - 1) + '</b> 天</span>' +
+      '<span>最後一小時 二試當天看結構第四次・倒數 <b>' + Math.max(0, left2) + '</b> 天</span></div>';
     var daily = Math.max(1, parseInt(cfg.daily, 10) || 30);
     if (left2 > 0) html += '<div class="dash-empty">依每日 ' + daily + ' 條，二試前可再讀約 ' + (daily * left2) + ' 條次。</div>';
     return html;
