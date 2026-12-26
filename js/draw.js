@@ -32,6 +32,13 @@
   const DEFAULT_ERASER_SIZE = 6;
   const eraserButtons = (attr, cls) => ERASER_SIZES.map((r, i) =>
     `<button type="button" class="${cls}" ${attr}="${r}" title="橡皮擦${ERASER_LABELS[i]}（半徑 ${r}px）" aria-label="橡皮擦${ERASER_LABELS[i]}"><span style="font-size:${8 + i * 5}px;line-height:1">○</span><span class="tb-lbl">擦${ERASER_LABELS[i]}</span></button>`).join('');
+  // v269：鋼筆色（黑、綠）圓點實色、螢光色方形半透明色票，一眼分清；
+  // 選螢光色自動切螢光筆、選鋼筆色自動切鋼筆（三條工具列一致）。
+  const colorButtons = (attr, cls) => INKS.map((c) =>
+    `<button type="button" class="${cls}" ${attr}="${c}" style="background:${c}" title="鋼筆 ${INK_NAMES[c]}" aria-label="鋼筆 ${INK_NAMES[c]}"></button>`).join('')
+    + '<span class="ink-sep"></span>'
+    + HL_INKS.map((c) =>
+    `<button type="button" class="${cls} hl-dot" ${attr}="${c}" style="background:${c}" title="螢光筆 ${INK_NAMES[c]}" aria-label="螢光筆 ${INK_NAMES[c]}"></button>`).join('');
   const TOOLS = [
     ['fountain', '🖋', '鋼筆'],
     ['hl', '🖍', '螢光筆'],
@@ -94,14 +101,29 @@
       if (btn === lastBtn && Date.now() - lastAct < 700) return; // pointerup 已啟動
       handler(e);
     };
+    // v269：Safari 有時 Pencil 點工具列只發 stylus touch、不發 pointer／click，
+    // 補 touchend 啟動（與 pointerup／click 以 lastAct 去重，不重複觸發）。
+    const onTouchEnd = (e) => {
+      const t = [...(e.changedTouches || [])].find((x) => x.touchType === 'stylus');
+      if (!t) return;
+      const btn = (e.target.closest && e.target.closest('button')) || e.target;
+      if (btn === lastBtn && Date.now() - lastAct < 700) return;
+      lastAct = Date.now(); lastBtn = btn;
+      handler(e);
+    };
+    const onCancel = () => { down = null; };
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onCancel);
+    el.addEventListener('touchend', onTouchEnd);
     el.addEventListener('click', onClick);
     // L24：回傳解綁。modal DOM 只建一次、open() 每次重綁，舊 handler
     // 閉包著上一輪 data/tool/width 不解綁會累積重複觸發（上排功能失效）。
     return () => {
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onCancel);
+      el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('click', onClick);
     };
   }
@@ -450,9 +472,7 @@
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
     }
 
-    const colorList = [...INKS, ...HL_INKS];
-    modal.querySelector('#drawColors').innerHTML = colorList.map((c) =>
-      `<button class="ink-dot" data-ink="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('');
+    modal.querySelector('#drawColors').innerHTML = colorButtons('data-ink', 'ink-dot');
     modal.querySelector('#drawTitle').value = opts.title || '';
     
     
@@ -617,11 +637,16 @@
     const savePref = () => { if (['fountain', 'hl', 'eraser'].includes(tool)) savePenTool(tool, color, width, eraserSize); };
     unbinds.push(bindTap(modal.querySelector('#drawTools'), (e) => {
       const b = e.target.closest('[data-tool]'); if (!b) return;
-      commitText(); tool = b.dataset.tool; syncUI(); savePref();
+      commitText(); tool = b.dataset.tool;
+      if (tool === 'hl' && !HL_INKS.includes(color)) color = HL_INKS[0];
+      if (tool === 'fountain' && !INKS.includes(color)) color = INKS[0];
+      syncUI(); savePref();
     }));
     unbinds.push(bindTap(modal.querySelector('#drawColors'), (e) => {
       const b = e.target.closest('[data-ink]'); if (!b) return;
-      color = b.dataset.ink; syncUI(); savePref();
+      color = b.dataset.ink;
+      if (HL_INKS.includes(color)) tool = 'hl'; else if (INKS.includes(color)) tool = 'fountain';
+      syncUI(); savePref();
     }));
     unbinds.push(bindTap(modal.querySelector('#drawWidths'), (e) => {
       const b = e.target.closest('[data-width]'); if (!b) return;
@@ -732,7 +757,7 @@
       + TOOLS.filter(([id]) => id !== 'text' && id !== 'eraser').map(([id, ic, nm]) =>
         `<button class="tb-btn" data-itool="${id}" title="${nm}">${ic}<span class="tb-lbl">${nm}</span></button>`).join('')
       + '<span class="ink-sep"></span>'
-      + [...INKS, ...HL_INKS].map((c) => `<button class="ink-dot" data-icolor="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('')
+      + colorButtons('data-icolor', 'ink-dot')
       + '<span class="ink-sep"></span>'
       + widthButtons('data-iwidth', 'tb-btn')
       + '<span class="ink-erasers" style="display:none">' + eraserButtons('data-ieraser', 'tb-btn') + '</span>'
@@ -765,9 +790,9 @@
     const emit = () => opts.onChange && opts.onChange(JSON.parse(JSON.stringify(strokes)));
     const pushUndo = () => { undoStack.push(JSON.stringify(strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
     bindTap(bar, (e) => {
-      const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; sync(); savePenTool(tool, color, width, eraserSize); return; }
+      const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; if (tool === 'hl' && !HL_INKS.includes(color)) color = HL_INKS[0]; if (tool === 'fountain' && !INKS.includes(color)) color = INKS[0]; sync(); savePenTool(tool, color, width, eraserSize); return; }
       const eb = e.target.closest('[data-ieraser]'); if (eb) { eraserSize = Number(eb.dataset.ieraser); tool = 'eraser'; sync(); savePenTool(tool, color, width, eraserSize); return; }
-      const cb = e.target.closest('[data-icolor]'); if (cb) { color = cb.dataset.icolor; sync(); savePenTool(tool, color, width, eraserSize); return; }
+      const cb = e.target.closest('[data-icolor]'); if (cb) { color = cb.dataset.icolor; tool = HL_INKS.includes(color) ? 'hl' : 'fountain'; sync(); savePenTool(tool, color, width, eraserSize); return; }
       const wb = e.target.closest('[data-iwidth]'); if (wb) { width = Number(wb.dataset.iwidth); sync(); savePenTool(tool, color, width, eraserSize); return; }
       const ab = e.target.closest('[data-iact]'); if (!ab) return;
       const a = ab.dataset.iact;
@@ -1007,7 +1032,7 @@
       '<button type="button" data-ptool="hl" title="螢光筆" aria-label="螢光筆">🖍</button>' +
       '<button type="button" data-ptool="eraser" title="橡皮擦" aria-label="橡皮擦">🧽</button>' +
       '<span class="penink-sep"></span>' +
-      [...INKS, ...HL_INKS].map((c) => `<button type="button" class="penink-dot" data-pcolor="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('') +
+      colorButtons('data-pcolor', 'penink-dot').replace('ink-sep', 'penink-sep') +
       '<span class="penink-sep"></span>' +
       widthButtons('data-pwidth', 'penink-width') + // L24：常駐列補粗細入口（舊版無此鈕，粗細無從選擇）
       '<span class="penink-erasers" style="display:none">' + eraserButtons('data-peraser', 'penink-width') + '</span>' +
