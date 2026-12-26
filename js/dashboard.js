@@ -380,7 +380,19 @@
       if (e.key === 'Escape' && modal.classList.contains('open')) close();
     });
   }
-  function close() { if (modal) modal.classList.remove('open'); }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  var autoPushed = false;
+  function close() {
+    if (!modal) return;
+    modal.classList.remove('open');
+    if (autoPushed) { // 考生自己關閉後，當日不再提醒；隔天再推送
+      var cfg = dashCfg(); cfg.dashLastClosed = todayStr(); saveCfg(cfg);
+      autoPushed = false;
+    }
+  }
 
   function kpisHTML(weekly) {
     var ed = examDates(), w = weekly || {};
@@ -438,6 +450,24 @@
       modal.classList.add('open');
       render();
     });
+    // 設定開關（Aa 設定）：預設開，非考生可關閉
+    var chk = document.getElementById('chkDashDaily');
+    if (chk) {
+      chk.checked = dashCfg().dashDaily !== false;
+      chk.addEventListener('change', function () {
+        var cfg = dashCfg(); cfg.dashDaily = chk.checked; saveCfg(cfg);
+      });
+    }
+    // 每日推送：預設開，每天第一次開啟跳出，考生關閉後當日不再提醒
+    var cfg0 = dashCfg();
+    if (cfg0.dashDaily !== false && cfg0.dashLastClosed !== todayStr()) {
+      setTimeout(function () {
+        if (modal.classList.contains('open')) return;
+        autoPushed = true;
+        modal.classList.add('open');
+        render();
+      }, 600);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
