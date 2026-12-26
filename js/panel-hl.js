@@ -248,7 +248,7 @@
     pop.className = 'hl-popover phl-pop';
     document.body.appendChild(pop);
     pop.addEventListener('mousedown', (e) => { if (!e.target.closest('textarea')) e.preventDefault(); });
-    pop.addEventListener('click', (e) => {
+    const onPopTap = (e) => {
       if (!pending) return;
       const dot = e.target.closest('[data-phl-color]');
       const del = e.target.closest('[data-phl-del]');
@@ -293,7 +293,16 @@
       hidePop();
       window.getSelection().removeAllRanges();
       redraw(el);
-    });
+    };
+    // L29：Pencil 點十色 popover 三路徑任一啟動，序號去重（click 被吞時 touchend 備援）
+    { let down=null,touchDown=null,seq=0,acted=-1,lastDownAt=0;
+      const act=(e)=>{ if(acted===seq) return; acted=seq; onPopTap(e); };
+      pop.addEventListener('pointerdown',(e)=>{ seq++; lastDownAt=Date.now(); if(e.pointerType==='pen'||e.pointerType==='mouse') down={x:e.clientX,y:e.clientY,id:e.pointerId}; });
+      pop.addEventListener('pointerup',(e)=>{ if(!down||e.pointerId!==down.id) return; const d=down; down=null; if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>12) return; act(e); });
+      pop.addEventListener('pointercancel',()=>{ down=null; });
+      pop.addEventListener('touchstart',(e)=>{ const x=[...(e.changedTouches||[])].find((y)=>y.touchType==='stylus'); if(!x) return; if(Date.now()-lastDownAt>200) seq++; touchDown={x:x.clientX,y:x.clientY,target:e.target}; },{passive:true});
+      pop.addEventListener('touchend',(e)=>{ const x=[...(e.changedTouches||[])].find((y)=>y.touchType==='stylus'); if(!x||!touchDown) return; const d=touchDown; touchDown=null; if(Math.hypot(x.clientX-d.x,x.clientY-d.y)>12) return; act({target:d.target,clientX:x.clientX,clientY:x.clientY,pointerType:'pen'}); },{passive:true});
+      pop.addEventListener('click',act); }
     return pop;
   }
   function placePop(rect) {

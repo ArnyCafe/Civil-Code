@@ -2878,3 +2878,15 @@ body.labor-l1 .editor-toolbar .ink-dot{width:18px;height:18px}
 /* L28 筆上功能：工具列橫捲＋pan-x 會把 Pencil 點按當捲動吞掉，
    按鈕改 manipulation，點按直接啟動（橫捲改拖工具列空白處） */
 body.labor-l1 .penink-bar button,body.labor-l1 .ink-toolbar button,body.labor-l1 .editor-toolbar button,body.labor-l1 .editor-top button{touch-action:manipulation}
+
+/* L29 上排螢光選色：色點常駐顯示（未啟用也直接選，選了自動開啟），
+   頂欄橫捲不吞 Pencil 點按；螢光五色工具列色點維持 18px 不溢出 */
+body.labor-l1 .hl-mode-pill .dot-row{display:inline-flex!important}
+body.labor-l1 .hl-mode-pill button,body.labor-l1 .hl-mode-pill .color-dot,body.labor-l1 .hl-popover button,body.labor-l1 .touch-hl-bar button,body.labor-l1 .phl-pop button{touch-action:manipulation}
+body.labor-l1 .hl-mode-pill .color-dot{width:20px;height:20px;flex:0 0 auto}
+body.labor-l1 .hl-mode-pill{flex:0 0 auto}
+body.labor-l1 .hl-mode-pill .dot-row{display:inline-flex!important}
+@media (max-width:900px){body.labor-l1 .topbar-actions #hlModePill{order:-2}}
+body.labor-l1 .hl-mode-pill:not(.active) .dot-row,body.labor-l1 .hl-mode-pill.active .dot-row{display:inline-flex!important}
+body.labor-l1 .hl-mode-pill{flex:0 0 auto;min-width:max-content}
+@media (max-width:640px){body.labor-l1 .hl-mode-pill .color-dot{width:17px;height:17px}}

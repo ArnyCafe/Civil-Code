@@ -15,9 +15,10 @@
   // 小法典螢光五色語意（橙定義等）是畫線系統，不在此列、未動。
   // L28 Arny 定案：筆與馬克筆色盤分開。鋼筆非螢光三色，馬克筆（螢光筆）
   // 螢光三色；粉紅與螢光桃紅、綠與淺綠／青綠重複色全刪，既有筆跡不變。
-  const INKS = ['#1f2328', '#2e7d32', '#b7791f']; // 鋼筆：黑、深綠、土黃（非螢光）
-  const HL_INKS = ['#ffd400', '#ff2ea6', '#00d99a']; // 馬克筆：螢光黃、螢光桃紅、螢光青綠
-  const INK_NAMES = { '#1f2328': '黑', '#2e7d32': '深綠', '#b7791f': '土黃', '#ffd400': '螢光黃', '#ff2ea6': '螢光桃紅', '#00d99a': '螢光青綠' };
+  // L29 Arny 定案：下排鋼筆改正紅、正黑、正藍純色；螢光筆五色。
+  const INKS = ['#ff0000', '#000000', '#0000ff']; // 鋼筆：正紅、正黑、正藍
+  const HL_INKS = ['#ffd400', '#ff2ea6', '#00d99a', '#ff7a00', '#a100ff']; // 馬克筆：螢光黃、桃紅、青綠、橙、紫
+  const INK_NAMES = { '#ff0000': '正紅', '#000000': '正黑', '#0000ff': '正藍', '#ffd400': '螢光黃', '#ff2ea6': '螢光桃紅', '#00d99a': '螢光青綠', '#ff7a00': '螢光橙', '#a100ff': '螢光紫' };
   const paletteFor = (tool) => tool === 'hl' ? HL_INKS : INKS;
   const colorDots = (attr, cls, tool, cur) => paletteFor(tool).map((c) =>
     `<button type="button" class="${cls}" ${attr}="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('');
@@ -27,8 +28,15 @@
   const PEN_WIDTHS = [1, 1.5, 2];
   const PEN_WIDTH_LABELS = ['極細', '細', '中細'];
   const DEFAULT_PEN_WIDTH = 1.5; // 預設細筆，適合條文旁註
-  const widthButtons = (attr, cls) => PEN_WIDTHS.map((w, i) =>
-    `<button type="button" class="${cls}" ${attr}="${w}" title="筆寬 ${PEN_WIDTH_LABELS[i]} ${w}px" aria-label="筆寬 ${PEN_WIDTH_LABELS[i]}"><span style="font-size:${7 + i * 3}px;line-height:1">●</span><span class="tb-lbl">${PEN_WIDTH_LABELS[i]}</span></button>`).join('');
+  // L29：螢光筆寬只留細6／中粗12兩檔（實際墨寬 CSS px 基準），與鋼筆寬分開記住
+  const HL_WIDTHS = [6, 12];
+  const HL_WIDTH_LABELS = ['細', '中粗'];
+  const DEFAULT_HL_WIDTH = 12;
+  const widthsFor = (tool) => tool === 'hl' ? HL_WIDTHS : PEN_WIDTHS;
+  const widthButtons = (attr, cls, tool) => widthsFor(tool).map((w, i) => {
+    const lbl = tool === 'hl' ? HL_WIDTH_LABELS[i] : PEN_WIDTH_LABELS[i];
+    return `<button type="button" class="${cls}" ${attr}="${w}" title="${tool === 'hl' ? '螢光筆寬' : '筆寬'} ${lbl} ${w}px" aria-label="${tool === 'hl' ? '螢光筆寬' : '筆寬'} ${lbl}"><span style="font-size:${7 + i * 3}px;line-height:1">●</span><span class="tb-lbl">${lbl}</span></button>`;
+  }).join('');
   // L24 橡皮擦大小：舊版固定半徑 14–16px 且整筆刪除，一次擦掉太多，
   // 只想擦一點點錯誤無從選。三檔半徑（CSS px），預設小；筆劃改局部擦除，
   // 只去掉碰到的一段，其餘保留（形狀／文字仍整件，依半徑判定）。
@@ -410,7 +418,8 @@
     let tool = pref0.tool;
     let penColor = pref0.penColor, hlColor = pref0.hlColor;
     const curColor = () => tool === 'hl' ? hlColor : penColor;
-    let width = pref0.width;
+    let width = pref0.width, hlWidth = pref0.hlWidth;
+    const curWidth = () => tool === 'hl' ? hlWidth : width;
     let eraserSize = pref0.eraserSize;
     const undoStack = [];
     let redoStack = [];
@@ -477,7 +486,7 @@
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
     }
 
-    const renderColors = () => { modal.querySelector('#drawColors').innerHTML = colorDots('data-ink', 'ink-dot', tool); };
+    const renderColors = () => { modal.querySelector('#drawColors').innerHTML = colorDots('data-ink', 'ink-dot', tool); modal.querySelector('#drawWidths').innerHTML = widthButtons('data-width', 'tb-btn', tool); };
     renderColors();
     modal.querySelector('#drawTitle').value = opts.title || '';
     
@@ -487,7 +496,7 @@
     const syncUI = () => {
       modal.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
       modal.querySelectorAll('[data-ink]').forEach((b) => b.classList.toggle('active', b.dataset.ink === curColor()));
-      modal.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === width));
+      modal.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === curWidth()));
       modal.querySelectorAll('[data-eraser-size]').forEach((b) => b.classList.toggle('active', Number(b.dataset.eraserSize) === eraserSize));
       modal.querySelector('#drawErasers').style.display = tool === 'eraser' ? '' : 'none';
       modal.querySelector('#drawWidths').style.display = tool === 'eraser' ? 'none' : '';
@@ -572,7 +581,7 @@
       }
       const isPen = PEN_TYPES.includes(tool);
       const t = isPen ? 'pen' : tool;
-      const w = t === 'hl' ? width * 5 + 6 : width;
+      const w = t === 'hl' ? hlWidth : width;
       const c = curColor();
       cur = { t, pen: isPen ? tool : undefined, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
       redraw();
@@ -640,7 +649,7 @@
 
     if (modal._unbinds) modal._unbinds.forEach((f) => f()); // L24 解上一輪綁定
     const unbinds = modal._unbinds = [];
-    const savePref = () => { if (['fountain', 'hl', 'eraser'].includes(tool)) savePenTool(tool, curColor(), width, eraserSize, { penColor, hlColor }); };
+    const savePref = () => { if (['fountain', 'hl', 'eraser'].includes(tool)) savePenTool(tool, curColor(), width, eraserSize, { penColor, hlColor, hlWidth }); };
     unbinds.push(bindTap(modal.querySelector('#drawTools'), (e) => {
       const b = e.target.closest('[data-tool]'); if (!b) return;
       commitText(); tool = b.dataset.tool; renderColors(); syncUI(); savePref();
@@ -652,7 +661,7 @@
     }));
     unbinds.push(bindTap(modal.querySelector('#drawWidths'), (e) => {
       const b = e.target.closest('[data-width]'); if (!b) return;
-      width = Number(b.dataset.width); syncUI(); savePref();
+      if (tool === 'hl') hlWidth = Number(b.dataset.width); else width = Number(b.dataset.width); syncUI(); savePref();
     }));
     unbinds.push(bindTap(modal.querySelector('#drawErasers'), (e) => {
       const b = e.target.closest('[data-eraser-size]'); if (!b) return;
@@ -738,7 +747,8 @@
   function mountOverlay(body, opts) {
     const strokes = JSON.parse(JSON.stringify(opts.strokes || []));
     const pref0 = loadPenTool(); // L24：沿用偏好（舊版固定 width=3 且不在檔位內，無 active 標示）
-    let tool = pref0.tool, penColor = pref0.penColor, hlColor = pref0.hlColor, width = pref0.width, eraserSize = pref0.eraserSize, cur = null;
+    let tool = pref0.tool, penColor = pref0.penColor, hlColor = pref0.hlColor, width = pref0.width, hlWidth = pref0.hlWidth, eraserSize = pref0.eraserSize, cur = null;
+    const curWidth = () => tool === 'hl' ? hlWidth : width;
     const curColor = () => tool === 'hl' ? hlColor : penColor;
     let activeId = null, activeType = null, lastPenAt = 0;
     const undoStack = []; let redoStack = [];
@@ -762,7 +772,7 @@
       + '<span class="ink-sep"></span>'
       + '<span class="ink-colors" style="display:contents">' + colorDots('data-icolor', 'ink-dot', tool) + '</span>'
       + '<span class="ink-sep"></span>'
-      + widthButtons('data-iwidth', 'tb-btn')
+      + '<span class="ink-widths" style="display:contents">' + widthButtons('data-iwidth', 'tb-btn', tool) + '</span>'
       + '<span class="ink-erasers" style="display:none">' + eraserButtons('data-ieraser', 'tb-btn') + '</span>'
       + '<span class="ink-sep"></span>'
       + '<button class="tb-btn" data-iact="clear" title="清除全部">🗑</button>';
@@ -775,7 +785,7 @@
     const sync = () => {
       bar.querySelectorAll('[data-itool]').forEach((b) => b.classList.toggle('active', b.dataset.itool === tool));
       bar.querySelectorAll('[data-icolor]').forEach((b) => b.classList.toggle('active', b.dataset.icolor === curColor()));
-      bar.querySelectorAll('[data-iwidth]').forEach((b) => b.classList.toggle('active', Number(b.dataset.iwidth) === width));
+      bar.querySelectorAll('[data-iwidth]').forEach((b) => b.classList.toggle('active', Number(b.dataset.iwidth) === curWidth()));
       bar.querySelectorAll('[data-ieraser]').forEach((b) => b.classList.toggle('active', Number(b.dataset.ieraser) === eraserSize));
       const eg = bar.querySelector('.ink-erasers'); if (eg) eg.style.display = tool === 'eraser' ? 'contents' : 'none';
       bar.querySelectorAll('[data-iwidth]').forEach((b) => { b.style.display = tool === 'eraser' ? 'none' : ''; });
@@ -793,11 +803,11 @@
     const emit = () => opts.onChange && opts.onChange(JSON.parse(JSON.stringify(strokes)));
     const pushUndo = () => { undoStack.push(JSON.stringify(strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
     bindTap(bar, (e) => {
-      const saveP = () => savePenTool(tool, curColor(), width, eraserSize, { penColor, hlColor });
-      const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; bar.querySelector('.ink-colors').innerHTML = colorDots('data-icolor', 'ink-dot', tool); sync(); saveP(); return; }
+      const saveP = () => savePenTool(tool, curColor(), width, eraserSize, { penColor, hlColor, hlWidth });
+      const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; bar.querySelector('.ink-colors').innerHTML = colorDots('data-icolor', 'ink-dot', tool); bar.querySelector('.ink-widths').innerHTML = widthButtons('data-iwidth', 'tb-btn', tool); sync(); saveP(); return; }
       const eb = e.target.closest('[data-ieraser]'); if (eb) { eraserSize = Number(eb.dataset.ieraser); tool = 'eraser'; sync(); saveP(); return; }
       const cb = e.target.closest('[data-icolor]'); if (cb) { if (tool === 'hl') hlColor = cb.dataset.icolor; else penColor = cb.dataset.icolor; sync(); saveP(); return; }
-      const wb = e.target.closest('[data-iwidth]'); if (wb) { width = Number(wb.dataset.iwidth); sync(); saveP(); return; }
+      const wb = e.target.closest('[data-iwidth]'); if (wb) { if (tool === 'hl') hlWidth = Number(wb.dataset.iwidth); else width = Number(wb.dataset.iwidth); sync(); saveP(); return; }
       const ab = e.target.closest('[data-iact]'); if (!ab) return;
       const a = ab.dataset.iact;
       if (a === 'undo' && undoStack.length) { redoStack.push(JSON.stringify(strokes)); strokes.splice(0, strokes.length, ...JSON.parse(undoStack.pop())); redraw(); emit(); }
@@ -834,7 +844,7 @@
       }
       const isPen = PEN_TYPES.includes(tool);
       const t = isPen ? 'pen' : tool;
-      const w = t === 'hl' ? width * 5 + 6 : width;
+      const w = t === 'hl' ? hlWidth : width;
       const c = curColor();
       cur = { t, pen: isPen ? tool : undefined, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
       redraw();
@@ -901,20 +911,25 @@
   const PENTOOL_KEY = 'sixlaws_pentool_v1';
   // L28 舊色遷移：粉紅→螢光桃紅、淺綠→螢光青綠、黃→螢光黃（馬克筆盤）；
   // 綠→深綠、黃／粉紅系→土黃、淺綠系→深綠（鋼筆盤），各自記住選色。
+  // L29 舊色遷移：黑灰→正黑、綠青藍系→正藍、暖色系→正紅；螢光舊色遷五色最近者
   const migratePen = (c) => INKS.includes(c) ? c
-    : ['#7be495', '#00d99a'].includes(c) ? '#2e7d32' : '#b7791f';
+    : ['#1f2328', '#000', '#333333', '#666666', '#999999'].includes(c) ? '#000000'
+    : ['#2e7d32', '#7be495', '#00d99a', '#1e4fd8', '#6ec6ff', '#2374ab'].includes(c) ? '#0000ff' : '#ff0000';
   const migrateHl = (c) => HL_INKS.includes(c) ? c
-    : c === '#ff8fb2' ? '#ff2ea6' : ['#7be495', '#2e7d32'].includes(c) ? '#00d99a' : '#ffd400';
+    : c === '#ff8fb2' ? '#ff2ea6' : ['#7be495', '#2e7d32'].includes(c) ? '#00d99a'
+    : ['#ffba76', '#e65100', '#f0b84a'].includes(c) ? '#ff7a00'
+    : ['#c9a7ff', '#7e57c2'].includes(c) ? '#a100ff' : '#ffd400';
   function loadPenTool() {
-    const dflt = { tool: 'fountain', color: INKS[0], penColor: INKS[0], hlColor: HL_INKS[0], width: DEFAULT_PEN_WIDTH, eraserSize: DEFAULT_ERASER_SIZE };
+    const dflt = { tool: 'fountain', color: '#000000', penColor: '#000000', hlColor: HL_INKS[0], width: DEFAULT_PEN_WIDTH, hlWidth: DEFAULT_HL_WIDTH, eraserSize: DEFAULT_ERASER_SIZE };
     try {
       const raw = JSON.parse(localStorage.getItem(PENTOOL_KEY) || '{}');
       const t = Object.assign({}, dflt, raw);
       if (['ball','marker','pencil'].includes(t.tool)) t.tool = 'fountain';
       if (!raw.wv && raw.width === 3) t.width = DEFAULT_PEN_WIDTH;
       t.width = PEN_WIDTHS.reduce((a, b) => Math.abs(b - t.width) < Math.abs(a - t.width) ? b : a, PEN_WIDTHS[0]);
+      t.hlWidth = HL_WIDTHS.reduce((a, b) => Math.abs(b - (t.hlWidth || DEFAULT_HL_WIDTH)) < Math.abs(a - (t.hlWidth || DEFAULT_HL_WIDTH)) ? b : a, HL_WIDTHS[0]);
       t.eraserSize = ERASER_SIZES.reduce((a, b) => Math.abs(b - t.eraserSize) < Math.abs(a - t.eraserSize) ? b : a, ERASER_SIZES[0]);
-      t.penColor = migratePen(raw.penColor || (raw.color && !HL_INKS.includes(raw.color) && raw.color !== '#ff8fb2' && raw.color !== '#7be495' ? raw.color : INKS[0]));
+      t.penColor = migratePen(raw.penColor || (raw.color && !HL_INKS.includes(raw.color) && raw.color !== '#ff8fb2' && raw.color !== '#7be495' ? raw.color : '#000000'));
       t.hlColor = migrateHl(raw.hlColor || (raw.color && (HL_INKS.includes(raw.color) || ['#ff8fb2','#7be495','#ffd400'].includes(raw.color)) ? raw.color : HL_INKS[0]));
       if (raw.color && !raw.penColor && !raw.hlColor) { // 舊單色偏好：兩盤各遷最近色
         t.penColor = migratePen(raw.color); t.hlColor = migrateHl(raw.color);
@@ -931,7 +946,8 @@
         : (tool !== 'hl' && color ? migratePen(color) : prev.penColor);
       const hlColor = colors && colors.hlColor ? migrateHl(colors.hlColor)
         : (tool === 'hl' && color ? migrateHl(color) : prev.hlColor);
-      localStorage.setItem(PENTOOL_KEY, JSON.stringify({ tool, color: tool === 'hl' ? hlColor : penColor, penColor, hlColor, width, eraserSize, wv: 2 }));
+      const hlWidth = colors && colors.hlWidth ? HL_WIDTHS.reduce((a, b) => Math.abs(b - colors.hlWidth) < Math.abs(a - colors.hlWidth) ? b : a, HL_WIDTHS[0]) : prev.hlWidth;
+      localStorage.setItem(PENTOOL_KEY, JSON.stringify({ tool, color: tool === 'hl' ? hlColor : penColor, penColor, hlColor, width, hlWidth, eraserSize, wv: 2 }));
     } catch (_) {}
   }
   function loadPenInk() {
@@ -1052,16 +1068,17 @@
       '<span class="penink-sep"></span>' +
       '<span class="penink-colors" style="display:contents"></span>' +
       '<span class="penink-sep"></span>' +
-      widthButtons('data-pwidth', 'penink-width') + // L24：常駐列補粗細入口（舊版無此鈕，粗細無從選擇）
+      '<span class="penink-widths" style="display:contents"></span>' + // L29 寬度檔位依工具換：鋼筆三檔／螢光兩檔
       '<span class="penink-erasers" style="display:none">' + eraserButtons('data-peraser', 'penink-width') + '</span>' +
       '<button type="button" data-pcollapse title="收起工具列" aria-label="收起工具列">▾</button>';
     document.body.appendChild(penBar);
     const syncPenBar = () => {
       const pref = loadPenTool();
       penBar.querySelector('.penink-colors').innerHTML = colorDots('data-pcolor', 'penink-dot', pref.tool);
+      penBar.querySelector('.penink-widths').innerHTML = widthButtons('data-pwidth', 'penink-width', pref.tool);
       penBar.querySelectorAll('[data-ptool]').forEach((b) => b.classList.toggle('active', b.dataset.ptool === pref.tool));
       penBar.querySelectorAll('[data-pcolor]').forEach((b) => b.classList.toggle('active', b.dataset.pcolor === (pref.tool === 'hl' ? pref.hlColor : pref.penColor) && pref.tool !== 'eraser'));
-      penBar.querySelectorAll('[data-pwidth]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pwidth) === pref.width));
+      penBar.querySelectorAll('[data-pwidth]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pwidth) === (pref.tool === 'hl' ? pref.hlWidth : pref.width)));
       penBar.querySelectorAll('[data-peraser]').forEach((b) => b.classList.toggle('active', Number(b.dataset.peraser) === pref.eraserSize));
       const eg = penBar.querySelector('.penink-erasers'); if (eg) eg.style.display = pref.tool === 'eraser' ? 'contents' : 'none';
       penBar.querySelectorAll('[data-pwidth]').forEach((b) => { b.style.display = pref.tool === 'eraser' ? 'none' : ''; });
@@ -1094,8 +1111,8 @@
       }
       const widthBtn = e.target.closest('[data-pwidth]');
       if (widthBtn) {
-        pref.width = Number(widthBtn.dataset.pwidth);
-        if (pref.tool === 'eraser') pref.tool = 'fountain'; // 選粗細即切回筆，立即試寫
+        if (pref.tool === 'hl') pref.hlWidth = Number(widthBtn.dataset.pwidth);
+        else { pref.width = Number(widthBtn.dataset.pwidth); if (pref.tool === 'eraser') pref.tool = 'fountain'; } // 選粗細即切回筆，立即試寫
         savePenTool(pref.tool, pref.tool === 'hl' ? pref.hlColor : pref.penColor, pref.width, pref.eraserSize, pref); syncPenBar();
       }
     });
@@ -1174,7 +1191,7 @@
       const erase = pref.tool === 'eraser' || e.button === 5 || (e.buttons & 32);
       const isPen = PEN_TYPES.includes(pref.tool);
       const tt = erase ? 'eraser' : (isPen ? 'pen' : pref.tool);
-      const w = tt === 'hl' ? pref.width * 5 + 6 : pref.width;
+      const w = tt === 'hl' ? pref.hlWidth : pref.width;
       const c = tt === 'hl' ? pref.hlColor : pref.penColor;
       const x = (e.clientX - ox) / cw, y = e.clientY - oy;
       cur = {
