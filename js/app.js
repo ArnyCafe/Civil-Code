@@ -2406,11 +2406,13 @@
     }
     withReadingAnchor(() => {
       elRightDrawer.classList.remove('closed');
-      // 寬度不足 1500px 的桌面視窗：開側欄時自動收起左側欄，關閉時復原
+      // L26：勞動版 iPad 橫式（>=1024）左＋中＋右三欄共存，開右欄不再自動收左欄
+      // （原 1024–1500 自動收合使左欄整欄消失、只剩小標籤）；<=1023 才互斥自動收、關右欄復原。
+      // 大六法維持原 1024–1500 自動收合，待蔥蔥同步決定。
       if (IS_LABOR && window.innerWidth <= 1023 && !elSidebar.classList.contains('collapsed')) {
         elSidebar.classList.add('collapsed');
         app.sidebarAutoCollapsed = true;
-      } else if (!['book', 'shizi', 'xianfa', 'grand', 'exams', ...(IS_LABOR ? ['judicial', 'admin', 'problems', 'faq', 'labor-exams'] : [])].includes(app.sidebarTab) && window.innerWidth >= 1024 && window.innerWidth < 1500 && !elSidebar.classList.contains('collapsed')) {
+      } else if (!IS_LABOR && !['book', 'shizi', 'xianfa', 'grand', 'exams'].includes(app.sidebarTab) && window.innerWidth >= 1024 && window.innerWidth < 1500 && !elSidebar.classList.contains('collapsed')) {
         elSidebar.classList.add('collapsed');
         app.sidebarAutoCollapsed = true;
       }
@@ -3451,6 +3453,49 @@
   // Event Wiring
   // =========================================================================
   function bindEvents() {
+    // L26 左欄重開入口：左欄收合時左緣出現明顯「›左欄」按鈕（44px、Pencil／手指可點），
+    // 不再只剩頂欄小圖示。MutationObserver 同步所有收合路徑（自動收、選法、backdrop）。
+    if (IS_LABOR && !$('btnOpenSidebarEdge')) {
+      const edge = document.createElement('button');
+      edge.type = 'button';
+      edge.id = 'btnOpenSidebarEdge';
+      edge.className = 'sidebar-edge-tab';
+      edge.textContent = '›左欄';
+      edge.title = '開啟左欄（法典／目錄／問題／問答／考題／司法／行政／筆記）';
+      edge.setAttribute('aria-label', '開啟左欄');
+      document.body.appendChild(edge);
+      const syncEdge = () => {
+        const collapsed = elSidebar.classList.contains('collapsed');
+        edge.classList.toggle('show', collapsed);
+        edge.setAttribute('aria-expanded', String(!collapsed));
+        $('btnToggleSidebar')?.setAttribute('aria-expanded', String(!collapsed));
+      };
+      new MutationObserver(syncEdge).observe(elSidebar, { attributes: true, attributeFilter: ['class'] });
+      syncEdge();
+      let lastEdgeTap = 0;
+      const openFromEdge = () => {
+        const now = Date.now();
+        if (now - lastEdgeTap < 400) return; // pen pointerup + click 去重
+        lastEdgeTap = now;
+        if (window.innerWidth <= 1023 && app.drawerOpen) closeDrawer(); // 窄寬明確互斥
+        elSidebar.classList.remove('collapsed');
+        app.sidebarAutoCollapsed = false;
+        updateBackdrop();
+        syncEdge();
+      };
+      // Pencil 點按走 pointerup（stylus click 可能被攔截，L23 教訓）；手指／滑鼠走 click
+      edge.addEventListener('pointerup', (e) => { if (e.pointerType === 'pen' || e.pointerType === 'mouse') openFromEdge(); });
+      edge.addEventListener('click', openFromEdge);
+      // 旋轉／放大到 iPad 橫式：自動收合的左欄自動復原，不卡死在收合狀態
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024 && app.sidebarAutoCollapsed) {
+          elSidebar.classList.remove('collapsed');
+          app.sidebarAutoCollapsed = false;
+          updateBackdrop();
+        }
+        syncEdge();
+      });
+    }
     // Sidebar Toggle
     $('btnToggleSidebar').addEventListener('click', () => {
       if (((IS_LABOR && window.innerWidth <= 1023) || window.innerWidth <= 900) && elSidebar.classList.contains('collapsed') && app.drawerOpen) closeDrawer();
