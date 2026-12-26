@@ -2890,3 +2890,32 @@ body.labor-l1 .hl-mode-pill .dot-row{display:inline-flex!important}
 body.labor-l1 .hl-mode-pill:not(.active) .dot-row,body.labor-l1 .hl-mode-pill.active .dot-row{display:inline-flex!important}
 body.labor-l1 .hl-mode-pill{flex:0 0 auto;min-width:max-content}
 @media (max-width:640px){body.labor-l1 .hl-mode-pill .color-dot{width:17px;height:17px}}
+
+/* L30 條文卡片間距壓縮（Arny：空間盡量留給條文）：條號列、判決列、
+   卡片內距與條文行距收緊；按鈕觸控高度維持 ≥32px。只套勞動版，
+   大六法同呈現轉交蔥蔥同步。 */
+body.labor-l1 .article-card{padding:4px 10px 3px;margin-bottom:3px}
+body.labor-l1 .article-card:not(.is-deleted)>.article-header{margin:-4px -10px 2px;padding:0 6px;gap:4px}
+body.labor-l1 .article-id-group{gap:5px}
+body.labor-l1 .article-actions{gap:2px}
+body.labor-l1 .art-btn{height:32px;min-width:32px;padding:0 5px}
+body.labor-l1 .study-row{margin:0}
+body.labor-l1 .study-row .study-chip,body.labor-l1 .study-row .study-chip.has{height:32px;padding:0 5px;font-size:12.5px}
+body.labor-l1 .article-card .article-body{padding:4px 10px;line-height:1.42}
+body.labor-l1 .article-body .para-line{margin-bottom:4px}
+body.labor-l1 .article-body .para-line.kuan,body.labor-l1 .article-body .para-line.mu{margin-bottom:1px}
+body.labor-l1 .article-body .para-line.kuan+.para-line:not(.kuan):not(.mu),
+body.labor-l1 .article-body .para-line.mu+.para-line:not(.kuan):not(.mu){margin-top:4px}
+body.labor-l1 .article-body .para-line:last-child{margin-bottom:0}
+body.labor-l1 .article-extras{margin-top:6px;padding-top:6px;gap:5px}
+body.labor-l1 .reading-scroll{padding-top:8px}
+body.labor-l1 .chapter-heading{margin:8px 0 3px;padding:2px 8px}
+@media (max-width:860px){
+  body.labor-l1 .article-card{padding:4px 10px 3px}
+  body.labor-l1 .article-card:not(.is-deleted)>.article-header{margin:-4px -10px 2px;padding:0 6px}
+  body.labor-l1 .reading-scroll{padding-top:6px}
+}
+@media (hover:none){
+  body.labor-l1 .art-btn{height:32px;min-width:32px}
+  body.labor-l1 .study-row .study-chip,body.labor-l1 .study-row .study-chip.has{height:32px}
+}
