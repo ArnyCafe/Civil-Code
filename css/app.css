@@ -2857,3 +2857,11 @@ body.labor-l1 .editor-hint{flex:0 0 auto}
 .sc-table td .phl-notes,.ip-reglist li .phl-notes,.fx-art .phl-notes,.fx-entry .phl-notes{max-width:100%;overflow-wrap:anywhere}
 .labor-faq-item .phl-notes,.labor-problem .phl-notes{margin:6px 0 2px}
 @media (max-width:600px){.phl-pop{max-width:94vw}.phl-note-editor{width:min(88vw,340px)}}
+
+/* L26 左欄消失修復：收合時左緣明顯重開按鈕；iPad 橫式三欄共存收窄左右欄 */
+.sidebar-edge-tab{display:none;position:fixed;left:0;top:42%;z-index:65;width:44px;min-height:104px;padding:10px 0;border:1px solid var(--border-strong,#999);border-left:none;border-radius:0 12px 12px 0;background:var(--accent,#1e4fd8);color:#fff;font-size:15px;font-weight:700;letter-spacing:2px;writing-mode:vertical-rl;box-shadow:2px 2px 10px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sidebar-edge-tab.show{display:flex;align-items:center;justify-content:center}
+.sidebar-edge-tab:active{filter:brightness(1.15)}
+@media (min-width:1024px) and (max-width:1200px){
+  body.labor-l1{--sidebar-w:240px;--drawer-w:340px}
+}
