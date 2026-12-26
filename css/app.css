@@ -3028,3 +3028,14 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
 
 /* 儀表板 v275：KPI 磚＋卡片格線，每卡重要性/考試連結說明，
    修法分法律/命令兩欄。 */
+
+/* 三欄邊線深色：左欄右緣／右欄左緣加深加粗，一眼分欄；深色介面反相為亮色 */
+:root { --col-border: var(--accent-hover, #142944); }
+[data-theme="dark"] { --col-border: #e8eaee; }
+.sidebar { border-right: 3px solid var(--col-border); }
+.sidebar.collapsed { border-right: none; }
+.right-drawer { border-left: 3px solid var(--col-border); }
+.right-drawer.closed { border-left: none; }
+@media (max-width: 760px) {
+  .right-drawer { border-left: none; border-top: 3px solid var(--col-border); }
+}
