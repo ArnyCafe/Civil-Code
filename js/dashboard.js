@@ -100,97 +100,179 @@
   /* ---------- 2. 讀書進度安排（一一一一） ---------- */
   function dashCfg() { return readLS(DASH_KEY); }
   function saveCfg(c) { try { localStorage.setItem(DASH_KEY, JSON.stringify(c)); } catch (e) {} }
-  function progressHTML(index) {
-    var u = readLS('sixlaws_userdata_v1'), my = readLS('sixlaws_my_v1'), cfg = dashCfg();
-    var mastered = Object.keys(u.mastered || {}).length;
+  // 116年律師/司法官預定日期（考選部期日計畫）：一試 2027-08-07、二試 2027-10-24 起；考生可自填覆蓋
+  var EXAM1_DEFAULT = '2027-08-07', EXAM2_DEFAULT = '2027-10-24';
+  function examDates() {
+    var c = dashCfg();
+    return { d1: c.exam1Date || EXAM1_DEFAULT, d2: c.exam2Date || EXAM2_DEFAULT,
+             custom: !!(c.exam1Date || c.exam2Date) };
+  }
+  function daysLeft(dateStr) {
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.round((new Date(dateStr + 'T00:00:00') - today) / 864e5);
+  }
+  function weekStart() { // 本週一 00:00
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.getTime();
+  }
+  // 本週練習：examMarks 以 pid#n 為鍵、updatedAt 計時；民法實例=民法二試題、選擇=一試題
+  function weeklyCounts(examIndex, bylaw) {
+    var u = readLS('sixlaws_userdata_v1'), marks = u.examMarks || {}, ws = weekStart();
+    var testOf = {};
+    (examIndex || []).forEach(function (x) { testOf[x.id] = x.test; });
+    var civilEssay = {};
+    Object.keys(bylaw || {}).forEach(function (lid) {
+      if (lid.indexOf('civil') !== 0) return;
+      (bylaw[lid] || []).forEach(function (e) {
+        if (testOf[e[0]] === 2) civilEssay[e[0] + '#' + e[1]] = 1;
+      });
+    });
+    var choiceTotal = 0;
+    (examIndex || []).forEach(function (x) { if (x.test === 1) choiceTotal += x.n || 0; });
+    var civilWeek = 0, choiceWeek = 0;
+    Object.keys(marks).forEach(function (k) {
+      var m = marks[k] || {};
+      if (!m.updatedAt || m.updatedAt < ws) return;
+      var pid = k.split('#')[0];
+      if (civilEssay[k] && (m.answer || '').trim()) civilWeek++;
+      if (testOf[pid] === 1 && m.pick) choiceWeek++;
+    });
+    return { civilWeek: civilWeek, civilTotal: Object.keys(civilEssay).length,
+             choiceWeek: choiceWeek, choiceTotal: choiceTotal };
+  }
+  function progressHTML(index, weekly) {
+    var u = readLS('sixlaws_userdata_v1'), cfg = dashCfg(), ed = examDates();
     var stars = Object.keys(u.bookmarks || {}).length;
     var notes = Object.keys(u.notes || {}).length;
-    var exam = Object.keys(u.examMarks || {}).filter(function (k) { return (u.examMarks[k] || {}).answer; }).length;
-    var openQ = Object.keys(my.q || {}).filter(function (k) { return !(my.q[k] || {}).done; }).length;
+    var w = weekly || { civilWeek: 0, civilTotal: 0, choiceWeek: 0, choiceTotal: 0 };
     var html = '<div class="dash-stats">' +
-      '<span>熟記 <b>' + mastered + '</b> 條</span><span>★ <b>' + stars + '</b></span>' +
-      '<span>筆記 <b>' + notes + '</b> 條</span><span>考題作答 <b>' + exam + '</b> 題</span>' +
-      '<span>未解疑問 <b>' + openQ + '</b></span></div>';
-    html += '<div class="dash-plan"><label>考試日 <input type="date" id="dashExamDate" value="' + esc(cfg.examDate || '') + '"></label>' +
+      '<span>本週民法實例題 <b>' + w.civilWeek + '</b>／' + w.civilTotal + ' 題</span>' +
+      '<span>本週選擇題 <b>' + w.choiceWeek + '</b>／' + w.choiceTotal + ' 題</span>' +
+      '<span>★ <b>' + stars + '</b></span><span>筆記 <b>' + notes + '</b> 條</span></div>' +
+      '<div class="dash-empty">分母：民法實例題為本法典收錄民法申論（實例）題總數；選擇題為本法典收錄一試選擇題總數。本週自週一起算，作答即計入。</div>';
+    html += '<div class="dash-plan">' +
+      '<label>一試 <input type="date" id="dashExam1" value="' + esc(ed.d1) + '"></label>' +
+      '<label>二試 <input type="date" id="dashExam2" value="' + esc(ed.d2) + '"></label>' +
       '<label>每日目標 <input type="number" id="dashDaily" min="1" max="999" value="' + esc(cfg.daily || 30) + '"> 條</label></div>';
-    if (cfg.examDate) {
-      var examDay = new Date(cfg.examDate + 'T00:00:00');
-      var today = new Date(); today.setHours(0, 0, 0, 0);
-      var left = Math.round((examDay - today) / 864e5);
-      function dstr(offset) {
-        var d = new Date(examDay - offset * 864e5);
-        return (d.getMonth() + 1) + '/' + d.getDate();
-      }
-      var phase = left > 30 ? '平日累積：筆記都做在法典上'
-        : left > 7 ? '最後一個月：仔細看過所有要考法典，確定都懂'
-        : left > 1 ? '最後一週：檢查筆記，確定看得懂、沒有疑問'
-        : left === 1 ? '最後一天：第三次讀遍法典'
-        : left === 0 ? '最後一小時：看完法條結構，第四次'
-        : '考試日已過，改設下一個目標日';
-      html += '<div class="dash-phase">距考試 <b>' + left + '</b> 天・' + esc(phase) + '</div>' +
-        '<div class="dash-1111">' +
-        '<span>一月前 ' + dstr(30) + ' 讀懂</span><span>一週前 ' + dstr(7) + ' 查筆記</span>' +
-        '<span>前一天 ' + dstr(1) + ' 第三次</span><span>當天 結構第四次</span></div>';
-      var daily = Math.max(1, parseInt(cfg.daily, 10) || 30);
-      if (left > 0) html += '<div class="dash-empty">依每日 ' + daily + ' 條，考前可再讀約 ' + (daily * left) + ' 條次。</div>';
-    } else {
-      html += '<div class="dash-empty">設考試日後，這裡排一一一一四個節點：最後一個月讀懂、最後一週查筆記、最後一天第三次、最後一小時看結構。</div>';
+    var left1 = daysLeft(ed.d1), left2 = daysLeft(ed.d2);
+    html += '<div class="dash-phase">距離一試 <b>' + left1 + '</b> 天・距離二試 <b>' + left2 + '</b> 天' +
+      (ed.custom ? '（自填日期）' : '（116年預定：8/7、10/24，以考選部公告為準，可自填）') + '</div>';
+    var examDay = new Date(ed.d2 + 'T00:00:00');
+    function dstr(offset) {
+      var d = new Date(examDay - offset * 864e5);
+      return (d.getMonth() + 1) + '/' + d.getDate();
     }
-    // 各法進度：有筆記或熟記的法，熟記／有效條文
-    var byLaw = {};
-    function bump(key, field) {
-      var law = key.slice(0, key.lastIndexOf(':'));
-      byLaw[law] = byLaw[law] || { m: 0, n: 0 };
-      byLaw[law][field]++;
-    }
-    Object.keys(u.mastered || {}).forEach(function (k) { bump(k, 'm'); });
-    Object.keys(u.notes || {}).forEach(function (k) { bump(k, 'n'); });
-    var totals = {};
-    ((index && index.laws) || []).forEach(function (l) { totals[l.id] = l.activeCount; });
-    var laws = Object.keys(byLaw).sort(function (a, b) {
-      return (byLaw[b].m + byLaw[b].n) - (byLaw[a].m + byLaw[a].n);
-    }).slice(0, 8);
-    if (laws.length) {
-      html += laws.map(function (id) {
-        var t = totals[id] || 0, m = byLaw[id].m;
-        var pct = t ? Math.min(100, Math.round(m / t * 100)) : 0;
-        return '<button type="button" class="dash-row" data-hash="' + esc(id) + '">' +
-          '<span class="dash-row-main"><b>' + esc(lawName(id)) + '</b>' +
-          '<span class="dash-bar"><span style="width:' + pct + '%"></span></span></span>' +
-          '<span class="dash-row-right">熟記 ' + m + (t ? '/' + t : '') + '・筆記 ' + byLaw[id].n + '</span></button>';
-      }).join('');
-    }
+    var phase = left2 > 30 ? '平日累積：筆記都做在法典上'
+      : left2 > 7 ? '最後一個月：仔細看過所有要考法典，確定都懂'
+      : left2 > 1 ? '最後一週：檢查筆記，確定看得懂、沒有疑問'
+      : left2 === 1 ? '最後一天：第三次讀遍法典'
+      : left2 === 0 ? '最後一小時：看完法條結構，第四次'
+      : '二試日期已過，請自填下一個目標日';
+    html += '<div class="dash-phase">' + esc(phase) + '</div>' +
+      '<div class="dash-1111">' +
+      '<span>一月前 ' + dstr(30) + ' 讀懂</span><span>一週前 ' + dstr(7) + ' 查筆記</span>' +
+      '<span>前一天 ' + dstr(1) + ' 第三次</span><span>當天 結構第四次</span></div>';
+    var daily = Math.max(1, parseInt(cfg.daily, 10) || 30);
+    if (left2 > 0) html += '<div class="dash-empty">依每日 ' + daily + ' 條，二試前可再讀約 ' + (daily * left2) + ' 條次。</div>';
     return html;
   }
 
   /* ---------- 3. 修法儀表板 ---------- */
-  var NOT_YET = [
-    { hash: 'civil_jicheng:1223', t: '民法第1223條特留分新法', s: '已公布未施行，預設顯示現行條文', d: '116.02.17 施行' },
-    { hash: 'civil_zhaibian:166-1', t: '民法第166-1條', s: '施行日期由行政院會同司法院另定，迄未定', d: '未施行' },
-    { hash: 'emp_ins_rules', t: '就業保險法施行細則修正', s: '先標尚未施行，元旦後轉正', d: '116.01.01 施行' },
-    { hash: 'gender_work', t: '性別平等工作法修正', s: '育兒友善新制配套子法預告中', d: '116.01.01 施行' }
-  ];
   function isOrder(l) {
-    // 命令：有母法(parent)、法規命令類、或名稱為細則/規則/辦法/準則/要點等
     return !!l.parent || /法規命令/.test(l.category || '') ||
       /(施行細則|細則|規則|辦法|準則|要點|標準|規程|綱要)$/.test(l.name || '');
   }
+  function cleanText(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+  function gistOf(entries) {
+    // 修正重點：取修正理由首段精簡；無理由則以修正條號與主旨代之
+    for (var i = 0; i < entries.length; i++) {
+      var r = cleanText(entries[i].r).replace(/^（錄自[^）]*）/, '');
+      if (r && !/^謹按/.test(r)) return r.length > 160 ? r.slice(0, 160) + '…' : r;
+    }
+    return '';
+  }
+  function amendDetailHTML(law, entries) {
+    // entries: [{art, action, content, reason}] 最近一次修正
+    var arts = entries.map(function (e) { return artLabel(e.art); }).join('、');
+    var gist = gistOf(entries);
+    var html = '<div class="dash-amend-gist">修正重點：' +
+      esc(gist || ('修正 ' + entries.length + ' 條：' + arts)) + '</div>';
+    if (entries.length <= 10) {
+      html += '<details class="dash-amend-arts"><summary>修正條文 ' + entries.length + ' 條（條號與內容）</summary>' +
+        entries.map(function (e) {
+          return '<div class="dash-amend-art"><b>' + esc(artLabel(e.art)) + '</b>' +
+            (e.action ? '（' + esc(e.action) + '）' : '') +
+            '<div class="dash-amend-text">' + esc(e.content || '（刪除）') + '</div></div>';
+        }).join('') + '</details>';
+    } else {
+      html += '<div class="dash-amend-gist">共修正 ' + entries.length + ' 條：' + esc(arts) + '</div>';
+    }
+    return html;
+  }
+  function amendItemHTML(law) {
+    return '<div class="dash-amend-item" data-amend="' + esc(law.id) + '">' +
+      row(law.id, '<b>' + esc(law.name) + '</b>', esc(law.category || ''), rocDate(law.modifiedDate)) +
+      '<div class="dash-amend-body">' + empty('修正重點載入中…') + '</div></div>';
+  }
+  function fillAmend(law) {
+    var el = modal.querySelector('[data-amend="' + law.id + '"] .dash-amend-body');
+    if (!el) return;
+    loadJSON('./data/history/' + law.id + '.json').then(function (hist) {
+      if (hist && typeof hist === 'object') {
+        var latest = '';
+        Object.keys(hist).forEach(function (art) {
+          (hist[art] || []).forEach(function (e) { if (e.d > latest) latest = e.d; });
+        });
+        var entries = [];
+        Object.keys(hist).forEach(function (art) {
+          (hist[art] || []).forEach(function (e) {
+            if (e.d === latest) entries.push({ art: art, action: e.a, content: e.c, reason: e.r, r: e.r });
+          });
+        });
+        entries.sort(function (a, b) { return parseFloat(a.art) - parseFloat(b.art); });
+        if (entries.length) { el.innerHTML = amendDetailHTML(law, entries); return; }
+      }
+      // 無沿革檔：以法規 note 說明修正重點，並解析條號、≤10條列內容
+      loadJSON('./data/laws/' + law.id + '.json').then(function (data) {
+        if (!data) { el.innerHTML = empty('修正重點資料未收錄，點法名看條文。'); return; }
+        var note = cleanText(data.note);
+        var items = {};
+        (data.items || []).forEach(function (it) { if (it.t === 'A') items[it.id] = it; });
+        var nums = [], seen = {};
+        var re = /第\s*([0-9]+(?:-[0-9]+)?)\s*條/g, m;
+        var noteHead = note.split('。')[0];
+        while ((m = re.exec(noteHead))) { if (!seen[m[1]]) { seen[m[1]] = 1; nums.push(m[1]); } }
+        var entries = nums.filter(function (n) { return items[n]; }).map(function (n) {
+          return { art: n, action: '', content: items[n].c, r: '' };
+        });
+        var html = '<div class="dash-amend-gist">修正重點：' + esc(note ? (note.length > 200 ? note.slice(0, 200) + '…' : note) : '見條文') + '</div>';
+        if (entries.length && entries.length <= 10) {
+          html += '<details class="dash-amend-arts"><summary>修正條文 ' + entries.length + ' 條（條號與內容）</summary>' +
+            entries.map(function (e) {
+              return '<div class="dash-amend-art"><b>' + esc(artLabel(e.art)) + '</b>' +
+                '<div class="dash-amend-text">' + esc(e.content) + '</div></div>';
+            }).join('') + '</details>';
+        } else if (nums.length > 10) {
+          html += '<div class="dash-amend-gist">共修正 ' + nums.length + ' 條：' +
+            esc(nums.map(artLabel).join('、')) + '</div>';
+        }
+        el.innerHTML = html;
+      });
+    });
+  }
   function amendHTML(index) {
-    var html = '<div class="dash-subhead">⏳ 已公布・尚未施行（先看這裡）</div>' + NOT_YET.map(function (x) {
-      return row(x.hash, '<b>' + esc(x.t) + '</b>', esc(x.s), x.d);
-    }).join('');
     var all = ((index && index.laws) || []).filter(function (l) { return l.modifiedDate; })
       .sort(function (a, b) { return b.modifiedDate.localeCompare(a.modifiedDate); });
-    if (!all.length) return html + empty('法規索引載入失敗。');
+    if (!all.length) return empty('法規索引載入失敗。');
     function col(title, cls, list) {
       return '<div class="dash-col"><div class="dash-subhead ' + cls + '">' + title + '</div>' +
-        (list.length ? list.map(function (l) {
-          return row(l.id, '<b>' + esc(l.name) + '</b>', esc(l.category || ''), rocDate(l.modifiedDate));
-        }).join('') : empty('近期無')) + '</div>';
+        (list.length ? list.map(amendItemHTML).join('') : empty('近期無')) + '</div>';
     }
-    var laws = all.filter(function (l) { return !isOrder(l); }).slice(0, 8);
-    var orders = all.filter(isOrder).slice(0, 8);
-    return html + '<div class="dash-cols">' +
+    var laws = all.filter(function (l) { return !isOrder(l); }).slice(0, 6);
+    var orders = all.filter(isOrder).slice(0, 6);
+    setTimeout(function () { laws.concat(orders).forEach(fillAmend); }, 0);
+    return '<div class="dash-cols">' +
       col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', laws) +
       col('🏛 命令修正（行政機關依授權發布）', 'dash-order', orders) + '</div>';
   }
@@ -257,13 +339,13 @@
   var SECTIONS = [
     { id: 'notes', title: '🗒 近日筆記速覽', wide: false,
       why: '為何看：筆記是自己累積的理解，考前複習讀的是它，不是重讀教科書。',
-      exam: '考試連結：近日寫下的問題與疑問，就是還沒想通的爭點；未解疑問先清掉，散亂標題漸成中心、中心成核心。點一則回該條補完。' },
+      exam: '考試連結：近日寫下的問題，就是還沒想通的爭點；散亂標題漸成中心、中心成核心。點一則回該條補完。' },
     { id: 'progress', title: '📈 讀書進度安排', wide: false,
       why: '為何看：進度看得見，才知道今天該讀哪一法、哪一條落後。',
       exam: '考試連結：一一一一——最後一個月讀懂所有要考法典、最後一週查筆記無疑問、最後一天第三次、最後一小時看結構第四次。設考試日後自動排節點。' },
     { id: 'amend', title: '📜 修法儀表板', wide: true,
-      why: '為何看：條文會變，背舊法答錯。尤其「已公布未施行」——今天適用的仍是現行條文，新法施行日後才換。',
-      exam: '考試連結：法律修正改變權利義務的要件與效果，是申論與選擇題直接考點，常考新舊法適用與施行日。命令修正位階不同：行政機關依法律授權訂的細節（程序、費率、表單），不得逾越母法；考點在授權明確性、法律保留、逾越授權是否無效。兩者不同格，故分欄看：法律先看，命令看它有沒有母法依據。' },
+      why: '為何看：條文會變，背舊法答錯。每部列修正重點；修正十條以下者，條號與內容直接寫出，不必另查。',
+      exam: '考試連結：法律修正改變權利義務的要件與效果，是申論與選擇題直接考點，常考新舊法適用與施行日。命令修正位階不同：行政機關依法律授權訂的細節（程序、費率、表單），不得逾越母法；考點在授權明確性、法律保留、逾越授權是否無效。兩者不同格，故分欄看：法律先看修正重點，命令看它有沒有母法依據。' },
     { id: 'interp', title: '📩 解釋儀表板', wide: false,
       why: '為何看：法條文字抽象，解釋告訴你機關與憲法法庭實際怎麼讀它。',
       exam: '考試連結：憲釋有拘束力，是憲法題的答案來源；函釋是行政機關見解，不拘束法院，但實務照辦、命題常由此出爭點——寫答案時要分清位階，不能把函釋當法律。' },
@@ -300,52 +382,51 @@
   }
   function close() { if (modal) modal.classList.remove('open'); }
 
-  function kpisHTML() {
-    var u = readLS('sixlaws_userdata_v1'), my = readLS('sixlaws_my_v1'), cfg = dashCfg();
-    var openQ = Object.keys(my.q || {}).filter(function (k) { return !(my.q[k] || {}).done; }).length;
-    var mastered = Object.keys(u.mastered || {}).length;
-    var left = '—';
-    if (cfg.examDate) {
-      var today = new Date(); today.setHours(0, 0, 0, 0);
-      left = Math.round((new Date(cfg.examDate + 'T00:00:00') - today) / 864e5);
-    }
+  function kpisHTML(weekly) {
+    var ed = examDates(), w = weekly || {};
     function tile(v, label, sub) {
       return '<div class="dash-kpi"><span class="dash-kpi-v">' + esc(v) + '</span>' +
         '<span class="dash-kpi-l">' + esc(label) + '</span>' +
         (sub ? '<span class="dash-kpi-s">' + esc(sub) + '</span>' : '') + '</div>';
     }
-    return tile(left, '距考試（天）', cfg.examDate ? '一一一一節點見進度卡' : '在進度卡設考試日') +
-      tile(mastered, '熟記條文', '考前讀遍四次的底') +
-      tile(openQ, '未解疑問', openQ ? '先清疑問再進新法' : '疑問已清') +
-      tile(NOT_YET.length, '已公布未施行', '別背錯新舊法') +
+    return tile(daysLeft(ed.d1), '距離一試（天）', ed.d1 + (ed.custom ? '（自填）' : '（116年預定）')) +
+      tile(daysLeft(ed.d2), '距離二試（天）', ed.d2 + (ed.custom ? '（自填）' : '（116年預定）')) +
+      tile((w.civilWeek || 0) + '／' + (w.civilTotal || '…'), '本週民法實例題', '分母為本法典民法實例題總數') +
+      tile((w.choiceWeek || 0) + '／' + (w.choiceTotal || '…'), '本週選擇題', '分母為本法典一試選擇題總數') +
       tile(collectNotes().length, '筆記・問題・畫線', '自己的理解累積');
   }
   function render() {
-    document.getElementById('dashKpis').innerHTML = kpisHTML();
+    document.getElementById('dashKpis').innerHTML = kpisHTML(null);
     document.getElementById('dash-notes').innerHTML = notesHTML();
     Promise.all([loadJSON('./data/index.json'), loadJSON('./data/news.json'),
-                 loadJSON('./data/featured.json'), loadJSON('./data/shizi.json')])
+                 loadJSON('./data/featured.json'), loadJSON('./data/shizi.json'),
+                 loadJSON('./data/exams/index.json'), loadJSON('./data/exams/bylaw.json')])
       .then(function (r) {
         var index = r[0], news = r[1], featured = r[2], shizi = r[3];
+        var weekly = weeklyCounts(r[4], r[5]);
         ((index && index.laws) || []).forEach(function (l) { lawNames[l.id] = l.name; });
+        document.getElementById('dashKpis').innerHTML = kpisHTML(weekly);
         document.getElementById('dash-notes').innerHTML = notesHTML();
-        document.getElementById('dash-progress').innerHTML = progressHTML(index);
+        document.getElementById('dash-progress').innerHTML = progressHTML(index, weekly);
         document.getElementById('dash-amend').innerHTML = amendHTML(index);
         document.getElementById('dash-interp').innerHTML = interpHTML(news, shizi);
         document.getElementById('dash-cases').innerHTML = casesHTML(news, featured);
-        var dateEl = document.getElementById('dashExamDate');
-        var dailyEl = document.getElementById('dashDaily');
-        function onCfg() {
-          var cfg = dashCfg();
-          cfg.examDate = dateEl.value; cfg.daily = dailyEl.value;
-          saveCfg(cfg);
-          document.getElementById('dash-progress').innerHTML = progressHTML(index);
-          var d2 = document.getElementById('dashExamDate'), n2 = document.getElementById('dashDaily');
-          if (d2) d2.onchange = onCfg;
-          if (n2) n2.onchange = onCfg;
+        function bindCfg() {
+          var e1 = document.getElementById('dashExam1'), e2 = document.getElementById('dashExam2'),
+              dailyEl = document.getElementById('dashDaily');
+          function onCfg() {
+            var cfg = dashCfg();
+            cfg.exam1Date = e1.value; cfg.exam2Date = e2.value; cfg.daily = dailyEl.value;
+            saveCfg(cfg);
+            document.getElementById('dashKpis').innerHTML = kpisHTML(weekly);
+            document.getElementById('dash-progress').innerHTML = progressHTML(index, weekly);
+            bindCfg();
+          }
+          if (e1) e1.onchange = onCfg;
+          if (e2) e2.onchange = onCfg;
+          if (dailyEl) dailyEl.onchange = onCfg;
         }
-        if (dateEl) dateEl.onchange = onCfg;
-        if (dailyEl) dailyEl.onchange = onCfg;
+        bindCfg();
       });
   }
 
