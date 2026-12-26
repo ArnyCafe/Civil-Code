@@ -45,6 +45,36 @@
   // L18 ink-lock：只在落筆期間鎖閱讀區捲動，抬筆即解鎖（筆劃間手指可捲長條文）
   function lockInkScroll(on) { document.documentElement.classList.toggle('ink-lock', on); }
 
+  // L23：Pencil 點按鈕無反應根因——全域 stylus touch 攔截對所有目標
+  // preventDefault，iOS Safari 因此不產生 compatibility click，工具列
+  // （筆擦／顏色／收起／完成）用筆點整排失效，手指點卻正常。
+  // 修整類：互動元素豁免 stylus 攔截；工具列另以 pointerup 啟動
+  // （pen／mouse，位移小才算點按），click 去重，任一路徑被吞仍可用。
+  function isInteractiveTarget(t) {
+    return !!(t && t.nodeType === 1 && t.closest &&
+      t.closest('button,a,input,select,textarea,label,[contenteditable="true"],.penink-bar,.ink-toolbar,.editor-toolbar,.editor-top'));
+  }
+  function bindTap(el, handler) {
+    let down = null, lastAct = 0, lastBtn = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'pen' || e.pointerType === 'mouse')
+        down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    el.addEventListener('pointerup', (e) => {
+      if (!down || e.pointerId !== down.id) return;
+      const d = down; down = null;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+      lastAct = Date.now();
+      lastBtn = (e.target.closest && e.target.closest('button')) || e.target;
+      handler(e);
+    });
+    el.addEventListener('click', (e) => {
+      const btn = (e.target.closest && e.target.closest('button')) || e.target;
+      if (btn === lastBtn && Date.now() - lastAct < 700) return; // pointerup 已啟動
+      handler(e);
+    });
+  }
+
   function wrapText(ctx, text, maxW) {
     const out = [];
     for (const para of String(text || '').split('\n')) {
@@ -501,23 +531,23 @@
     canvas.style.touchAction = 'none';
     guardStylusTouch(canvas); // L18 選擇性攔截：只攔 stylus touch＋gesturestart
 
-    modal.querySelector('#drawTools').onclick = (e) => {
+    bindTap(modal.querySelector('#drawTools'), (e) => {
       const b = e.target.closest('[data-tool]'); if (!b) return;
       commitText(); tool = b.dataset.tool; syncUI();
-    };
-    modal.querySelector('#drawColors').onclick = (e) => {
+    });
+    bindTap(modal.querySelector('#drawColors'), (e) => {
       const b = e.target.closest('[data-ink]'); if (!b) return;
       color = b.dataset.ink; syncUI();
-    };
-    modal.querySelector('#drawWidths').onclick = (e) => {
+    });
+    bindTap(modal.querySelector('#drawWidths'), (e) => {
       const b = e.target.closest('[data-width]'); if (!b) return;
       width = Number(b.dataset.width); syncUI();
-    };
+    });
     const undo = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(undoStack.pop()); invalidate(); redraw(); };
     const redo = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(redoStack.pop()); invalidate(); redraw(); };
-    modal.querySelector('#drawUndo').onclick = undo;
-    modal.querySelector('#drawRedo').onclick = redo;
-    modal.querySelector('#drawClear').onclick = () => { if (!data.strokes.length) return; if (!confirm('確定清除整張圖？')) return; pushUndo(); data.strokes = []; redraw(); };
+    bindTap(modal.querySelector('#drawUndo'), undo);
+    bindTap(modal.querySelector('#drawRedo'), redo);
+    bindTap(modal.querySelector('#drawClear'), () => { if (!data.strokes.length) return; if (!confirm('確定清除整張圖？')) return; pushUndo(); data.strokes = []; redraw(); });
 
     const keyHandler = (e) => {
       if (document.activeElement === textInp || document.activeElement === modal.querySelector('#drawTitle')) return;
@@ -537,19 +567,19 @@
         if (window.visualViewport) window.visualViewport.removeEventListener('resize', onViewportResize);
       }
     };
-    modal.querySelector('#drawCancel').onclick = () => { saveDraft(); close(); }; // 草稿暫存，下次開啟回復
-    modal.querySelector('#drawSave').onclick = () => {
+    bindTap(modal.querySelector('#drawCancel'), () => { saveDraft(); close(); }); // 草稿暫存，下次開啟回復
+    bindTap(modal.querySelector('#drawSave'), () => {
       commitText();
       clearDraft();
       close();
       opts.onSave && opts.onSave({ w: W, h: H, bg: data.bg, bgText: data.bgText || '', img: data.img || undefined, strokes: data.strokes }, modal.querySelector('#drawTitle').value.trim());
-    };
-    modal.querySelector('#drawDelete').onclick = () => {
+    });
+    bindTap(modal.querySelector('#drawDelete'), () => {
       if (!confirm('確定刪除這張手繪圖？')) return;
       clearDraft();
       close();
       opts.onDelete && opts.onDelete();
-    };
+    });
 
     syncUI();
     redraw();
@@ -641,7 +671,7 @@
     };
     const emit = () => opts.onChange && opts.onChange(JSON.parse(JSON.stringify(strokes)));
     const pushUndo = () => { undoStack.push(JSON.stringify(strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
-    bar.onclick = (e) => {
+    bindTap(bar, (e) => {
       const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; sync(); savePenTool(tool, color, width); return; }
       const cb = e.target.closest('[data-icolor]'); if (cb) { color = cb.dataset.icolor; sync(); savePenTool(tool, color, width); return; }
       const wb = e.target.closest('[data-iwidth]'); if (wb) { width = Number(wb.dataset.iwidth); sync(); savePenTool(tool, color, width); return; }
@@ -651,7 +681,7 @@
       else if (a === 'redo' && redoStack.length) { undoStack.push(JSON.stringify(strokes)); strokes.splice(0, strokes.length, ...JSON.parse(redoStack.pop())); redraw(); emit(); }
       else if (a === 'clear' && strokes.length && confirm('清除本條全部手寫？')) { pushUndo(); strokes.length = 0; redraw(); emit(); }
       else if (a === 'done') { emit(); opts.onClose && opts.onClose(); }
-    };
+    });
     // L21 筆不飄：落筆時快取畫布矩形（捲動已鎖定），書寫中不逐事件量測版面；
     // 移動時只增量畫新線段，不整幅 clear 重畫全部筆劃，墨跡跟得上筆尖。
     let rectCache = null;
@@ -851,6 +881,7 @@
     window.__penInkInit = true;
     // iOS：Pencil 另發 touch 事件（touchType==='stylus'）；只攔截筆，手指照常捲動
     const stylusGuard = (e) => {
+      if (isInteractiveTarget(e.target)) return; // L23 按鈕上的筆點按不攔，click 要能產生
       for (const t of e.changedTouches || []) {
         if (t.touchType === 'stylus') { e.preventDefault(); return; }
       }
@@ -860,7 +891,7 @@
     // 備援：若 Safari 未發 pointerType=pen，改用 stylus touch 落筆（pointer 已落筆時不重複）
     document.addEventListener('touchstart', (e) => {
       const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
-      if (!t || window.__penCur) return;
+      if (!t || window.__penCur || isInteractiveTarget(e.target)) return;
       const el = document.elementFromPoint(t.clientX, t.clientY);
       if (el) document.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'pen',pointerId:99001,clientX:t.clientX,clientY:t.clientY,pressure:t.force||0.5,bubbles:true,cancelable:true}));
     }, { passive:false, capture:true });
@@ -882,7 +913,7 @@
       penBar.querySelectorAll('[data-ptool]').forEach((b) => b.classList.toggle('active', b.dataset.ptool === pref.tool));
       penBar.querySelectorAll('[data-pcolor]').forEach((b) => b.classList.toggle('active', b.dataset.pcolor === pref.color && pref.tool !== 'eraser'));
     };
-    penBar.addEventListener('click', (e) => {
+    bindTap(penBar, (e) => {
       const pref = loadPenTool();
       const collapse = e.target.closest('[data-pcollapse]');
       if (collapse) {
