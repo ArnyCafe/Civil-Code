@@ -3080,3 +3080,22 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
 .scrub-rail:hover::before, .scrub-rail.scrubbing::before {
   width: 5px; background: color-mix(in srgb, var(--accent) 80%, transparent);
 }
+
+/* 重要按鍵：如截圖深藍跳色、白字（儀表／新聞／主要動作／已選分段） */
+#btnDashboard, #btnNews, .btn-primary {
+  background: linear-gradient(135deg, #1b365d, #102340) !important;
+  color: #ffffff !important; border: 1px solid #102340 !important;
+  font-weight: 700; box-shadow: var(--shadow-sm);
+}
+#btnDashboard:hover, #btnNews:hover, .btn-primary:hover {
+  background: linear-gradient(135deg, #24497c, #1b365d) !important; color: #ffffff !important;
+}
+#btnDashboard .btn-lbl, #btnNews .btn-lbl { color: #ffffff; }
+.seg-btn.active, .filter-chip.active {
+  background: linear-gradient(135deg, #1b365d, #102340) !important;
+  color: #ffffff !important; border-color: #102340 !important; font-weight: 700;
+}
+[data-theme="eink"] #btnDashboard, [data-theme="eink"] #btnNews,
+[data-theme="eink"] .btn-primary, [data-theme="eink"] .seg-btn.active {
+  background: #000 !important; color: #fff !important; border-color: #000 !important;
+}
