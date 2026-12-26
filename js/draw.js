@@ -22,7 +22,7 @@
     ['star', '★', '星號'],
     ['question', '？', '問號'],
     ['text', 'T', '文字'],
-    ['eraser', '🧽', '橡皮擦']
+    ['eraser', '🧽', '筆擦']
   ];
 
   function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -594,18 +594,21 @@
     rootEl.classList.add('ink-open');
     const bar = document.createElement('div');
     bar.className = 'ink-toolbar';
+    // L21：完成／復原／重做／筆擦放最前並加文字標籤，不被工具列橫向捲動擠出畫面
     bar.innerHTML =
-      TOOLS.filter(([id]) => id !== 'text').map(([id, ic, nm]) =>
+      '<button class="tb-btn ink-done" data-iact="done">完成</button>'
+      + '<button class="tb-btn" data-iact="undo" title="復原上一筆">↶<span class="tb-lbl">復原</span></button>'
+      + '<button class="tb-btn" data-iact="redo" title="重做">↷<span class="tb-lbl">重做</span></button>'
+      + '<button class="tb-btn" data-itool="eraser" title="筆擦：點擦整筆">🧽<span class="tb-lbl">筆擦</span></button>'
+      + '<span class="ink-sep"></span>'
+      + TOOLS.filter(([id]) => id !== 'text' && id !== 'eraser').map(([id, ic, nm]) =>
         `<button class="tb-btn" data-itool="${id}" title="${nm}">${ic}<span class="tb-lbl">${nm}</span></button>`).join('')
       + '<span class="ink-sep"></span>'
       + [...INKS, ...HL_INKS].map((c) => `<button class="ink-dot" data-icolor="${c}" style="background:${c}" title="${c}"></button>`).join('')
       + '<span class="ink-sep"></span>'
       + [2, 3.5, 6].map((w, i) => `<button class="tb-btn" data-iwidth="${w}" title="${['細','中','粗'][i]}">${['●','⬤','⬤'][i]}</button>`).join('')
       + '<span class="ink-sep"></span>'
-      + '<button class="tb-btn" data-iact="undo" title="復原">↶</button>'
-      + '<button class="tb-btn" data-iact="redo" title="重做">↷</button>'
-      + '<button class="tb-btn" data-iact="clear" title="清除全部">🗑</button>'
-      + '<button class="tb-btn ink-done" data-iact="done">完成</button>';
+      + '<button class="tb-btn" data-iact="clear" title="清除全部">🗑</button>';
     // L18：工具列掛 body＋CSS fixed 底部浮動，不插入版面流推擠條文
     // （article-card 有 content-visibility，fixed 掛卡內會以卡片為基準跑位）
     document.body.appendChild(bar);
@@ -640,13 +643,24 @@
       else if (a === 'clear' && strokes.length && confirm('清除本條全部手寫？')) { pushUndo(); strokes.length = 0; redraw(); emit(); }
       else if (a === 'done') { emit(); opts.onClose && opts.onClose(); }
     };
-    const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+    // L21 筆不飄：落筆時快取畫布矩形（捲動已鎖定），書寫中不逐事件量測版面；
+    // 移動時只增量畫新線段，不整幅 clear 重畫全部筆劃，墨跡跟得上筆尖。
+    let rectCache = null;
+    const pos = (e) => { const r = rectCache || canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+    const drawSeg = (x0, y0, x1, y1, pr) => {
+      const r = rectCache || canvas.getBoundingClientRect();
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const seg = { ...cur, p: [x0, y0, pr, x1, y1, pr] };
+      inkStrokeScaled(ctx, seg, r.width, r.height);
+    };
     const palm = (e) => e.pointerType === 'touch' && (activeType === 'pen' || Date.now() - lastPenAt < 700);
     canvas.onpointerdown = (e) => {
       if (e.pointerType === 'touch') return; // 手指只捲動，不畫線
       if (e.pointerType === 'pen') lastPenAt = Date.now();
       if (palm(e) || (activeId !== null && e.pointerId !== activeId)) return;
-      e.preventDefault(); activeId = e.pointerId; activeType = e.pointerType || 'mouse'; lockInkScroll(true);
+      e.preventDefault(); activeId = e.pointerId; activeType = e.pointerType || 'mouse'; lockInkScroll(true); rectCache = canvas.getBoundingClientRect();
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       const [x, y, r] = pos(e); const pr = e.pressure || 0.5;
       if (tool === 'eraser') {
@@ -685,16 +699,21 @@
         for (const ev of evs) {
           const [x, y] = pos(ev);
           const lx = cur.p[cur.p.length - 3], ly = cur.p[cur.p.length - 2];
-          if (Math.hypot(x - lx, y - ly) < 0.0015) continue;
-          cur.p.push(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000, Math.round((ev.pressure || 0.5) * 100) / 100);
+          const r = rectCache || canvas.getBoundingClientRect();
+          if (Math.hypot((x - lx) * r.width, (y - ly) * r.height) < 0.8) continue;
+          const pr = Math.round((ev.pressure || 0.5) * 100) / 100;
+          cur.p.push(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000, pr);
+          drawSeg(lx, ly, x, y, pr);
         }
-      } else { const [x, y] = pos(e); cur.p[3] = x; cur.p[4] = y; }
+        return;
+      }
+      const [x, y] = pos(e); cur.p[3] = x; cur.p[4] = y;
       redraw();
     };
     const up = (e) => {
       if (e && activeId !== null && e.pointerId !== activeId) return;
       if (e && e.pointerType === 'pen') lastPenAt = Date.now();
-      activeId = null; activeType = null; lockInkScroll(false);
+      activeId = null; activeType = null; lockInkScroll(false); rectCache = null;
       if (!cur) return;
       if (cur.t !== 'eraser') { pushUndo(); strokes.push(cur); }
       cur = null; redraw(); emit();
