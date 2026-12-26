@@ -89,7 +89,6 @@
     wage_arrears_org: 4, // 勞動部積欠工資墊償基金管理委員會組織規程
     city_insp_org: 4, // 直轄市勞動檢查機構組織準則
     abol_retire_supervise: 4, // 勞工退休基金監理委員會組織規程（已廢止）
-    mol_fl043109: 4, // 勞工退休基金監理會編制表（與組織規程同組）
     // 集體勞動關係
     mol_fl044341: 1, // 民間參與勞工福利設施接管營運辦法
     mol_fl093381: 1, // 勞動部主管職工福利委員會財團法人會計處理及財務報告編製準則
@@ -117,3 +116,4 @@
   const EMPLOYMENT = { id: 'civil_employment', name: '民法僱傭', from: 482, to: 489 };
   global.SixLawsLabor = { CATEGORIES, EXTRA_IDS, isLaborLaw, isLaborId, TAXONOMY, OVERRIDE, classify, EMPLOYMENT };
 })(window);
+

@@ -646,7 +646,7 @@
     else renderStudyDashboard();
   }
 
-  // 側欄二級分組：命令依「最上層母法」歸類（分署編制表 → 各分署組織準則 → 勞動力發展署組織法）
+  // 側欄二級分組：命令依「最上層母法」歸類（分署組織準則 → 勞動力發展署組織法）
   const SUBGROUP_CATS = new Set(['勞動法規命令']);
   function groupByRootParent(list) {
     const rootOf = (law) => {
@@ -741,7 +741,6 @@
   function laborLawStatus(law) {
     if (!law) return '';
     if (law.id === 'labor_contract') return '未施行';
-    if (law.id === 'mol_fl043109') return '廢止'; // 勞工退休基金監理會編制表：所依組織法104.06.24廢止
     if (law.stale) return '停用';
     if (/^abol_/.test(law.id) || /已廢止|廢止法規/.test(law.note || '')) return '廢止';
     return '';
