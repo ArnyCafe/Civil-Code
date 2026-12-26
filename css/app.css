@@ -3019,3 +3019,26 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
 @media (hover:none){
   body:not(.labor-l1) .art-btn{height:26px;min-width:28px}
 }
+
+/* 儀表板 v274 */
+.dash-card { max-width: 860px; }
+.dash-sec { margin: 14px 0 4px; }
+.dash-sec h3 { margin: 0 0 6px; font-size: 15px; }
+.dash-subhead { margin: 10px 0 4px; font-size: 12px; font-weight: 700; opacity: .75; }
+.dash-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 6px 8px; border: 0; border-bottom: 1px solid var(--border); background: none;
+  color: inherit; font: inherit; font-size: 13.5px; line-height: 1.5; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.dash-row:hover { background: var(--surface-muted, rgba(127,127,127,.08)); }
+.dash-row-static { cursor: default; }
+.dash-row-main { flex: 1; min-width: 0; }
+.dash-row-sub { display: block; font-size: 12px; opacity: .72; }
+.dash-row-right { flex: none; font-size: 12px; opacity: .72; white-space: nowrap; }
+.dash-empty { padding: 6px 8px; font-size: 13px; opacity: .75; line-height: 1.6; }
+.dash-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 4px 8px; font-size: 13.5px; }
+.dash-plan { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 6px 8px; font-size: 13.5px; align-items: center; }
+.dash-plan input { font: inherit; font-size: 16px; padding: 2px 6px; }
+.dash-plan input[type="number"] { width: 64px; }
+.dash-phase { padding: 2px 8px; font-size: 14px; }
+.dash-1111 { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 8px; font-size: 12.5px; opacity: .85; }
+.dash-bar { display: block; height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(127,127,127,.22); overflow: hidden; }
+.dash-bar > span { display: block; height: 100%; background: var(--accent, #2f6f4f); }
