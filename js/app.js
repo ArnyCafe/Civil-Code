@@ -14,6 +14,8 @@
   const MindMap = window.SixLawsMindMap;
   // 勞動六法（/labor/）：同一程式、同一資料，勞動篩選呈現層（js/labor-laws.js）
   const IS_LABOR = window.__EDITION__ === 'labor';
+  const ED = IS_LABOR ? 'labor' : 'full'; // L35 兩站狀態分開
+  const RECENT_KEY = 'sixlaws_recentLaws_' + ED, PIN_KEY = 'sixlaws_pinnedLaws_' + ED;
   const LaborSel = window.SixLawsLabor || { isLaborLaw: () => false };
   const inScope = (law) => !IS_LABOR || LaborSel.isLaborLaw(law);
 
@@ -394,8 +396,9 @@
       return;
     }
     const settings = Storage.getSettings();
-    const startLaw = (app.lawMap.has(settings.lastLawId) && (!IS_LABOR || app.laborSet.has(settings.lastLawId) || settings.lastLawId === LABOR_EMPLOYMENT.id)) ? settings.lastLawId : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
-    await openLaw(startLaw, settings.lastArtId);
+    const _sl = IS_LABOR ? settings.lastLawIdLabor : settings.lastLawId, _sa = IS_LABOR ? settings.lastArtIdLabor : settings.lastArtId;
+    const startLaw = (app.lawMap.has(_sl) && (!IS_LABOR || app.laborSet.has(_sl) || _sl === LABOR_EMPLOYMENT.id)) ? _sl : (IS_LABOR ? 'labor_std' : app.catalog[0].id);
+    await openLaw(startLaw, _sl === startLaw ? _sa : null); // L35 不帶另一站條號
     setTimeout(maybeRemindBackup, 1600);
   }
 
@@ -706,14 +709,14 @@
     try { localStorage.setItem(key, JSON.stringify(a.slice(0, max))); } catch (_) {}
   }
   function togglePinnedLaw(id) {
-    const a = navList('sixlaws_pinnedLaws');
+    const a = navList(PIN_KEY);
     const i = a.indexOf(id);
     if (i >= 0) a.splice(i, 1); else a.push(id);
-    try { localStorage.setItem('sixlaws_pinnedLaws', JSON.stringify(a)); } catch (_) {}
+    try { localStorage.setItem(PIN_KEY, JSON.stringify(a)); } catch (_) {}
   }
   function quickSectionsHTML() {
-    const pinned = navList('sixlaws_pinnedLaws').filter((id) => !IS_LABOR || app.laborSet.has(id) || id === LABOR_EMPLOYMENT.id);
-    const recent = navList('sixlaws_recentLaws').filter((id) => !pinned.includes(id) && (!IS_LABOR || app.laborSet.has(id) || id === LABOR_EMPLOYMENT.id)).slice(0, 5);
+    const pinned = navList(PIN_KEY).filter((id) => !IS_LABOR || app.laborSet.has(id) || id === LABOR_EMPLOYMENT.id);
+    const recent = navList(RECENT_KEY).filter((id) => !pinned.includes(id) && (!IS_LABOR || app.laborSet.has(id) || id === LABOR_EMPLOYMENT.id)).slice(0, 5);
     if (!pinned.length && !recent.length) return '';
     const sec = (key, name, ids) => {
       if (!ids.length) return '';
@@ -724,7 +727,7 @@
   }
 
   let _pinCache = null;
-  function pinnedSet() { return _pinCache || (_pinCache = new Set(navList('sixlaws_pinnedLaws'))); }
+  function pinnedSet() { return _pinCache || (_pinCache = new Set(navList(PIN_KEY))); }
   // L11 勞動版法規狀態標籤：廢止／停用／未施行一致標示（左欄、最近開啟、命令清單共用）
   function laborLawStatus(law) {
     if (!law) return '';
@@ -780,6 +783,11 @@
       const txt = c.slice(r[0], r[1]);
       const after = c.slice(r[1], r[1] + 30);
       const before = c.slice(Math.max(0, r[0] - 18), r[0]);
+      // L35 勞動事件法施行細則§2：第三條指細則已刪除§3（不連），第六/七條指母法
+      if (lawId === 'labor_inc_rules' && art.id === '2') {
+        if (txt === '第三條') continue;
+        if (txt === '第六條' || txt === '第七條') r[2] = 'labor_inc';
+      }
       // 4) 已刪除條文不連
       if (r[2] === lawId && artMap && artMap.get(r[3]) && artMap.get(r[3]).d) continue;
       // 1) 裸法規名稱 → 授權條
@@ -1406,7 +1414,7 @@
           _artMap: new Map(items.filter((it) => it.t === 'A').map((it) => [it.id, it])) };
       }
       app.currentVirtualId = part ? lawId : null;
-      navListPush('sixlaws_recentLaws', lawId, 6);
+      navListPush(RECENT_KEY, lawId, 6);
       if ((baseId === 'civil' || baseId === 'labor_std' || baseId === 'labor_union' || baseId === 'coll_agree' || baseId === 'labor_disp' || baseId === 'labor_inc' || baseId === 'gender_work') && window.SixLawsForeign) await SixLawsForeign.loadMap(baseId);
       if (window.SixLawsBook) await SixLawsBook.loadLaw(baseId);
       if (window.SixLawsExams) SixLawsExams.loadBylaw().catch(() => {});
@@ -1420,7 +1428,7 @@
       const validTarget = targetArtId && law._artMap && law._artMap.has(targetArtId)
         ? targetArtId : null;
       if (!isSameLaw || targetArtId) app.currentArtId = validTarget;
-      Storage.updateSettings({ lastLawId: lawId, lastArtId: targetArtId });
+      Storage.updateSettings(IS_LABOR ? { lastLawIdLabor: lawId, lastArtIdLabor: targetArtId } : { lastLawId: lawId, lastArtId: targetArtId }); // L35
 
       if (!isSameLaw) {
         app.articleFilter = 'all';
@@ -1455,7 +1463,7 @@
       $('currentLawMeta').textContent = (lawStatus
         ? `${law.activeCount} 條（${lawStatus}）`
         : `${law.activeCount} 條有效條文${IS_LABOR && law.totalCount > law.activeCount ? `（另 ${law.totalCount - law.activeCount} 條刪除）` : ''}`)
-        + (law.hasHistory ? ' · 含修法理由' : '');
+        + (/(要點|須知|指導原則|注意事項|作業規定|處理原則|原則|基準)$/.test(law.name||'') ? ' · 行政規則' : '') + (law.hasHistory ? ' · 含修法理由' : ''); // L35 層級標示
       const noteEl = $('currentLawNote');
       if (law.note) {
         noteEl.textContent = law.note;
@@ -2120,7 +2128,7 @@
       return;
     }
     if (idx < 0) {
-      showToast(`本法查無第 ${artId} 條`);
+      showToast(`《${law.name}》查無第 ${artId} 條`);
       return;
     }
     if (idx >= app.renderedCount) {
@@ -3935,7 +3943,7 @@
       if (sChip) {
         const k = sChip.dataset.artKey, panel = sChip.dataset.studyToggle;
         if (app.drawerOpen && app.drawerTab === 'article' && app.sideKey === k && app.sideView === panel) closeDrawer();
-        else openArticleData(k, panel);
+        else openArticleData(k, panel, { noIndex: true }); // L35 晶片不自動開左欄
         return;
       }
       if (e.target.closest('[data-law-exam-toggle]')) { toggleLawExamTab(); return; }
@@ -4374,7 +4382,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L32（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');

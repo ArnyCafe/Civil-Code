@@ -163,7 +163,7 @@
       wrap.addEventListener('click', function (e) {
         var b = e.target.closest('[data-news]');
         if (e.target === wrap || (b && b.dataset.news === 'close')) wrap.remove();
-        else if (b && b.dataset.news === 'today') { localStorage.setItem('sixlaws.newsSeen', today()); wrap.remove(); }
+        else if (b && b.dataset.news === 'today') { localStorage.setItem('sixlaws.newsSeen_'+(window.__EDITION__||'full'), today()); wrap.remove(); }
         else if (b && b.dataset.news === 'off') { localStorage.setItem('sixlaws.newsOff', '1'); wrap.remove(); }
       });
     });
@@ -173,7 +173,7 @@
     var off = localStorage.getItem('sixlaws.newsOff') === '1';
     btn.textContent = off ? '目前關閉・點此重新開啟' : '目前開啟・點此關閉';
     btn.onclick = function () {
-      if (localStorage.getItem('sixlaws.newsOff') === '1') { localStorage.removeItem('sixlaws.newsOff'); localStorage.removeItem('sixlaws.newsSeen'); }
+      if (localStorage.getItem('sixlaws.newsOff') === '1') { localStorage.removeItem('sixlaws.newsOff'); localStorage.removeItem('sixlaws.newsSeen_'+(window.__EDITION__||'full')); }
       else localStorage.setItem('sixlaws.newsOff', '1');
       syncToggle();
     };
@@ -205,8 +205,8 @@
     var btn = document.getElementById('btnNews');
     if (btn) btn.addEventListener('click', function () { open(false); });
     syncToggle();
-    if (localStorage.getItem('sixlaws.newsOff') !== '1' && localStorage.getItem('sixlaws.newsSeen') !== today()) {
-      setTimeout(function () { open(true); }, 900);
+    if (localStorage.getItem('sixlaws.newsOff') !== '1' && localStorage.getItem('sixlaws.newsSeen_'+(window.__EDITION__||'full')) !== today()) {
+      setTimeout(function () { localStorage.setItem('sixlaws.newsSeen_'+(window.__EDITION__||'full'), today()); open(true); }, 900); // L35 當日只自動跳一次
     }
   });
   window.SixLawsNews = { open: open, _itemsHTML: itemsHTML };

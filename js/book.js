@@ -192,7 +192,8 @@
     if (/^台(上|抗|再|聲|非|簡)/.test(word)) court = '';
     else if (court === '最高') court = '最高法院';
     else if (court === '最高行政') court = '最高行政法院';
-    return { court, year, word, num, display: `${court}${year}年度${word}字第${num}號` };
+    const dc = court.replace(/^高院$/,'臺灣高等法院').replace(/^(台中|臺中)高分院$/,'臺灣高等法院臺中分院').replace(/^(台南|臺南)高分院$/,'臺灣高等法院臺南分院').replace(/^(高雄)高分院$/,'臺灣高等法院高雄分院').replace(/^(花蓮)高分院$/,'臺灣高等法院花蓮分院').replace(/^(台北|臺北)高等行政$/,'臺北高等行政法院').replace(/^(台中|臺中)高等行政$/,'臺中高等行政法院').replace(/^(高雄)高等行政$/,'高雄高等行政法院').replace(/地院$/,'地方法院').replace(/^台北/,'臺北').replace(/^台中/,'臺中').replace(/^台南/,'臺南').replace(/^台東/,'臺東');
+    return { court, year, word, num, display: `${dc}${year}年度${word}字第${num}號` }; // L35 字號格式統一（僅顯示，court鍵不變）
   }
   // 司法院裁判書全文直連需裁判日期（data.aspx?id=法院代碼,年度,字別,號,日期[,序]）；
   // 日期由批次查詢司法院系統補齊存於 data/book/case-dates.json，查不到者保留查詢結果連結。
@@ -327,19 +328,35 @@
       for (const [a, b] of bd) { o += esc(t.slice(last, a)) + '<b class="fk-b">' + esc(t.slice(a, b)) + '</b>'; last = b; }
       return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
     };
+    
+    // L35 摘要清洗：頁尾雜訊截斷＋完整人名遮蔽（呈現層；資料本體轉交蔥蔥）
+    const SURN = '王李張劉陳楊黃周吳徐孫胡朱高林何郭馬羅梁宋鄭謝韓唐馮于董蕭程曹袁鄧許傅沈曾彭呂蘇盧蔣蔡賈丁魏薛葉閻余潘杜戴夏鍾汪田任姜范方石姚譚廖鄒熊金陸郝孔白崔康毛邱秦江史顧侯邵孟龍萬段雷錢湯尹黎易常武莫賀賴龔文';
+    const cleanT = (s) => {
+      let v = String(s || '');
+      v = v.replace(/本裁判書非以純文字製作[\s\S]*$/, '（未能取得要旨，點案號看全文）');
+      v = v.replace(/歷審裁判[\s\S]*$/, '').replace(/分享網址[\s\S]*$/, '')
+           .replace(/相關法條：?/g, '').replace(/回上方司法院資訊處製作。?/g, '').replace(/司法院資訊處製作。?/g, '')
+           .replace(/審判相關法規資料若與機關公布文字[\s\S]*$/, '').trim();
+      const re = new RegExp('([' + SURN + '])[\u4e00-\u9fff]{2}(?=(?:等|主張|陳稱|死亡|請求|給付|賠償|、|，|。|；|：))', 'g');
+      const STOP = /^(陳稱|任職|塗銷|費用|金錢|季節|林口|白血|高雄|台中|台北|台南|最高|勞動|工作|公司|事業|機關|政府|法院|判決|裁定|上訴|被上|原告|被告|證人|被害|給付|賠償|請求|主張|死亡)/;
+      v = v.replace(new RegExp('((?:上訴人|被上訴人|原告|被告|證人|被害人|申請人|相對人|抗告人|聲請人|再審原告|再審被告))([' + SURN + '])[\u4e00-\u9fff]{2}', 'g'),
+        (m, role, sur) => STOP.test(m.slice(role.length)) ? m : role + sur + '○○');
+      v = v.replace(re, (m, sur) => STOP.test(m) ? m : sur + '○○');
+      return v;
+    };
     const precBadge = '<span class="bk-prec" title="原判例（併入判決分類）">判例</span>';
     const noteItem = (n, isPrec) => {
       const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
       const src = srcLabel ? `<span class="bk-src">（${(n.srcs || [n.src]).map((s) => caseLink(lawId, s)).join('、')}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
-      const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
+      const warn = n.ok ? '' : '<span class="bk-ocr" title="尚未與官方全文比對">未比對</span>';
       const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
       const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
-      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${isPrec ? precBadge : ''}${src}${warn}${q}</li>`;
+      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(cleanT(n.t))}${isPrec ? precBadge : ''}${src}${warn}${q}</li>`;
     };
     const fkItem = (x, isPrec) => {
       const head = `${isPrec ? precBadge : ''}<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
-      const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
-      const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
+      const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="尚未與官方全文比對">未比對</span>';
+      const body = x.t ? bold(cleanT(x.t), null) : '<span class="fk-none">（原書僅列字號）</span>';
       return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
     };
     const groups = new Map();
@@ -361,7 +378,7 @@
       const noHtml = r.srcMissing ? `${esc(r.no)}<span class="bk-cause">（未能尋獲判決）</span>`
         : /^https?:/.test(r.src || '') ? `<a class="bk-case-link" href="${esc(r.src)}" target="_blank" rel="noopener" title="司法院裁判書系統・判決全文">${esc(r.no)}</a>`
         : caseLink(lawId, r.no + (r.date ? ' ' + r.date : ''));
-      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
+      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(cleanT(r.t || ''))}</div></li>`;
       addItem(kind, html, [r.no], false);
     }
     const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)

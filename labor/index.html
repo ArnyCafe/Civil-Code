@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="勞動六法 L34（2026-12-26）">
+  <meta name="app-build" content="勞動六法 L35（2026-12-26）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <base href="../">
@@ -21,7 +21,7 @@
 <body>
   <!-- Top Bar -->
   <header class="topbar">
-    <button class="icon-btn" id="btnToggleSidebar" title="切換側邊欄 (法典/目錄/筆記)" aria-label="切換側邊欄">
+    <button class="icon-btn" id="btnToggleSidebar" title="切換左欄 (法典/目錄/筆記)" aria-label="切換左欄">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
     </button>
 
@@ -63,7 +63,7 @@
                   </div>
                 </details>
       <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
-      <button class="icon-btn" id="btnNews" title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span></button>
+      <button class="icon-btn" id="btnNews" title="新聞：重要釋令、司法新聞、精選判決"><span>📰</span><span class="btn-lbl">新聞</span></button>
       <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
               <span>🧠</span><span class="btn-lbl">背誦</span>
             </button>
@@ -71,7 +71,7 @@
       <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
               <span>Aa</span>
             </button>
-      <a class="icon-btn" href="./guide/" title="功能說明：三部對照、筆記、考題、背誦、比較法" style="text-decoration:none"><span>❓</span><span class="btn-lbl">使用說明</span></a>
+      <a class="icon-btn" href="/Civil-Code/guide/" title="功能說明：三部對照、筆記、考題、背誦、比較法" style="text-decoration:none"><span>❓</span><span class="btn-lbl">使用說明</span></a>
       <div class="hl-mode-pill" id="hlModePill" title="開啟螢光筆模式：選取文字即自動畫上選定顏色">
               <button class="icon-btn" id="btnHlMode" style="height:28px;padding:0 6px;font-size:13px;">
                 <span>🖍</span><span class="btn-lbl">螢光筆</span>
@@ -183,7 +183,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:2px;">
           <button class="icon-btn btn-expand-sheet" id="btnExpandSheet" title="展開/縮小底部預覽" aria-label="展開或縮小">⤢</button>
-          <button class="icon-btn" id="btnCloseDrawer" title="關閉側欄" aria-label="關閉側欄">✕</button>
+          <button class="icon-btn" id="btnCloseDrawer" title="關閉條文側欄" aria-label="關閉條文側欄">✕</button>
         </div>
       </div>
       <div class="drawer-body" id="drawerBody"></div>
@@ -311,7 +311,7 @@
         <button class="btn-secondary" id="btnResetColorLabels" style="margin-top:8px;">恢復預設意義</button>
       </div>
 
-      <div class="setting-row"><div><div class="setting-label">RSS</div><div class="setting-desc">開啟時跳出</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
+      <div class="setting-row"><div><div class="setting-label">新聞</div><div class="setting-desc">開啟時跳出</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
       <div class="setting-row">
         <div>
           <div class="setting-label">快取離線</div>

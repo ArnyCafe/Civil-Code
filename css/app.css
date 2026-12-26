@@ -2979,3 +2979,21 @@ body .article-actions button,body .study-row button,body .article-header button{
 #directionGroup{display:none!important}
 body .penink-bar{z-index:9999!important;pointer-events:auto}
 body .penink-bar button{pointer-events:auto}
+
+/* L35 浮動列不蓋條文＋更新提示不被擋＋觸控放大＋章名吸頂 */
+body .update-banner{bottom:calc(58px + env(safe-area-inset-bottom));z-index:10001}
+body .toast{bottom:calc(58px + env(safe-area-inset-bottom));z-index:10001}
+body .penink-bar{left:auto;right:10px;transform:none;opacity:.92}
+body .penink-bar button{min-width:40px;height:40px}
+body .penink-bar .penink-dot{width:22px;min-width:22px;height:22px}
+body .penink-bar.collapsed{opacity:.75}
+body .sidebar-edge-tab{width:28px;min-height:84px;font-size:13px;opacity:.85}
+body .chapter-heading{position:sticky;top:0;z-index:5;background:var(--bg,#fff)}
+@media (max-width:900px){
+  body .topbar-actions{overflow-x:auto;scrollbar-width:none}
+  body .topbar-actions .icon-btn .btn-lbl{white-space:nowrap}
+}
+@media (max-width:640px){
+  body .penink-bar{right:6px;max-width:calc(100vw - 12px)}
+  body .sidebar-edge-tab{width:24px}
+}
