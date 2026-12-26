@@ -3051,3 +3051,32 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
               inset 0 0 0 5px rgba(201,155,73,.4), var(--shadow-sm);
 }
 @media (max-width: 760px) { .brand-badge { width: 34px; height: 34px; font-size: 16px; border-radius: 8px; } }
+
+/* 更正：三欄邊線與介面相同，不需深色 */
+.sidebar { border-right: 1px solid var(--border); }
+.sidebar.collapsed { border-right: none; }
+.right-drawer { border-left: 1px solid var(--border); }
+.right-drawer.closed { border-left: none; }
+@media (max-width: 760px) {
+  .right-drawer { border-left: none; border-top: 1px solid var(--border); }
+}
+/* 條文快選桿：比介面明顯、看得到，但不要太突然／不過分明顯 */
+.scrub-rail::before {
+  width: 4px; background: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: none;
+}
+.scrub-node {
+  font-size: 9.5px; font-weight: 700; color: var(--accent);
+  background: var(--accent-light); border: none; box-shadow: none;
+  padding: 0 2px 0 5px;
+}
+.scrub-node::after {
+  width: 10px; height: 10px;
+  background: var(--surface); border: 2px solid var(--accent); box-shadow: none;
+}
+.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node {
+  background: var(--accent-light); color: var(--accent-hover, var(--accent));
+}
+.scrub-rail:hover::before, .scrub-rail.scrubbing::before {
+  width: 5px; background: color-mix(in srgb, var(--accent) 80%, transparent);
+}
