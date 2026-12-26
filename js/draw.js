@@ -10,14 +10,17 @@
   const IS_LABOR = window.__EDITION__ === 'labor';
   // L25 Arny 定案：手寫筆顏色刪紅、紫、橘、藍（含淺藍）、灰，
   // 留黑、綠與螢光黃、粉紅、淺綠。既有筆跡顏色不變（只改色盤）。
+  // L27 Arny 補充：維持工具列寬度下再加兩個螢光色——螢光桃紅
+  // （比粉紅飽和鮮明）、螢光青綠（比淺綠鮮明偏青），不加回已刪一般色。
   // 小法典螢光五色語意（橙定義等）是畫線系統，不在此列、未動。
   const INKS = ['#1f2328', '#2e7d32']; // 黑、綠
-  const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495']; // 黃、粉紅、淺綠
+  const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495', '#ff2ea6', '#00d99a']; // 黃、粉紅、淺綠、螢光桃紅、螢光青綠
+  const INK_NAMES = { '#1f2328': '黑', '#2e7d32': '綠', '#ffd400': '黃', '#ff8fb2': '粉紅', '#7be495': '淺綠', '#ff2ea6': '螢光桃紅', '#00d99a': '螢光青綠' };
   const PEN_TYPES = ['fountain']; // 筆型只留鋼筆（＋螢光筆）
-  // L24：三條工具列共用筆寬檔位（CSS px 基準）；舊檔位 overlay 2/3.5/6、
-  // modal 2/4/9、常駐列無入口且預設 3 過粗，條文旁註需要更細的筆。
-  const PEN_WIDTHS = [1, 1.5, 2, 3, 5];
-  const PEN_WIDTH_LABELS = ['極細', '細', '中細', '中', '粗'];
+  // L24 三條工具列共用筆寬檔位（CSS px 基準）；L27 Arny 定案去掉中3、粗5，
+  // 只留極細1／細1.5／中細2三檔，舊偏好3／5由下方吸附遷移至中細2。
+  const PEN_WIDTHS = [1, 1.5, 2];
+  const PEN_WIDTH_LABELS = ['極細', '細', '中細'];
   const DEFAULT_PEN_WIDTH = 1.5; // 預設細筆，適合條文旁註
   const widthButtons = (attr, cls) => PEN_WIDTHS.map((w, i) =>
     `<button type="button" class="${cls}" ${attr}="${w}" title="筆寬 ${PEN_WIDTH_LABELS[i]} ${w}px" aria-label="筆寬 ${PEN_WIDTH_LABELS[i]}"><span style="font-size:${7 + i * 3}px;line-height:1">●</span><span class="tb-lbl">${PEN_WIDTH_LABELS[i]}</span></button>`).join('');
@@ -449,7 +452,7 @@
 
     const colorList = [...INKS, ...HL_INKS];
     modal.querySelector('#drawColors').innerHTML = colorList.map((c) =>
-      `<button class="ink-dot" data-ink="${c}" style="background:${c}" title="${c}"></button>`).join('');
+      `<button class="ink-dot" data-ink="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('');
     modal.querySelector('#drawTitle').value = opts.title || '';
     
     
@@ -729,7 +732,7 @@
       + TOOLS.filter(([id]) => id !== 'text' && id !== 'eraser').map(([id, ic, nm]) =>
         `<button class="tb-btn" data-itool="${id}" title="${nm}">${ic}<span class="tb-lbl">${nm}</span></button>`).join('')
       + '<span class="ink-sep"></span>'
-      + [...INKS, ...HL_INKS].map((c) => `<button class="ink-dot" data-icolor="${c}" style="background:${c}" title="${c}"></button>`).join('')
+      + [...INKS, ...HL_INKS].map((c) => `<button class="ink-dot" data-icolor="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('')
       + '<span class="ink-sep"></span>'
       + widthButtons('data-iwidth', 'tb-btn')
       + '<span class="ink-erasers" style="display:none">' + eraserButtons('data-ieraser', 'tb-btn') + '</span>'
@@ -873,7 +876,7 @@
       const t = Object.assign({ tool: 'fountain', color: INKS[0], width: DEFAULT_PEN_WIDTH, eraserSize: DEFAULT_ERASER_SIZE }, raw);
       if (['ball','marker','pencil'].includes(t.tool)) t.tool = 'fountain';
       // L24 遷移：舊預設 width=3 是常駐列無粗細入口時被動存下的，不是使用者選的，
-      // 一次性改細筆預設；wv=2 之後使用者明選 3 會保留。舊檔位吸附到新檔位。
+      // 一次性改細筆預設；L27 起中3／粗5已刪，wv=2 的舊偏好3／5吸附至中細2。
       if (!raw.wv && raw.width === 3) t.width = DEFAULT_PEN_WIDTH;
       t.width = PEN_WIDTHS.reduce((a, b) => Math.abs(b - t.width) < Math.abs(a - t.width) ? b : a, PEN_WIDTHS[0]);
       t.eraserSize = ERASER_SIZES.reduce((a, b) => Math.abs(b - t.eraserSize) < Math.abs(a - t.eraserSize) ? b : a, ERASER_SIZES[0]);
@@ -1004,7 +1007,7 @@
       '<button type="button" data-ptool="hl" title="螢光筆" aria-label="螢光筆">🖍</button>' +
       '<button type="button" data-ptool="eraser" title="橡皮擦" aria-label="橡皮擦">🧽</button>' +
       '<span class="penink-sep"></span>' +
-      [...INKS, ...HL_INKS].map((c) => `<button type="button" class="penink-dot" data-pcolor="${c}" style="background:${c}" title="顏色 ${c}" aria-label="顏色 ${c}"></button>`).join('') +
+      [...INKS, ...HL_INKS].map((c) => `<button type="button" class="penink-dot" data-pcolor="${c}" style="background:${c}" title="顏色 ${INK_NAMES[c] || c}" aria-label="顏色 ${INK_NAMES[c] || c}"></button>`).join('') +
       '<span class="penink-sep"></span>' +
       widthButtons('data-pwidth', 'penink-width') + // L24：常駐列補粗細入口（舊版無此鈕，粗細無從選擇）
       '<span class="penink-erasers" style="display:none">' + eraserButtons('data-peraser', 'penink-width') + '</span>' +
