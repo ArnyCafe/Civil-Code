@@ -424,7 +424,8 @@
 /* 全域 Pencil 直接手寫：筆跡覆蓋文字，手指捲動不受影響 */
 .penink-anchor { position: relative; }
 .penink-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-.penink-live { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 999; }
+/* L22：live 筆跡改畫 anchor 的 penink-canvas，不再用 fixed 全螢幕 canvas
+   （visualViewport offset 使墨跡整體上移）；舊 .penink-live 規則移除 */
 
 .penink-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 16px); overflow-x: auto; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 18px rgba(0,0,0,.18); scrollbar-width: none; }
 .penink-bar::-webkit-scrollbar { display: none; }
