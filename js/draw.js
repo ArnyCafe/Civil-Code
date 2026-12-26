@@ -784,6 +784,13 @@
     };
     document.addEventListener('touchstart', stylusGuard, { passive: false, capture: true });
     document.addEventListener('touchmove', stylusGuard, { passive: false, capture: true });
+    // 備援：若 Safari 未發 pointerType=pen，改用 stylus touch 落筆（pointer 已落筆時不重複）
+    document.addEventListener('touchstart', (e) => {
+      const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
+      if (!t || window.__penCur) return;
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (el) document.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'pen',pointerId:99001,clientX:t.clientX,clientY:t.clientY,pressure:t.force||0.5,bubbles:true,cancelable:true}));
+    }, { passive:false, capture:true });
 
     // 常駐小工具列：直接手寫時改顏色／橡皮擦／鋼筆・螢光筆
     const penBar = document.createElement('div');
@@ -871,8 +878,9 @@
       }
     };
     document.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'pen') return; // 手指／滑鼠不落筆：手指捲動、滑鼠選字
-      const t = e.target;
+      if (e.pointerType !== 'pen' || cur) return; // 手指／滑鼠不落筆：手指捲動、滑鼠選字
+      let t = e.target;
+      if (!t || t.nodeType !== 1 || t === document || t === document.body) t = document.elementFromPoint(e.clientX, e.clientY);
       if (!t || t.nodeType !== 1) return;
       if (t.closest('button,a,input,select,textarea,[contenteditable="true"],.ink-toolbar,.penink-bar,.ink-canvas-edit,#drawCanvas,.modal,header,nav,.sidebar-tabs')) return;
       const anchor = penAnchorFor(t);
@@ -891,6 +899,7 @@
         anchor, key: penKeyForAnchor(anchor), rect, erase, id: e.pointerId,
         stroke: { t: tt, pen: isPen ? pref.tool : undefined, c, w, p: [x, y, e.pressure || 0.5] }
       };
+      window.__penCur = cur;
       if (erase) eraseAt(x * rect.width, y); else drawLive();
     }, { capture: true });
     document.addEventListener('pointermove', (e) => {
@@ -911,7 +920,7 @@
     }, { capture: true });
     const finish = (e) => {
       if (!cur || (e && e.pointerId !== cur.id)) return;
-      const done = cur; cur = null;
+      const done = cur; cur = null; window.__penCur = null;
       const live = document.getElementById('peninkLive');
       if (live) { const ctx = live.getContext('2d'); ctx && ctx.clearRect(0, 0, live.width, live.height); }
       if (done.erase) return;
@@ -928,6 +937,14 @@
       savePenInk(store);
       penRenderInto(done.anchor, rec.s);
     };
+    document.addEventListener('touchmove', (e) => {
+      const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
+      if (t && cur && cur.id === 99001) document.dispatchEvent(new PointerEvent('pointermove',{pointerType:'pen',pointerId:99001,clientX:t.clientX,clientY:t.clientY,pressure:t.force||0.5,bubbles:true,cancelable:true}));
+    }, { passive:false, capture:true });
+    document.addEventListener('touchend', (e) => {
+      const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
+      if (t && cur && cur.id === 99001) finish({ pointerId: 99001 });
+    }, { passive:false, capture:true });
     document.addEventListener('pointerup', finish, { capture: true });
     document.addEventListener('pointercancel', finish, { capture: true });
     if (window.MutationObserver) {

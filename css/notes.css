@@ -420,4 +420,4 @@
 @media print { .penink-bar { display: none; } }
 
 /* 手勢分工：手只上下滑動，螢光筆模式才選字 */
-@media (pointer:coarse){ body:not(.hl-mode) .article-body, body:not(.hl-mode) .ruling-body{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:pan-y; } body.hl-mode .article-body{ -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; } }
+@media (pointer:coarse){ body:not(.hl-mode) .article-body, body:not(.hl-mode) .ruling-body{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } /* 不設touch-action:pan-y，否則Pencil被當捲動取消不落筆 */ body.hl-mode .article-body{ -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; } }
