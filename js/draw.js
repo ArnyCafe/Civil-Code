@@ -100,6 +100,9 @@
       seq++; lastDownAt = Date.now();
       if (e.pointerType === 'pen' || e.pointerType === 'mouse')
         down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      // L34 筆上按鍵實機仍無用：Pencil 落筆即啟動，不等 pointerup／click
+      // （iOS 可能 pointercancel 且 touchend 不到，up 路徑整排失效）。
+      if (e.pointerType === 'pen') act(e);
     };
     const onUp = (e) => {
       if (!down || e.pointerId !== down.id) return;
@@ -1064,7 +1067,8 @@
     penBar.innerHTML =
       '<button type="button" data-ptool="fountain" title="鋼筆" aria-label="鋼筆">🖋</button>' +
       '<button type="button" data-ptool="hl" title="螢光筆" aria-label="螢光筆">🖍</button>' +
-      '<button type="button" data-ptool="eraser" title="橡皮擦" aria-label="橡皮擦">🧽</button>' +
+       '<button type="button" data-ptool="eraser" title="橡皮擦" aria-label="橡皮擦">🧽</button>' +
+      '<button type="button" data-pswap title="筆／筆擦互換（或條文上快速雙點）" aria-label="筆與筆擦互換">⇄</button>' +
       '<span class="penink-sep"></span>' +
       '<span class="penink-colors" style="display:contents"></span>' +
       '<span class="penink-sep"></span>' +
@@ -1100,6 +1104,13 @@
         collapse.textContent = collapsed ? '✒️' : '▾';
         collapse.title = collapsed ? '展開手寫工具' : '收起工具列';
         return;
+      }
+      const swapBtn = e.target.closest('[data-pswap]');
+      if (swapBtn) {
+        if (pref.tool === 'eraser') { let nx = localStorage.getItem('sixlaws.penPrevTool') || 'fountain'; if (!['fountain','hl'].includes(nx)) nx='fountain'; pref.tool = nx; }
+        else { try { localStorage.setItem('sixlaws.penPrevTool', pref.tool); } catch(_){} pref.tool = 'eraser'; }
+        savePenTool(pref.tool, pref.tool === 'hl' ? pref.hlColor : pref.penColor, pref.width, pref.eraserSize, pref); syncPenBar();
+        showPenStatus(pref.tool === 'eraser' ? '互換：筆擦' : pref.tool === 'hl' ? '互換：螢光筆' : '互換：鋼筆'); return;
       }
       const toolBtn = e.target.closest('[data-ptool]');
       if (toolBtn) {
@@ -1244,11 +1255,10 @@
       // Pencil 快速雙點替代：兩次短點（<300ms、位移<10px）間隔
       // <450ms 且同處 48px 內，切換鋼筆／馬克筆 ↔ 筆擦，
       // 兩下點跡不存檔（第一下已存者一併移除）。
-      const isTap = e && e.clientX != null && Date.now() - (done.downAt || 0) < 300 &&
-        Math.hypot(e.clientX - done.downX, e.clientY - done.downY) < 10;
-      if (isTap && lastPenTap && Date.now() - lastPenTap.t < 450 &&
-          Math.hypot(e.clientX - lastPenTap.x, e.clientY - lastPenTap.y) < 48 &&
-          lastPenTap.key === done.key) {
+      const isTap = e && e.clientX != null && Date.now() - (done.downAt || 0) < 450 &&
+        Math.hypot(e.clientX - done.downX, e.clientY - done.downY) < 28;
+      if (isTap && lastPenTap && Date.now() - lastPenTap.t < 700 &&
+          Math.hypot(e.clientX - lastPenTap.x, e.clientY - lastPenTap.y) < 90) {
         lastPenTap = null;
         const store = loadPenInk(); const rec = store[done.key];
         if (rec && rec.s.length) { rec.s.pop(); if (rec.s.length) store[done.key] = rec; else delete store[done.key]; savePenInk(store); penRenderInto(done.anchor, rec.s); }

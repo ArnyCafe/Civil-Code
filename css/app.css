@@ -2974,3 +2974,8 @@ body .editor-toolbar{padding-top:4px;padding-bottom:4px}
 /* L33 螢光只留一個選項：上排只留開關、色點列隱藏（選色在下排馬克筆） */
 body .hl-mode-pill .dot-row{display:none!important}
 body .article-actions button,body .study-row button,body .article-header button{touch-action:manipulation}
+
+/* L34 直排取消＋筆工具列最上層防 canvas 遮擋 */
+#directionGroup{display:none!important}
+body .penink-bar{z-index:9999!important;pointer-events:auto}
+body .penink-bar button{pointer-events:auto}
