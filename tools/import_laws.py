@@ -194,6 +194,25 @@ def build_name_index(laws):
     return name_re, name_map, chap_map, crime_chap
 
 
+def embedded_word(c, s, e, name):
+    """法名黏連在長詞中而非引用該法：有關稅法（有關＋稅法）切出關稅法、
+    國民法官／平民法律切出民法、憲法法庭／憲法上／憲法審查切出憲法、
+    ○○法律通稱（任用法律、土地法律）、醫療法人／公司法人。命中不連結。"""
+    pre = c[s - 1] if s else ""
+    nxt = c[e:e + 2]
+    if pre and pre in "有無相" and name.startswith("關"):
+        return True
+    if name == "民法" and ((pre == "國" and nxt.startswith("官")) or (pre == "平" and nxt.startswith("律"))):
+        return True
+    if name == "憲法" and (nxt.startswith("法庭") or nxt[:1] in "上審"):
+        return True
+    if name.endswith("法") and nxt.startswith("律"):
+        return True
+    if name in ("醫療法", "公司法") and nxt.startswith("人"):
+        return True
+    return False
+
+
 def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None, name_idx=None):
     """parent：法規命令之母法 id；命令中之「本法／本條例」指母法。
     name_idx：build_name_index 結果；有給時另連結裸列法名（→該法首條）、
@@ -205,6 +224,8 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None, name_idx
         name_re, name_map, chap_map, crime_chap = name_idx
         if name_re:
             for m in name_re.finditer(c):
+                if embedded_word(c, m.start(), m.end(), m.group(0)):
+                    continue
                 lid, first = name_map[m.group(0)]
                 rest = c[m.end():m.end() + 12]
                 if re.match(r"第[" + NUM + r"]+條", rest):
@@ -259,7 +280,7 @@ def find_refs(c, law_id, art_ids, prev_id, aliases, valid, parent=None, name_idx
         pre = c[max(0, m.start() - 48):m.start()]
         target, start = None, m.start()
         for a, lid in aliases:
-            if pre.endswith(a):
+            if pre.endswith(a) and not embedded_word(c, m.start() - len(a), m.start(), a):
                 target, start = lid, m.start() - len(a)
                 break
         if target is None:

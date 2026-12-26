@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L20（2026-12-26）：實務任務導向呈現層。
+/* 勞動六法 L1–L21（2026-12-26）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -305,7 +305,7 @@
     isLabor: IS_LABOR,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L20（2026-12-26）'
+    version: 'L21（2026-12-26）'
   };
   if (!IS_LABOR) return;
 
@@ -544,9 +544,10 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L20（2026-12-26）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L21（2026-12-26）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
+      'L21：修法名黏連誤連（有關稅法不再連關稅法、國民法官不再連民法等整類495處）；手寫筆不飄（增量繪製），復原／重做／筆擦移到工具列最前。' +
       'L20：子法母法沿革預設收合只留一行（母法依據＋查看母法條＋展開沿革），點開限高捲動，不再佔大半畫面；沿革內筆記畫重點保留。' +
       'L19：就業保險法施行細則115年12月23日修正（116年1月1日施行）加未施行橫幅與條末標示，現行條文不覆寫。' +
       'L18：手寫時版面不跳——工具列改固定底部不推擠條文、手寫期間鎖定捲動、iOS 工具列收合不再觸發錨點還原、畫布書寫中不 refit。' +
@@ -616,7 +617,7 @@
       var sw = document.createElement('span');
       sw.id = 'laborVersionWrap';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L20</button>';
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L21</button>';
       actions.insertBefore(sw, actions.firstChild);
       sw.addEventListener('click', function (e) {
         if (e.target.closest('.labor-ver')) showVersion();
