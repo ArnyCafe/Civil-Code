@@ -377,8 +377,11 @@
     const invalidate = () => { baseDirty = true; saveDraft(); };
     const pushUndo = () => { invalidate(); undoStack.push(JSON.stringify(data.strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
 
+    // L22：落筆時量一次 rect 快取（書寫中 fit 延後、捲動鎖定，rect 不變），
+    // 不再每個 coalesced 事件 getBoundingClientRect 量版面拖慢跟筆
+    let rectCache = null;
     const toLogical = (e) => {
-      const r = canvas.getBoundingClientRect();
+      const r = rectCache || canvas.getBoundingClientRect();
       return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
     };
 
@@ -405,6 +408,7 @@
       activePointerType = e.pointerType || 'mouse';
       if (pendingText) { commitText(); activePointerId = null; activePointerType = null; return; }
       lockInkScroll(true); // L18：落筆期間鎖捲，抬筆解鎖（手指 touch 已在上方 return，不受影響）
+      rectCache = canvas.getBoundingClientRect(); // L22 鎖捲後量一次，整筆共用
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件無 active pointer */ }
       const [x, y] = toLogical(e);
       const pr = e.pressure || 0.5;
@@ -455,16 +459,20 @@
         return;
       }
       if (cur.t === 'pen' || cur.t === 'hl') {
+        // L22 只增量畫新線段，不整幅重畫當前筆（redraw 會 clear＋疊 base＋重畫整筆）
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         for (const ev of evs) {
           const [x, y] = toLogical(ev);
           const lx = cur.p[cur.p.length - 3], ly = cur.p[cur.p.length - 2];
           if (Math.hypot(x - lx, y - ly) < 1.2) continue;
-          cur.p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round((ev.pressure || 0.5) * 100) / 100);
+          const pr = Math.round((ev.pressure || 0.5) * 100) / 100;
+          cur.p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, pr);
+          drawStroke(ctx, { ...cur, p: [lx, ly, pr, x, y, pr] });
         }
-      } else {
-        const [x, y] = toLogical(e);
-        cur.p[3] = x; cur.p[4] = y;
+        return;
       }
+      const [x, y] = toLogical(e);
+      cur.p[3] = x; cur.p[4] = y;
       redraw();
     };
     const onUp = (e) => {
@@ -473,6 +481,7 @@
       activePointerId = null;
       activePointerType = null;
       lockInkScroll(false);
+      rectCache = null;
       if (!cur) { if (fitPending) { fitPending = false; scheduleFit(); } return; }
       if (cur.t !== 'eraser') {
         pushUndo();
@@ -898,44 +907,54 @@
     });
     syncPenBar();
 
-    let cur = null; // {anchor,key,rect,stroke,live,ctx,erase}
-    const liveCanvas = () => {
-      let cv = document.getElementById('peninkLive');
-      if (!cv) {
+    let cur = null; // {anchor,key,ox,oy,cw,stroke,erase,ctx,store}
+    // L22 筆往上飄根因：live 筆跡曾畫在 position:fixed 全螢幕 canvas 上，
+    // 以 client 座標落墨；fixed canvas 定位在 layout viewport，iOS Safari
+    // 網址列收合／visualViewport offsetTop 使其相對 visual viewport 上移，
+    // 墨跡整體比筆尖高（且 CSS 100vh 與 backing innerHeight 不一致再拉伸）。
+    // 改：live 筆跡直接增量畫在 anchor 的 penink-canvas（absolute inset:0，
+    // 與存檔重繪同一座標系），不經任何 viewport 換算，落點即存檔位置。
+    // 同時不再每個 pointermove 全螢幕 clear＋整筆重畫（長筆劃 O(n²) 跟不上）。
+    const liveCtx = () => {
+      const rec = loadPenInk()[cur.key];
+      penRenderInto(cur.anchor, rec ? rec.s : []); // 建 canvas 並依現尺寸定 backing
+      let cv = cur.anchor.querySelector(':scope > canvas.penink-canvas');
+      if (!cv) { // 無既有筆跡時 penRenderInto 不建 canvas，手動建
+        cur.anchor.classList.add('penink-anchor');
         cv = document.createElement('canvas');
-        cv.id = 'peninkLive';
-        cv.className = 'penink-live';
-        document.body.appendChild(cv);
+        cv.className = 'penink-canvas';
+        cur.anchor.appendChild(cv);
+        cv.dataset.peninkKey = cur.key;
+        penDrawCanvas(cv, []);
       }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      // L18 修復延伸：尺寸未變不重設 backing store，避免每幀重配＋閃爍（下方 clearRect 仍清畫面）
-      if (cv.width !== Math.round(window.innerWidth * dpr) || cv.height !== Math.round(window.innerHeight * dpr)) {
-        cv.width = Math.round(window.innerWidth * dpr);
-        cv.height = Math.round(window.innerHeight * dpr);
-      }
       const ctx = cv.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      return { cv, ctx };
+      return ctx;
     };
-    const drawLive = () => {
-      if (!cur) return;
-      const { ctx } = liveCanvas();
+    // 儲存座標（x 正規化於 anchor padding-box 寬、y 為距 padding-box 頂 px）
+    // 直接畫在 anchor canvas 上，線寬縮放與 penDrawCanvas 一致
+    const drawLiveSeg = (x0, y0, x1, y1, pr) => {
+      const seg = { ...cur.stroke, p: [x0 * cur.cw, y0, pr, x1 * cur.cw, y1, pr] };
+      seg.w = (cur.stroke.w || 3) * Math.max(0.7, cur.cw / 700);
+      drawStroke(cur.ctx, seg);
+    };
+    const drawLiveShape = () => { // 形狀工具：重繪既有筆跡＋當前形狀（點數少）
+      const rec = loadPenInk()[cur.key];
+      penDrawCanvas(cur.anchor.querySelector(':scope > canvas.penink-canvas'), rec ? rec.s : []);
       const q = JSON.parse(JSON.stringify(cur.stroke));
-      if (q.p) for (let i = 0; i < q.p.length; i += 3) {
-        q.p[i] = cur.rect.left + q.p[i] * cur.rect.width;
-        q.p[i + 1] = cur.rect.top + q.p[i + 1];
-      }
-      drawStroke(ctx, q);
+      if (q.p) for (let i = 0; i < q.p.length; i += 3) q.p[i] *= cur.cw;
+      q.w = (cur.stroke.w || 3) * Math.max(0.7, cur.cw / 700);
+      drawStroke(cur.ctx, q);
     };
     const eraseAt = (x, y) => {
-      const store = loadPenInk();
+      const store = cur.store || (cur.store = loadPenInk());
       const rec = store[cur.key];
       if (!rec) return;
       const before = rec.s.length;
       rec.s = rec.s.filter((s) => {
         const q = JSON.parse(JSON.stringify(s));
-        if (q.p) for (let i = 0; i < q.p.length; i += 3) q.p[i] *= cur.rect.width;
+        if (q.p) for (let i = 0; i < q.p.length; i += 3) q.p[i] *= cur.cw;
         return !strokeHit(q, x, y, 16);
       });
       if (rec.s.length !== before) {
@@ -954,21 +973,30 @@
       if (!anchor) return;
       e.preventDefault();
       e.stopPropagation();
+      lockInkScroll(true); // L18：pen 落筆期間鎖閱讀區捲動；L22 先鎖再量 rect，鎖捲造成的版面變化不進座標
       const rect = anchor.getBoundingClientRect();
+      // L22：座標以 padding-box 為原點（penink-canvas inset:0 所在座標系），
+      // 不再以 border-box 計，存檔墨跡與 live 墨跡同位（舊法偏 border 寬）
+      const ox = rect.left + (anchor.clientLeft || 0), oy = rect.top + (anchor.clientTop || 0);
+      const cw = anchor.clientWidth || rect.width;
       const pref = loadPenTool();
       const erase = pref.tool === 'eraser' || e.button === 5 || (e.buttons & 32);
       const isPen = PEN_TYPES.includes(pref.tool);
       const tt = erase ? 'eraser' : (isPen ? 'pen' : pref.tool);
       const w = tt === 'hl' ? pref.width * 5 + 6 : pref.width;
       const c = tt === 'hl' && INKS.includes(pref.color) ? '#ffd400' : pref.color;
-      const x = (e.clientX - rect.left) / rect.width, y = e.clientY - rect.top;
+      const x = (e.clientX - ox) / cw, y = e.clientY - oy;
       cur = {
-        anchor, key: penKeyForAnchor(anchor), rect, erase, id: e.pointerId,
+        anchor, key: penKeyForAnchor(anchor), ox, oy, cw, erase, id: e.pointerId,
         stroke: { t: tt, pen: isPen ? pref.tool : undefined, c, w, p: [x, y, e.pressure || 0.5] }
       };
       window.__penCur = cur;
-      lockInkScroll(true); // L18：pen 落筆期間鎖閱讀區捲動，防手掌／第二指捲頁造成筆跡位移
-      if (erase) eraseAt(x * rect.width, y); else drawLive();
+      if (erase) eraseAt(x * cw, y);
+      else {
+        cur.ctx = liveCtx();
+        if (['pen', 'hl'].includes(tt)) drawLiveSeg(x, y, x, y, e.pressure || 0.5);
+        else drawLiveShape();
+      }
     }, { capture: true });
     document.addEventListener('pointermove', (e) => {
       if (!cur || e.pointerId !== cur.id || e.pointerType !== 'pen') return;
@@ -976,22 +1004,23 @@
       let evs = [];
       try { evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; } catch (_) {}
       if (!evs || !evs.length) evs = [e];
+      const isFree = ['pen', 'hl'].includes(cur.stroke.t);
       for (const ev of evs) {
-        const x = (ev.clientX - cur.rect.left) / cur.rect.width, y = ev.clientY - cur.rect.top;
-        if (cur.erase) { eraseAt(x * cur.rect.width, y); continue; }
+        const x = (ev.clientX - cur.ox) / cur.cw, y = ev.clientY - cur.oy;
+        if (cur.erase) { eraseAt(x * cur.cw, y); continue; }
         const p = cur.stroke.p;
         const lx = p[p.length - 3], ly = p[p.length - 2];
-        if (Math.hypot((x - lx) * cur.rect.width, y - ly) < 1.2) continue;
-        p.push(Math.round(x * 10000) / 10000, Math.round(y * 10) / 10, Math.round((ev.pressure || 0.5) * 100) / 100);
+        if (Math.hypot((x - lx) * cur.cw, y - ly) < 1.2) continue;
+        const pr = Math.round((ev.pressure || 0.5) * 100) / 100;
+        p.push(Math.round(x * 10000) / 10000, Math.round(y * 10) / 10, pr);
+        if (isFree) drawLiveSeg(lx, ly, x, y, pr); // L22 只畫新線段，不 clear 不重畫整筆
       }
-      if (!cur.erase) drawLive();
+      if (!cur.erase && !isFree) drawLiveShape();
     }, { capture: true });
     const finish = (e) => {
       if (!cur || (e && e.pointerId !== cur.id)) return;
       const done = cur; cur = null; window.__penCur = null; lockInkScroll(false);
-      const live = document.getElementById('peninkLive');
-      if (live) { const ctx = live.getContext('2d'); ctx && ctx.clearRect(0, 0, live.width, live.height); }
-      if (done.erase) return;
+      if (done.erase) return; // 筆擦已即時重繪 anchor canvas
       // 形狀工具（直線／箭頭／底線等）以起訖兩點存
       if (!['pen', 'hl'].includes(done.stroke.t) && done.stroke.p.length > 3) {
         const p = done.stroke.p;
