@@ -4305,7 +4305,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L24（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L25（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');
