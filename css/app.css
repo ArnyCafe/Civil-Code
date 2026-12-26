@@ -2997,3 +2997,21 @@ body .chapter-heading{position:sticky;top:0;z-index:5;background:var(--bg,#fff)}
   body .penink-bar{right:6px;max-width:calc(100vw - 12px)}
   body .sidebar-edge-tab{width:24px}
 }
+
+/* v272 大六法條號列收細（Arny：條號欄愈細愈好）：卡片內距、條號列
+   高度與間距壓縮，條號/主旨字級微縮，按鈕列高 30→24px（觸控 26px）。
+   只套大六法，勞動版 L35 原有收細不動。 */
+body:not(.labor-l1) .article-card{padding:3px 10px 3px;margin-bottom:2px}
+body:not(.labor-l1) .article-card:not(.is-deleted)>.article-header{margin:-3px -10px 2px;padding:0 6px;gap:4px;min-height:0}
+body:not(.labor-l1) .article-id-group{gap:5px}
+body:not(.labor-l1) .article-no{padding:0 6px;font-size:11.5px;line-height:1.15}
+body:not(.labor-l1) .article-subject{padding:0 5px;line-height:1.15}
+body:not(.labor-l1) .article-actions{gap:1px}
+body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:12px}
+@media (max-width:860px){
+  body:not(.labor-l1) .article-card{padding:3px 10px 3px}
+  body:not(.labor-l1) .article-card:not(.is-deleted)>.article-header{margin:-3px -10px 2px;padding:0 6px}
+}
+@media (hover:none){
+  body:not(.labor-l1) .art-btn{height:26px;min-width:28px}
+}
