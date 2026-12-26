@@ -106,7 +106,14 @@
     if (window.SixLawsStorage && window.SixLawsStorage.setDashCfg) { window.SixLawsStorage.setDashCfg(c); return; }
     try { localStorage.setItem(DASH_KEY, JSON.stringify(c)); } catch (e) {}
   }
-  var FORMATS = [['grid', '卡片'], ['list', '清單'], ['large', '大字']];
+  var FORMATS = [['grid', '卡片'], ['list', '清單'], ['large', '大字'], ['gauge', '儀表']];
+  // 配色選項：配合法典各樣配色（紙張/明亮/靛藍/墨綠/暖橘/深色/墨水屏），預設跟隨法典
+  var THEMES = [['follow', '跟隨法典'], ['paper', '紙張'], ['light', '明亮'], ['indigo', '靛藍'],
+                ['forest', '墨綠'], ['orange', '暖橘'], ['dark', '深色'], ['eink', '墨水屏']];
+  function dashTheme() {
+    var t = dashCfg().dashTheme;
+    return THEMES.some(function (x) { return x[0] === t; }) ? t : 'follow';
+  }
   function dashFormat() {
     var f = dashCfg().dashFormat;
     return FORMATS.some(function (x) { return x[0] === f; }) ? f : 'grid';
@@ -120,6 +127,14 @@
     });
     var sel = document.getElementById('dashFormatSelect');
     if (sel) sel.value = dashFormat();
+    // 配色：follow 不覆寫（跟隨法典主題變數），其餘在儀表板卡片上套該配色
+    if (dashTheme() === 'follow') card.removeAttribute('data-dash-theme');
+    else card.setAttribute('data-dash-theme', dashTheme());
+    modal.querySelectorAll('[data-dash-theme-btn]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-dash-theme-btn') === dashTheme());
+    });
+    var tsel = document.getElementById('dashThemeSelect');
+    if (tsel) tsel.value = dashTheme();
   }
   // 116年律師/司法官預定日期（考選部期日計畫）：一試 2027-08-07、二試 2027-10-24 起；考生可自填覆蓋
   var EXAM1_DEFAULT = '2027-08-07', EXAM2_DEFAULT = '2027-10-24';
@@ -386,6 +401,11 @@
       FORMATS.map(function (f) {
         return '<button type="button" class="seg-btn" data-dash-fmt="' + f[0] + '">' + f[1] + '</button>';
       }).join('') + '</span>' +
+      '<span class="dash-theme-bar" role="group" aria-label="儀表板配色">' +
+      THEMES.map(function (t) {
+        return '<button type="button" class="dash-swatch dash-sw-' + t[0] + '" data-dash-theme-btn="' + t[0] +
+          '" title="配色：' + t[1] + '" aria-label="配色：' + t[1] + '"></button>';
+      }).join('') + '</span>' +
       '<button type="button" class="icon-btn" id="dashClose" aria-label="關閉儀表板">✕</button></div>' +
       '<div class="dash-kpis" id="dashKpis"></div>' +
       '<div class="dash-grid">' + SECTIONS.map(function (s) {
@@ -399,6 +419,11 @@
       var fb = e.target.closest ? e.target.closest('[data-dash-fmt]') : null;
       if (fb) {
         var cfg = dashCfg(); cfg.dashFormat = fb.getAttribute('data-dash-fmt'); saveCfg(cfg);
+        applyFormat(); render(); return;
+      }
+      var tb = e.target.closest ? e.target.closest('[data-dash-theme-btn]') : null;
+      if (tb) {
+        var cfg2 = dashCfg(); cfg2.dashTheme = tb.getAttribute('data-dash-theme-btn'); saveCfg(cfg2);
         applyFormat(); return;
       }
       if (e.target === modal || e.target.id === 'dashClose') close();
@@ -430,11 +455,38 @@
         '<span class="dash-kpi-l">' + esc(label) + '</span>' +
         (sub ? '<span class="dash-kpi-s">' + esc(sub) + '</span>' : '') + '</div>';
     }
-    return tile(daysLeft(ed.d1), '距離一試（天）', ed.d1 + (ed.custom ? '（自填）' : '（116年預定）')) +
-      tile(daysLeft(ed.d2), '距離二試（天）', ed.d2 + (ed.custom ? '（自填）' : '（116年預定）')) +
+    var d1 = daysLeft(ed.d1), d2 = daysLeft(ed.d2), notes = collectNotes().length;
+    if (dashFormat() === 'gauge') {
+      // 儀表式：半圓刻度＋指針；倒數以一年為滿格、題數以分母為滿格
+      function gauge(pct, v, label, sub) {
+        pct = Math.max(0, Math.min(1, pct || 0));
+        var ang = -90 + pct * 180, len = 34, cx = 50, cy = 46;
+        var x = (cx + len * Math.sin(ang * Math.PI / 180)).toFixed(1);
+        var y = (cy - len * Math.cos(ang * Math.PI / 180)).toFixed(1);
+        var arc = (pct * 125.7).toFixed(1);
+        return '<div class="dash-kpi dash-gauge">' +
+          '<svg viewBox="0 0 100 54" class="dash-gauge-svg" aria-hidden="true">' +
+          '<path d="M10 46 A40 40 0 0 1 90 46" fill="none" class="dash-gauge-track"/>' +
+          '<path d="M10 46 A40 40 0 0 1 90 46" fill="none" class="dash-gauge-arc" stroke-dasharray="' + arc + ' 999"/>' +
+          '<line x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '" class="dash-gauge-needle"/>' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="3.2" class="dash-gauge-hub"/></svg>' +
+          '<span class="dash-kpi-v">' + esc(v) + '</span>' +
+          '<span class="dash-kpi-l">' + esc(label) + '</span>' +
+          (sub ? '<span class="dash-kpi-s">' + esc(sub) + '</span>' : '') + '</div>';
+      }
+      return gauge(1 - d1 / 365, d1, '距離一試（天）', ed.d1 + (ed.custom ? '（自填）' : '（116年預定）')) +
+        gauge(1 - d2 / 365, d2, '距離二試（天）', ed.d2 + (ed.custom ? '（自填）' : '（116年預定）')) +
+        gauge(w.civilTotal ? (w.civilWeek || 0) / w.civilTotal : 0,
+          (w.civilWeek || 0) + '／' + (w.civilTotal || '…'), '本週民法實例題', '分母為本法典民法實例題總數') +
+        gauge(w.choiceTotal ? (w.choiceWeek || 0) / w.choiceTotal : 0,
+          (w.choiceWeek || 0) + '／' + (w.choiceTotal || '…'), '本週選擇題', '分母為本法典一試選擇題總數') +
+        gauge(notes / 100, notes, '筆記・問題・畫線', '自己的理解累積（滿格100）');
+    }
+    return tile(d1, '距離一試（天）', ed.d1 + (ed.custom ? '（自填）' : '（116年預定）')) +
+      tile(d2, '距離二試（天）', ed.d2 + (ed.custom ? '（自填）' : '（116年預定）')) +
       tile((w.civilWeek || 0) + '／' + (w.civilTotal || '…'), '本週民法實例題', '分母為本法典民法實例題總數') +
       tile((w.choiceWeek || 0) + '／' + (w.choiceTotal || '…'), '本週選擇題', '分母為本法典一試選擇題總數') +
-      tile(collectNotes().length, '筆記・問題・畫線', '自己的理解累積');
+      tile(notes, '筆記・問題・畫線', '自己的理解累積');
   }
   function render() {
     applyFormat();

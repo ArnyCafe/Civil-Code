@@ -63,3 +63,50 @@
 .dash-card.dash-fmt-large .dash-why,.dash-card.dash-fmt-large .dash-exam,
 .dash-card.dash-fmt-large .dash-amend-gist,.dash-card.dash-fmt-large .dash-amend-arts { font-size:16px; }
 .dash-card.dash-fmt-large .dash-sec h3 { font-size:20px; }
+
+/* 儀表板配色選項：配合法典各樣配色（變數與 app.css 各主題一致）；follow 不覆寫 */
+.dash-theme-bar { display:flex; gap:5px; align-items:center; }
+.dash-swatch { width:18px; height:18px; border-radius:50%; border:2px solid var(--border-strong,#999);
+  padding:0; cursor:pointer; flex:none; }
+.dash-swatch.active { outline:2px solid var(--accent,#2f6f4f); outline-offset:2px; }
+.dash-sw-follow { background:linear-gradient(135deg,#f6f2e9 50%,#1e3a5f 50%); }
+.dash-sw-paper { background:#f6f2e9; } .dash-sw-light { background:#f4f6f9; }
+.dash-sw-indigo { background:#274690; } .dash-sw-forest { background:#245c46; }
+.dash-sw-orange { background:#b85c14; } .dash-sw-dark { background:#13161b; }
+.dash-sw-eink { background:linear-gradient(135deg,#fff 50%,#000 50%); }
+.dash-card[data-dash-theme] { background:var(--bg-elevated); color:var(--text); }
+.dash-card[data-dash-theme="paper"] { --bg:#f6f2e9; --bg-elevated:#fdfbf6; --bg-subtle:#eee8db; --surface:#fffdf9;
+  --border:#dfd6c5; --border-strong:#c8bca6; --text:#22201c; --text-secondary:#5a5346; --text-muted:#6b6252;
+  --accent:#1e3a5f; --accent-light:#e7eef6; --gold:#9a6e22; --gold-bg:#f6ecd7; --link:#1c5a8a; }
+.dash-card[data-dash-theme="light"] { --bg:#f4f6f9; --bg-elevated:#ffffff; --bg-subtle:#ebeff4; --surface:#ffffff;
+  --border:#dce2ea; --border-strong:#c0cad6; --text:#18202c; --text-secondary:#4c596b; --text-muted:#5d6b7d;
+  --accent:#1d4e89; --accent-light:#e8f1fb; --gold:#8c6216; --gold-bg:#fdf4e3; --link:#1660a5; }
+.dash-card[data-dash-theme="indigo"] { --bg:#eceff5; --bg-elevated:#ffffff; --bg-subtle:#dde4ef; --surface:#ffffff;
+  --border:#ccd6e6; --border-strong:#a8bad4; --text:#182238; --text-secondary:#42506b; --text-muted:#5b6b87;
+  --accent:#274690; --accent-light:#e2e9f7; --gold:#8a5a12; --gold-bg:#f7ecd4; --link:#1d4f9c; }
+.dash-card[data-dash-theme="forest"] { --bg:#edf1ea; --bg-elevated:#fbfdf9; --bg-subtle:#dde6d8; --surface:#fcfefb;
+  --border:#c9d6c2; --border-strong:#a3ba98; --text:#1c2a1e; --text-secondary:#41543f; --text-muted:#5c7057;
+  --accent:#245c46; --accent-light:#e0efe6; --gold:#8a5a12; --gold-bg:#f7ecd4; --link:#1f6b4a; }
+.dash-card[data-dash-theme="orange"] { --bg:#f7efe4; --bg-elevated:#fffaf2; --bg-subtle:#f0e2cf; --surface:#fffcf6;
+  --border:#e3cdb0; --border-strong:#c9a878; --text:#33241a; --text-secondary:#5f4633; --text-muted:#7a5f49;
+  --accent:#b85c14; --accent-light:#fae8d4; --gold:#9a6a10; --gold-bg:#fbeed3; --link:#a6530f; }
+.dash-card[data-dash-theme="dark"] { --bg:#13161b; --bg-elevated:#1b1f26; --bg-subtle:#232831; --surface:#1c2028;
+  --border:#2c323e; --border-strong:#3f4859; --text:#e8eaee; --text-secondary:#adb5c2; --text-muted:#8b94a5;
+  --accent:#74a9e8; --accent-light:rgba(116,169,232,.16); --gold:#e6ba6b; --gold-bg:rgba(230,186,107,.15); --link:#7ec0ff; }
+.dash-card[data-dash-theme="eink"] { --bg:#ffffff; --bg-elevated:#ffffff; --bg-subtle:#ffffff; --surface:#ffffff;
+  --border:#000000; --border-strong:#000000; --text:#000000; --text-secondary:#000000; --text-muted:#333333;
+  --accent:#000000; --accent-light:#e6e6e6; --gold:#000000; --gold-bg:#ffffff; --link:#000000; }
+.dash-card[data-dash-theme] .dash-kpi { background:var(--bg-subtle); }
+.dash-card[data-dash-theme] .dash-exam { background:var(--accent-light); }
+.dash-card[data-dash-theme] a { color:var(--link); }
+
+/* 儀表式格式：KPI 半圓儀表＋指針 */
+.dash-card.dash-fmt-gauge .dash-kpis { grid-template-columns:repeat(5,1fr); }
+.dash-gauge { align-items:center; text-align:center; }
+.dash-gauge-svg { width:100%; max-width:130px; height:auto; }
+.dash-gauge-track { stroke:var(--border-strong,#bbb); stroke-width:9; stroke-linecap:round; opacity:.45; }
+.dash-gauge-arc { stroke:var(--accent,#2f6f4f); stroke-width:9; stroke-linecap:round; }
+.dash-gauge-needle { stroke:var(--gold,#9a6e22); stroke-width:2.6; stroke-linecap:round; }
+.dash-gauge-hub { fill:var(--accent,#2f6f4f); }
+.dash-card.dash-fmt-gauge .dash-kpi-v { font-size:22px; margin-top:-16px; }
+@media (max-width:760px){ .dash-card.dash-fmt-gauge .dash-kpis{grid-template-columns:repeat(3,1fr);} .dash-theme-bar{display:none;} }

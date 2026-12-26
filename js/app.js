@@ -452,6 +452,7 @@
     const dashCfg = Storage.getDashCfg ? Storage.getDashCfg() : {};
     if ($('chkDashDaily')) $('chkDashDaily').checked = dashCfg.dashDaily !== false;
     if ($('dashFormatSelect')) $('dashFormatSelect').value = dashCfg.dashFormat || 'grid';
+    if ($('dashThemeSelect')) $('dashThemeSelect').value = dashCfg.dashTheme || 'follow';
 
     document.querySelectorAll('#segTheme .seg-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.val === (s.theme || 'paper'))
@@ -4457,6 +4458,9 @@
     });
     $('dashFormatSelect')?.addEventListener('change', (e) => {
       const cfg = Storage.getDashCfg(); cfg.dashFormat = e.target.value; Storage.setDashCfg(cfg);
+    });
+    $('dashThemeSelect')?.addEventListener('change', (e) => {
+      const cfg = Storage.getDashCfg(); cfg.dashTheme = e.target.value; Storage.setDashCfg(cfg);
     });
     $('chkParaNums').addEventListener('change', (e) => {
       Storage.updateSettings({ showParaNums: e.target.checked });
