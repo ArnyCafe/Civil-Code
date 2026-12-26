@@ -435,9 +435,8 @@
     $('fontSizeSlider').value = s.fontSize || 17;
     $('fontSizeVal').textContent = s.fontSize || 17;
     const lh = s.lineHeight || 1.5;
-    elReadingContainer.classList.toggle('reading-vertical', s.direction === 'vertical');
-    document.querySelectorAll('#directionGroup .seg-btn').forEach((b) =>
-      b.classList.toggle('active', b.dataset.direction === (s.direction || 'horizontal')));
+    elReadingContainer.classList.remove('reading-vertical'); if (s.direction === 'vertical') Storage.updateSettings({ direction: 'horizontal' }); // L34 直排取消，偏好遷移橫排
+    document.querySelectorAll('#directionGroup').forEach((g)=>g.closest('.setting-row')?.remove()); // L34 直排入口取消
     document.documentElement.style.setProperty('--reading-lh', lh);
     if ($('lineHeightSlider')) $('lineHeightSlider').value = lh;
     if ($('lineHeightVal')) $('lineHeightVal').textContent = Number(lh).toFixed(2);
@@ -4433,12 +4432,6 @@
       Storage.updateSettings({ lineHeight: Number(e.target.value) });
       applySettingsToDOM();
     });
-    document.querySelectorAll('#directionGroup .seg-btn').forEach((b) =>
-      b.addEventListener('click', () => {
-        Storage.updateSettings({ direction: b.dataset.direction });
-        applySettingsToDOM();
-        showToast(b.dataset.direction === 'vertical' ? '已切換直排（比較法維持橫排）' : '已切換橫排');
-      }));
     $('chkParaNums').addEventListener('change', (e) => {
       Storage.updateSettings({ showParaNums: e.target.checked });
       applySettingsToDOM();
@@ -4619,6 +4612,7 @@
     fill('hlMemoDots', 'data-memo-color', app.memoEditingHl ? app.memoEditingHl.color : null);
   }
 
+  const COLOR_DEFS = '顏色定義：橙＝定義、綠＝爭點、粉紅＝實務見解、黃＝重點、草橘黃＝分類；螢光五色黃＝重點、桃紅＝實務見解、青綠＝爭點、橙＝定義、紫＝分類。';
   function renderColorLabelGrid() {
     const labels = Storage.getSettings().colorLabels || {};
     $('colorLabelGrid').innerHTML = Palette.COLORS.map((c) => `
@@ -4626,7 +4620,7 @@
         <span class="color-dot c-${c.id}" style="cursor:default;"></span>
         <span class="color-label-name">${c.name}</span>
         <input type="text" class="text-input" data-color-label="${c.id}" value="${Engine.escapeHTML(labels[c.id] || '')}" placeholder="${Engine.escapeHTML(c.label)}" maxlength="8">
-      </label>`).join('');
+      </label>`).join('') + `<div class="setting-desc" style="grid-column:1/-1">${COLOR_DEFS}</div>`;
   }
 
   function applyColorLabels(labels) {

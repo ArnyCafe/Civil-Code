@@ -1,4 +1,4 @@
-/* 勞動六法 L1–L33（2026-12-26）：實務任務導向呈現層。
+/* 勞動六法 L1–L34（2026-12-26）：實務任務導向呈現層。
    只在勞動版（window.__EDITION__==='labor'）啟用；大六法/小六法載入本檔不做任何事。
    資料共用一份，不複製法條。L3 起取消情境功能：問題列在左欄「問題」分頁，
    每題標明解決法條；條文卡片反向連結相關問題，雙向可達。
@@ -305,7 +305,7 @@
     isLabor: IS_LABOR,
     problems: PROBLEMS, problemGroups: PROBLEM_GROUPS, problemsFor: problemsFor,
     synonymHits: synonymHits, plain: PLAIN,
-    version: 'L33（2026-12-26）'
+    version: 'L34（2026-12-26）'
   };
   if (!IS_LABOR) return;
 
@@ -544,7 +544,7 @@
     var m = document.createElement('div');
     m.id = 'laborVerModal'; m.className = 'labor-l2-backdrop';
     m.innerHTML = '<div class="labor-l2-card" role="dialog" aria-modal="true" aria-label="勞動六法版本資訊">' +
-      '<div class="labor-l2-head"><b>勞動六法 L33（2026-12-26）</b>' +
+      '<div class="labor-l2-head"><b>勞動六法 L34（2026-12-26）</b>' +
       '<button type="button" class="labor-l2-x" aria-label="關閉">✕</button></div>' +
       '<div class="labor-l2-body"><div class="labor-l2-note">' +
       'L33：螢光只留一個選項——選色只在下排手寫馬克筆五螢光色，上排只留螢光筆開關、色點列移除，選字畫線用下排所選色映射最近色（黃→黃、桃紅→粉、青綠→青、橙→橘、紫→紫）；筆旁鍵（理由／複製／星號／筆記／連結／手寫／＋）Pencil 三路徑點按兩邊都套；快取更新機制強化（SW 版號遞增、updateViaCache none、開頁與回前景即查新版）。L32：上下螢光與筆上按鈕修復改大六法、勞動版兩邊都套，行距不變。L31：上下螢光分開——頂欄選字螢光色獨立儲存、與下排手寫馬克筆互不連動；頂欄功能鈕 Pencil 三路徑點按（查詢／顯示／背誦／朗讀／Aa 等筆點不再被橫捲吞掉）；上下兩列縮高、圖示色點縮小、字級不縮；Safari 收不到 Pencil 雙點／擠壓，改畫布快速雙點切換筆／筆擦。L30：條文卡片間距壓縮——條號列、判決列、卡片內距與條文行距收緊，空間盡量留給條文，按鈕觸控高度維持32px。L29：下排鋼筆改正紅、正黑、正藍純色；螢光筆五色（螢光黃、螢光桃紅、螢光青綠、螢光橙、螢光紫），寬只留細6／中粗12兩檔與鋼筆寬分開記住；上排螢光色點常駐顯示、Pencil 三路徑點按修復。L28：筆與馬克筆色盤分開——鋼筆非螢光三色（黑、深綠、土黃），馬克筆螢光三色（螢光黃、螢光桃紅、螢光青綠），切換工具色盤跟著換、各自記住選色，粉紅與淺綠重複色刪除，既有筆跡不變；筆上功能修復——工具列按鈕 Pencil 點按不再被橫捲手勢吞掉。L27：手寫筆粗細精簡——去掉中3、粗5兩檔，只留極細1／細1.5／中細2三檔，預設細1.5，舊偏好3／5自動改中細2；橡皮擦小中大不變。顏色在維持工具列寬度下加螢光桃紅、螢光青綠兩色（共七色：黑、綠、黃、粉紅、淺綠、螢光桃紅、螢光青綠），色點縮小容納、總寬不變，既有筆跡不變。L26：左欄消失修復——iPad 橫式左＋中＋右三欄共存，開右欄不再自動收左欄；左欄收合時左緣出現「›左欄」按鈕可重開，旋轉放大自動復原。L25：手寫筆顏色刪紅紫橘藍灰，留黑、綠、黃、粉紅、淺綠，既有筆跡不變。L24：手寫筆粗細可選——常駐列補粗細入口，三條工具列共用五檔（極細1／細1.5／中細2／中3／粗5px），預設細筆1.5px，偏好記住重載保留；橡皮擦大小三檔（小6／中14／大28px，預設小），選筆擦時顯示，筆劃局部擦除只去掉碰到的一段；手繪編輯器重開不再累積綁定。' +
@@ -620,7 +620,7 @@
       var sw = document.createElement('span');
       sw.id = 'laborVersionWrap';
       sw.innerHTML =
-        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L33</button>';
+        '<button type="button" class="labor-ver" title="勞動六法版號，點看版本資訊">L34</button>';
       actions.insertBefore(sw, actions.firstChild);
       sw.addEventListener('click', function (e) {
         if (e.target.closest('.labor-ver')) showVersion();
