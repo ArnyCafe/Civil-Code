@@ -433,6 +433,8 @@
 .penink-bar button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .penink-bar .penink-dot { width: 26px; min-width: 26px; height: 26px; border: 2px solid rgba(127,127,127,.45); padding: 0; }
 .penink-bar .penink-dot.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.penink-bar .penink-width { min-width: 34px; padding: 0 2px; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 1px; }
+.penink-bar .penink-width .tb-lbl { font-size: 10px; }
 .penink-sep { flex: 0 0 auto; width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
 .penink-bar.collapsed > *:not([data-pcollapse]) { display: none; }
 @media print { .penink-bar { display: none; } }
