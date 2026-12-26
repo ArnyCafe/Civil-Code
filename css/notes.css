@@ -166,9 +166,6 @@
 .ink-toolbar [data-iact="undo"] .tb-lbl, .ink-toolbar [data-iact="redo"] .tb-lbl, .ink-toolbar [data-itool="eraser"] .tb-lbl { display: inline; }
 .ink-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.12); }
 .ink-dot.active { outline: 3px solid var(--accent); outline-offset: 1px; }
-/* v269 螢光色票：方形半透明（馬克筆），與鋼筆圓形實色區分 */
-.ink-dot.hl-dot, .penink-bar .penink-dot.hl-dot { border-radius: 7px; width: 32px; min-width: 32px; opacity: .72; box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
-.ink-dot.hl-dot.active, .penink-bar .penink-dot.hl-dot.active { opacity: 1; }
 .editor-stage { position: relative; flex: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #e9e5dc; }
 [data-theme="dark"] .editor-stage { background: #1b1f26; }
 #drawCanvas { max-width: calc(100% - 16px); max-height: calc(100% - 16px); aspect-ratio: 3 / 2; background: #fff; box-shadow: var(--shadow-md); border-radius: 6px; touch-action: none; cursor: crosshair; }

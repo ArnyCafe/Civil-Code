@@ -5,67 +5,13 @@
  * 同時提供 fetch JSON 與 <script> 後援（Android 版只打包 .json）。 */
 (function () {
   const cache = new Map();
-
-  // v255-v256 錯字/OCR雜字整批清洗（報告06第6-8項）：資料檔79MB全推需數十批核准，改共用載入層清洗，
-  // JSON與.js備用同一路徑皆生效；本機已清洗資料檔為債，待批次推送時同步。bd粗體區間於文字變更時刪除避免錯位。
-  const __PHRASES=[["新學gl分料六法・勞勤法", ""], ["新學QI分料六法・勞勤法", ""], ["新學gl分科六法", ""], ["分料六法", "分科六法"], ["勞勤法", "勞動法"], ["坂金", "獎金"], ["圾金", "獎金"], ["必頇", "必須"], ["帄時", "平時"], ["尌", "就"], ["就]影像", "就影像"], ["九十六年]檢查", "九十六年檢查"], ["厘见影像", "影像"], ["102年2月21H", "102年2月21日"], ["暸解", "瞭解"], ["証據", "證據"], ["徴收", "徵收"], ["徴信", "徵信"], ["内政", "內政"], ["内容", "內容"], ["期内", "期內"], ["年内", "年內"], ["国内", "國內"], ["境内", "境內"], ["以内", "以內"], ["以内", "以內"], ["开事", "刑事"], ["驳回", "駁回"], ["时始", "始"], ["予以驳", "予以駁"], ["叙部", "銓敘部"], ["無邮", "撫卹"], ["撕邮", "撫卹"], ["万任", "薦任"], ["毫灣", "臺灣"], ["食污", "貪污"], ["鄉镇", "鄉鎮"], ["代谢", "代謝"], ["韩事", "幹事"], ["韩部", "幹部"], ["資遗", "資遣"], ["士地", "土地"], ["撒銷", "撤銷"], ["涂銷", "塗銷"], ["党事人", "當事人"], ["聲講", "聲請"], ["管回", "管轄"], ["辮論", "辯論"], ["共周訴訟", "共同訴訟"], ["係爭", "系爭"], ["僱佣", "僱傭"], ["擔押權", "抵押權"], ["欣押權", "抵押權"], ["抗辨", "抗辯"], ["上訴入", "上訴人"], ["租貸", "租賃"], ["發票曰", "發票日"], ["資遺", "資遣"], ["承兒", "承兌"], ["善音", "善意"], ["侬照", "依照"], ["偏未", "惟未"], ["兔責", "免責"], ["票橡", "票據"], ["务失", "喪失"], ["爱由", "爰由"], ["事宝", "事實"], ["宝则", "然則"], ["債备", "債務"], ["事敌", "事故"], ["敌述", "敘述"], ["考镇金", "考績金"], ["推万", "推薦"], ["訴訟丰屬", "訴訟繫屬"], ["伙請公決", "提請公決"], ["後遺証", "後遺症"], ["存証信函", "存證信函"], ["陳么男", "陳某男"], ["支X票", "支票"], ["背X書", "背書"], ["删除", "刪除"], ["么務人員", "公務人員"]];
-  const __CHARMAP={"项": "項", "领": "領", "叙": "敘", "蕃": "審", "参": "參", "残": "殘", "邮": "郵", "满": "滿", "视": "視", "缓": "緩", "须": "須", "争": "爭", "倔": "僱", "将": "將", "费": "費", "遗": "遺", "张": "張", "给": "給", "预": "預", "责": "責", "号": "號", "贿": "賄", "谓": "謂", "险": "險", "携": "攜", "顺": "順", "辅": "輔", "讨": "討", "暂": "暫", "届": "屆", "状": "狀", "驶": "駛", "户": "戶", "随": "隨", "税": "稅", "资": "資", "贼": "賊", "综": "綜", "强": "強", "践": "踐", "华": "華", "检": "檢", "监": "監", "没": "沒", "换": "換", "径": "徑", "带": "帶", "堕": "墮", "储": "儲", "赋": "賦", "学": "學", "约": "約", "丧": "喪", "确": "確", "组": "組", "医": "醫", "竞": "競", "订": "訂", "数": "數", "岁": "歲", "营": "營", "辑": "輯", "镇": "鎮", "删": "刪", "滞": "滯", "髙": "高", "这": "這", "国": "國", "时": "時", "为": "為", "来": "來", "对": "對", "说": "說", "过": "過", "还": "還", "进": "進", "远": "遠", "运": "運", "达": "達", "选": "選", "连": "連", "边": "邊", "债": "債", "务": "務", "权": "權", "产": "產", "业": "業", "劳": "勞", "动": "動", "应": "應", "当": "當", "从": "從", "个": "個", "们": "們", "无": "無", "与": "與", "见": "見", "现": "現", "发": "發", "经": "經", "济": "濟", "会": "會", "员": "員", "条": "條", "规": "規", "则": "則", "总": "總", "结": "結", "论": "論", "证": "證", "诉": "訴", "讼": "訟", "审": "審", "书": "書", "记": "記", "载": "載", "关": "關", "联": "聯", "续": "續", "断": "斷", "长": "長", "门": "門", "问": "問", "题": "題", "类": "類", "别": "別", "实": "實", "际": "際", "标": "標", "备": "備", "杂": "雜", "单": "單", "双": "雙", "历": "歷", "万": "萬", "亿": "億", "厂": "廠", "广": "廣", "庆": "慶", "该": "該", "让": "讓", "认": "認", "识": "識", "语": "語", "话": "話", "谁": "誰", "谢": "謝", "请": "請", "读": "讀", "课": "課", "调": "調", "谈": "談", "谋": "謀", "谨": "謹", "变": "變", "输": "輸", "转": "轉", "轻": "輕", "较": "較", "违": "違", "迟": "遲", "适": "適", "逻": "邏", "邻": "鄰", "郑": "鄭", "释": "釋", "涨": "漲", "导": "導", "凯": "凱", "试": "試", "伤": "傷", "响": "響", "灿": "燦", "烟": "煙", "曱": "甲", "荨": "等", "内": "內", "徴": "徵", "﹑": "、", "﹐": "，", "﹒": "。", "﹖": "？", "﹕": "：", "﹁": "「", "﹂": "」", "︰": "：", "︵": "（", "︶": "）", "︹": "〔", "︺": "〕", "︻": "【", "︼": "】", "︽": "《", "︾": "》", "︿": "〈", "﹀": "〉", "﹃": "『", "﹄": "』", "︳": "│", "︴": "┄", "㈠": "（一）", "㈡": "（二）", "㈢": "（三）", "㈣": "（四）", "㈤": "（五）", "㈥": "（六）", "㈦": "（七）", "㈧": "（八）", "㈨": "（九）", "㈩": "（十）", "⑴": "（1）", "⑵": "（2）", "⑶": "（3）", "⑷": "（4）", "⑸": "（5）", "⑹": "（6）", "⑺": "（7）", "⑻": "（8）", "⑼": "（9）", "⑽": "（10）", "㊀": "一", "①": "（一）", "②": "（二）", "③": "（三）", "④": "（四）", "⑤": "（五）", "⑥": "（六）", "⑦": "（七）", "⑧": "（八）", "⑨": "（九）", "⑩": "（十）"};
-  const __CHARRE=new RegExp('['+Object.keys(__CHARMAP).join('')+']','g');
-  function cleanText(s){
-    if(typeof s!=='string'||!s) return s;
-    for(const [a,b] of __PHRASES) if(s.includes(a)) s=s.split(a).join(b);
-    s=s.replace(/\ue400/g,'煙').replace(/[\uf8f8\u0080]/g,'')
-      .replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
-      .replace(__CHARRE,c=>__CHARMAP[c])
-      .replace(/(?<=[\u4e00-\u9fff，。；：、？！）」』])[\^\|~`\\]+(?=[\u4e00-\u9fff，。；：、？！（「『])/g,'')
-      .replace(/^[\^\|~`\\]+(?=[\u4e00-\u9fff])/,'')
-      .replace(/(?<=[\u4e00-\u9fff，。])[\^\|~`]+$/,'')
-      .replace(/\|\|/g,'')
-      .replace(/\[(裁判|決議|判例|解釋|函釋|要旨)/g,'【$1')
-      .replace(/(?<=[\u4e00-\u9fff])\](?=[\u4e00-\u9fff，。])/g,'')
-      .replace(/(?<=[，。；：])\[(?=[\u4e00-\u9fff])/g,'')
-      .replace(/(?<=[\u4e00-\u9fff]),(?=[\u4e00-\u9fff])/g,'，')
-      .replace(/(?<=[\u4e00-\u9fff]);(?=[\u4e00-\u9fff])/g,'；')
-      .replace(/(?<=[\u4e00-\u9fff]):(?=[\u4e00-\u9fff])/g,'：')
-      .replace(/(?<=[\u4e00-\u9fff])\?(?=[\u4e00-\u9fff])/g,'？')
-      .replace(/(?<=[\u4e00-\u9fff])\((?=[\u4e00-\u9fff一二三四五六七八九十])/g,'（')
-      .replace(/(?<=[\u4e00-\u9fff])\)(?=[\u4e00-\u9fff，。；：])/g,'）')
-      .replace(/，{2,}/g,'，').replace(/。{2,}/g,'。').replace(/、{2,}/g,'、').replace(/；{2,}/g,'；')
-      .replace(/，。/g,'。').replace(/。，/g,'。')
-      .replace(/(?<=[\u4e00-\u9fff]) (?=[\u4e00-\u9fff，。；：、？！）」』])/g,'')
-      .replace(/ +(?=[，。；：、？！）」』])/g,'')
-      .replace(/(?<=[（「『]) +/g,'')
-      .replace(/(?<=[\u4e00-\u9fff])[XIVl](?=[\u4e00-\u9fff])/g,'')
-      .replace(/[０-９Ａ-Ｚａ-ｚ]+/g,m=>m.replace(/[０-９Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)))
-      .replace(/(?<=[一二三四五六七八九十百千])O(?=[一二三四五六七八九十號年月日條])/g,'○')
-      .replace(/(?<=[第])O(?=[一二三四五六七八九十])/g,'○')
-      .replace(/(?<=[\u4e00-\u9fff])■+(?=[\u4e00-\u9fff，。])/g,'')
-      .replace(/(?<=[〕）」])么(?=[\u4e00-\u9fff])/g,'')
-      .replace(/(?<=[，。；])么(?=[此乃查按原侵])/g,'')
-      .replace(/“\(/g,'（')
-      .replace(/(?<=[一-鿿，。；：])'(?=[一-鿿，。；：])/g,'')
-      .replace(/[‘ˋ]/g,'')
-      .replace(/(?<=[一-鿿])·(?=[一-鿿])/g,'，')
-      .replace(/^[人公入信作A]+(?=院字第|院解字第)/,'司法院')
-      .replace(/^[人公入A](?=按|民事|刑事|民國|訴訟|法院|法官)/,'')
-      .replace(/^[\|\[,/']+/,'')
-      .replace(/12345678910\d+/g,'')
-      .replace(/~[A-Z]\d(?=[審法])/g,'');
-    return s;
-  }
-  function cleanDeep(o){
-    if(typeof o==='string') return cleanText(o);
-    if(Array.isArray(o)){ for(let i=0;i<o.length;i++) o[i]=cleanDeep(o[i]); return o; }
-    if(o&&typeof o==='object'){ const t0=o.t; for(const k of Object.keys(o)) if(k!=='bd') o[k]=cleanDeep(o[k]); if(t0&&o.t!==t0) delete o.bd; return o; }
-    return o;
-  }
   let index = null;
   let caseDates = null; // 案號→裁判日期映射（司法院批次查詢）：{ "sys|court|year|word|num": "CODE,date[,suffix]" }
   let stars = null;
   let refCases = null; // 最高法院具有參考價值裁判《值得參考》：{lawId:{artId:[{no,date,cause,t,sys,src}]}}
   const refFor = (lawId, artId) => (refCases && refCases[lawId] && refCases[lawId][artId]) || []; // 使用者「民法裁判重要性總表」：{ cases: {key: {st}}, arts: {artId: [{st, q, c: [字號]}]} }
   const starRows = (lawId, artId) => (lawId === 'civil' && stars && stars.arts[artId]) || [];
-  const caseKey = (s) => { s = String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').replace(/^廢/, '').replace(/渝/, ''); let m = s.match(/(\d+)年度?([^\d字]+?)字第(\d+)號/); if (m) return m[1] + m[2] + m[3]; m = s.match(/^(\d+)([台渝滬]?[上抗再聲簡非大]+)(\d+)/); return m ? m[1] + m[2] + m[3] : ''; };
+  const caseKey = (s) => { s = String(s || '').replace(/臺/g, '台').replace(/^廢/, '').replace(/渝/, ''); let m = s.match(/(\d+)年度?([^\d字]+?)字第(\d+)號/); if (m) return m[1] + m[2] + m[3]; m = s.match(/^(\d+)([台渝滬]?[上抗再聲簡非大]+)(\d+)/); return m ? m[1] + m[2] + m[3] : ''; };
   const starBadge = (lawId, no) => { if (lawId !== 'civil' || !stars) return ''; const c = stars.cases[caseKey(no)]; return c ? `<span class="bk-star" title="閱讀優先序（使用者總表）">${'★'.repeat(c.st)}</span>` : ''; };
 
   function load(url, global, key) {
@@ -91,44 +37,10 @@
     return caseDates;
   }
 
-
-  // v253 民法第184條判解清洗（civil.json 過大無法推送，顯示層修正；資料檔同步修正版在工作目錄）：
-  // 106台上993 段落混入 106台上1148 全文，拆成兩則並更正雜字；106台上505 亂碼更正，藥名查無官方原文標待核。
-  function fixCivil184(d) {
-    const fk = d && d['184'] && d['184'].fk;
-    if (!fk) return;
-    const e993 = fk.find((x) => x.no === '106年度台上字第993號');
-    if (e993 && e993.t && e993.t.includes('0〇6台上1148〕') && !fk.some((x) => x.no === '106年度台上字第1148號')) {
-      const marker = '0〇6台上1148〕';
-      const idx = e993.t.indexOf(marker);
-      let t993 = e993.t.slice(0, idx);
-      let t1148 = e993.t.slice(idx + marker.length);
-      t993 = t993.replace('从^招牌', '系爭招牌').replace('（通知〉', '（通知）')
-        .replace('〔或固定、或隔離，至少應設置警告標示〉', '（或固定、或隔離，至少應設置警告標示）');
-      t1148 = t1148.replace(/眨低|贬低/g, '貶低').replace(/贬損|眨損/g, '貶損').replace('（賠償〉', '（賠償）');
-      const bd = e993.bd || [];
-      e993.bd = bd.filter((x) => x[1] <= idx);
-      const bd1148 = bd.filter((x) => x[0] >= idx + marker.length).map((x) => [x[0] - idx - marker.length, x[1] - idx - marker.length]);
-      e993.t = t993;
-      fk.splice(fk.indexOf(e993) + 1, 0, { k: e993.k || '裁判', no: '106年度台上字第1148號', t: t1148, bd: bd1148 });
-    }
-    const e505 = fk.find((x) => x.no === '106年度台上字第505號');
-    if (e505 && e505.t && e505.t.includes('^1161101')) {
-      e505.t = e505.t
-        .replace('系爭藥劑及^1161101^1*1^^均屬', '系爭藥劑及〔另一藥物，藥名待核〕均屬')
-        .replace('施用系爭藥劑及心1藥物', '施用系爭藥劑及〔另一藥物，藥名待核〕')
-        .replace('表示同意〈包括明示同意、默示同意、推定同意）', '表示同意（包括明示同意、默示同意、推定同意）')
-        .replace('「告知後同意法則〈0)0(^116时0「巾6(100115611丨〉」', '「告知後同意法則（informed consent）」')
-        .replace('保障病人之自主決定權〔人格權〉', '保障病人之自主決定權（人格權）')
-        .replace('修正前醫療法第58條〔現行醫療法第81條）', '修正前醫療法第58條（現行醫療法第81條）');
-      delete e505.bd;
-    }
-  }
-
   async function loadLaw(lawId) {
     await loadIndex();
     await loadCaseDates();
-    if (!refCases) refCases = cleanDeep((await load('./data/book/ref-cases.json', '__REF_CASES__')) || {});
+    if (!refCases) refCases = (await load('./data/book/ref-cases.json', '__REF_CASES__')) || {};
     if (!index.laws[lawId]) { if (!cache.has(lawId)) cache.set(lawId, {}); return cache.get(lawId); }
     if (cache.has(lawId)) return cache.get(lawId);
     const d = (await load(`./data/book/${lawId}.json`, '__BOOK__', lawId)) || {};
@@ -142,8 +54,6 @@
         for (const x of e.fk || []) if (!seen.has(x.k + '|' + x.no)) fk.push(x);
       }
     }
-    if (lawId === 'civil') fixCivil184(d);
-    cleanDeep(d);
     if (lawId === 'civil' && !stars) stars = (await load('./data/book/stars.json', '__BOOK_STARS__')) || { cases: {}, arts: {} };
     cache.set(lawId, d);
     return d;
@@ -282,7 +192,8 @@
     if (/^台(上|抗|再|聲|非|簡)/.test(word)) court = '';
     else if (court === '最高') court = '最高法院';
     else if (court === '最高行政') court = '最高行政法院';
-    return { court, year, word, num, display: `${court}${year}年度${word}字第${num}號` };
+    const dc = court.replace(/^高院$/,'臺灣高等法院').replace(/^(台中|臺中)高分院$/,'臺灣高等法院臺中分院').replace(/^(台南|臺南)高分院$/,'臺灣高等法院臺南分院').replace(/^(高雄)高分院$/,'臺灣高等法院高雄分院').replace(/^(花蓮)高分院$/,'臺灣高等法院花蓮分院').replace(/^(台北|臺北)高等行政$/,'臺北高等行政法院').replace(/^(台中|臺中)高等行政$/,'臺中高等行政法院').replace(/^(高雄)高等行政$/,'高雄高等行政法院').replace(/地院$/,'地方法院').replace(/^台北/,'臺北').replace(/^台中/,'臺中').replace(/^台南/,'臺南').replace(/^台東/,'臺東');
+    return { court, year, word, num, display: `${dc}${year}年度${word}字第${num}號` }; // L35 字號格式統一（僅顯示，court鍵不變）
   }
   // 司法院裁判書全文直連需裁判日期（data.aspx?id=法院代碼,年度,字別,號,日期[,序]）；
   // 日期由批次查詢司法院系統補齊存於 data/book/case-dates.json，查不到者保留查詢結果連結。
@@ -320,8 +231,7 @@
   // 分類直接以性質為名：釋字／憲判／大法庭／判例／判決／裁定／決議，不用籠統名稱。
   function natureOf(no, text, k) {
     const s = String(no || '');
-    if (/院解字|院字第/.test(s)) return '院字';
-    if (k === '解釋' || /釋字/.test(s)) return '釋字';
+    if (k === '解釋' || /釋字|院解字|院字第/.test(s)) return '釋字';
     if (/憲判/.test(s)) return '憲判';
     if (/台上大|臺上大|台抗大|臺抗大|大法庭/.test(s)) return '大法庭';
     if (k === '判例') return '判例';
@@ -353,7 +263,7 @@
   }
   // 判例併入判決分類（原判例身分以標示保留）；排序：層次為先、日期為次
   // （法院層次最高→高等→地院→其他，同層次日期新→舊，再按地點北→南）；釋字以號碼排序。
-  const GROUP_ORDER = ['釋字', '院字', '憲判', '大法庭', '判決', '裁定', '決議'];
+  const GROUP_ORDER = ['釋字', '憲判', '大法庭', '判決', '裁定', '決議'];
   const PLACE_ORDER = ['台北', '新北', '士林', '基隆', '桃園', '新竹', '苗栗', '台中', '彰化', '南投', '雲林', '嘉義', '台南', '高雄', '橋頭', '屏東', '宜蘭', '花蓮', '台東', '澎湖', '金門', '連江', '馬祖'];
   function judgmentMeta(lawId, labels) {
     const label = (labels || []).find((s) => parseCase(s)) || (labels || [])[0] || '';
@@ -396,7 +306,7 @@
       const seg = stars.segs && stars.segs[`${lo}-${lo + 19}`];
       h += '<div class="bk-sec">★ 裁判重要性</div>';
       if (seg) h += `<div class="bk-seg">第 ${lo}–${lo + 19} 條・${esc(seg.th)}：${esc(seg.q)}</div>`;
-      h += '<ul class="bk-stars">' + sr.filter((r,ix)=>sr.findIndex(x=>x.q===r.q&&x.st===r.st)===ix).map((r) =>
+      h += '<ul class="bk-stars">' + sr.map((r) =>
         `<li><span class="bk-star">${'★'.repeat(r.st)}${'☆'.repeat(5 - r.st)}</span> <span class="bk-src">${r.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">💡 ${esc(r.q)}</div></li>`).join('') + '</ul>';
       // 優先對讀：本條星等裁判出現在對讀組時列出
       const mine = new Set(sr.flatMap((r) => r.c.map(caseKey)));
@@ -408,7 +318,7 @@
     const dd = deduped(e || {});
     const totalItems = dd.notes.length + dd.fk.length;
     if (totalItems > 12) {
-      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條書載判解 ${totalItems} 則中篩選（晶片數另含其他判決）" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
+      h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則中篩選關鍵字或字號" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
     }
     if (dd.merged) h += `<div class="bk-merged">已合併兩書重複收錄的 ${dd.merged} 則（文字相同者只顯示一次，字號保留）</div>`;
     // 兩書資料統一依性質分組；只有一類時不顯示分類名。
@@ -418,19 +328,35 @@
       for (const [a, b] of bd) { o += esc(t.slice(last, a)) + '<b class="fk-b">' + esc(t.slice(a, b)) + '</b>'; last = b; }
       return (o + esc(t.slice(last))).replace(/\n/g, '<br>');
     };
+    
+    // L35 摘要清洗：頁尾雜訊截斷＋完整人名遮蔽（呈現層；資料本體轉交蔥蔥）
+    const SURN = '王李張劉陳楊黃周吳徐孫胡朱高林何郭馬羅梁宋鄭謝韓唐馮于董蕭程曹袁鄧許傅沈曾彭呂蘇盧蔣蔡賈丁魏薛葉閻余潘杜戴夏鍾汪田任姜范方石姚譚廖鄒熊金陸郝孔白崔康毛邱秦江史顧侯邵孟龍萬段雷錢湯尹黎易常武莫賀賴龔文';
+    const cleanT = (s) => {
+      let v = String(s || '');
+      v = v.replace(/本裁判書非以純文字製作[\s\S]*$/, '（未能取得要旨，點案號看全文）');
+      v = v.replace(/歷審裁判[\s\S]*$/, '').replace(/分享網址[\s\S]*$/, '')
+           .replace(/相關法條：?/g, '').replace(/回上方司法院資訊處製作。?/g, '').replace(/司法院資訊處製作。?/g, '')
+           .replace(/審判相關法規資料若與機關公布文字[\s\S]*$/, '').trim();
+      const re = new RegExp('([' + SURN + '])[\u4e00-\u9fff]{2}(?=(?:等|主張|陳稱|死亡|請求|給付|賠償|、|，|。|；|：))', 'g');
+      const STOP = /^(陳稱|任職|塗銷|費用|金錢|季節|林口|白血|高雄|台中|台北|台南|最高|勞動|工作|公司|事業|機關|政府|法院|判決|裁定|上訴|被上|原告|被告|證人|被害|給付|賠償|請求|主張|死亡)/;
+      v = v.replace(new RegExp('((?:上訴人|被上訴人|原告|被告|證人|被害人|申請人|相對人|抗告人|聲請人|再審原告|再審被告))([' + SURN + '])[\u4e00-\u9fff]{2}', 'g'),
+        (m, role, sur) => STOP.test(m.slice(role.length)) ? m : role + sur + '○○');
+      v = v.replace(re, (m, sur) => STOP.test(m) ? m : sur + '○○');
+      return v;
+    };
     const precBadge = '<span class="bk-prec" title="原判例（併入判決分類）">判例</span>';
     const noteItem = (n, isPrec) => {
       const srcLabel = (n.srcs || (n.src ? [n.src] : [])).join('、');
       const src = srcLabel ? `<span class="bk-src">（${(n.srcs || [n.src]).map((s) => caseLink(lawId, s)).join('、')}${n.ab ? '・不再援用' : ''}）</span>${starBadge(lawId, n.src)}` : '';
-      const warn = n.ok ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
+      const warn = n.ok ? '' : '<span class="bk-ocr" title="尚未與官方全文比對">未比對</span>';
       const st = n.st ? `<span class="bk-star" title="重要性（編者評定）">${'★'.repeat(n.st)}${'☆'.repeat(5 - n.st)}</span> ` : '';
       const q = n.q ? `<div class="bk-q">💡 ${esc(n.q)}</div>` : '';
-      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(n.t)}${isPrec ? precBadge : ''}${src}${warn}${q}</li>`;
+      return `<li data-bk-text="${esc((n.t + ' ' + srcLabel).toLowerCase())}">${st}${esc(cleanT(n.t))}${isPrec ? precBadge : ''}${src}${warn}${q}</li>`;
     };
     const fkItem = (x, isPrec) => {
       const head = `${isPrec ? precBadge : ''}<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
-      const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="未能與官方全文比對，為掃描辨識文字，可能有錯字">OCR</span>';
-      const body = x.t ? bold(x.t, x.bd) : '<span class="fk-none">（原書僅列字號）</span>';
+      const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="尚未與官方全文比對">未比對</span>';
+      const body = x.t ? bold(cleanT(x.t), null) : '<span class="fk-none">（原書僅列字號）</span>';
       return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
     };
     const groups = new Map();
@@ -452,7 +378,7 @@
       const noHtml = r.srcMissing ? `${esc(r.no)}<span class="bk-cause">（未能尋獲判決）</span>`
         : /^https?:/.test(r.src || '') ? `<a class="bk-case-link" href="${esc(r.src)}" target="_blank" rel="noopener" title="司法院裁判書系統・判決全文">${esc(r.no)}</a>`
         : caseLink(lawId, r.no + (r.date ? ' ' + r.date : ''));
-      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(String(r.period).replace(/(\d{2,3})-(\d{2})-(\d{2})/g, '$1.$2.$3'))}</span>` : ''}<div class="fk-t">${esc(r.t || '')}</div></li>`;
+      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(cleanT(r.t || ''))}</div></li>`;
       addItem(kind, html, [r.no], false);
     }
     const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
@@ -460,7 +386,7 @@
       || (b.meta.num - a.meta.num) || (a.seq - b.seq);
     for (const kind of ['判決', '裁定', '大法庭', '決議']) { const xs = groups.get(kind); if (xs) xs.sort(byLevelDate); }
     const interpNo = (x) => { const m = String((x.labels || []).join(' ')).match(/(?:釋字|院解字|院字)第([零〇一二三四五六七八九十百千\d]+)號/); return m ? cnNum(m[1]) : 0; };
-    for (const gname of ['釋字', '院字']) { const xs = groups.get(gname); if (xs) xs.sort((a, b) => (interpNo(a) - interpNo(b)) || (a.seq - b.seq)); }
+    const shizi = groups.get('釋字'); if (shizi) shizi.sort((a, b) => (interpNo(a) - interpNo(b)) || (a.seq - b.seq));
     const xianpan = groups.get('憲判');
     if (xianpan) xianpan.sort((a, b) => { const k = (x) => { const m = String((x.labels || []).join(' ')).match(/([零〇一二三四五六七八九\d]+)年憲判字第([零〇一二三四五六七八九\d]+)號/); return m ? cnNum(m[1]) * 1000 + cnNum(m[2]) : 0; }; return k(a) - k(b) || a.seq - b.seq; });
     const hasRef = !!(e && e.ref && e.ref.length);
@@ -475,23 +401,9 @@
       if (showNames) h += `<div class="fk-kind">【${kind}】（${xs.length}）</div>`;
       h += '<ol class="bk-notes fk-list">' + xs.map((x) => x.html).join('') + '</ol>';
     }
-    const BOOK_NAME = { crim: '刑法', civ_proc: '民事訴訟法', crim_proc: '刑事訴訟法', const: '憲法', admin_lit: '行政訴訟法', company: '公司法', labor_std: '勞動法' };
-    const srcBook = lawId === 'civil'
-      ? '三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）'
-      : `三民書局《六法全書》2022年9月版${BOOK_NAME[lawId] ? `・《分科六法・${BOOK_NAME[lawId]}》` : ''}（掃描）`;
-    h += `<div class="bk-foot">來源：${srcBook}；《值得參考》為最高法院具有參考價值之裁判要旨（民事／刑事專區），點案號看司法院全文。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
+    h += `<div class="bk-foot">來源：三民書局《六法全書》2022年9月版・《分科六法・民法》2018年版（粗體依原書）（掃描）；《值得參考》為最高法院具有參考價值之裁判要旨（民事／刑事專區），點案號看司法院全文。已盡量比對司法院官方全文校正文字，僅修正辨識錯字、保留原書用字。</div></div>`;
     return h;
   }
 
-  function caseKeysFor(lawId, artId) {
-    const e = entry(lawId, artId);
-    const keys = new Set();
-    if (e) {
-      for (const n of e.notes || []) { const k = caseKey(n.src); if (k) keys.add(k); }
-      for (const x of e.fk || []) { const k = caseKey(x.no); if (k) keys.add(k); }
-    }
-    for (const r of refFor(lawId, artId)) { const k = caseKey(r.no); if (k) keys.add(k); }
-    return keys;
-  }
-  window.SixLawsBook = { loadIndex, loadLaw, loadCaseDates, countFor, panelHTML, parseCase, fkGroup, caseLink, caseKey, caseKeysFor };
+  window.SixLawsBook = { loadIndex, loadLaw, loadCaseDates, countFor, panelHTML, parseCase, fkGroup, caseLink };
 })();

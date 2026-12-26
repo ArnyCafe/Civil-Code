@@ -50,9 +50,15 @@ if 'btnDisplayAll' not in out:
 if 'data-insert-kind="link"' not in out:
     out = out.replace('<button data-insert-kind="note">📝 文字筆記</button>',
                       '<button data-insert-kind="note">📝 文字筆記</button>\n    <button data-insert-kind="link">🔗 自增連結</button>')
+# L35：使用說明絕對路徑＋用語統一（新聞／左欄／條文側欄）
+out = out.replace('href="./guide/"', 'href="/Civil-Code/guide/"')
+out = out.replace('title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span>', 'title="新聞：重要釋令、司法新聞、精選判決"><span>📰</span><span class="btn-lbl">新聞</span>')
+out = out.replace('<div class="setting-label">RSS</div>', '<div class="setting-label">新聞</div>')
+out = out.replace('title="切換側邊欄 (法典/目錄/筆記)" aria-label="切換側邊欄"', 'title="切換左欄 (法典/目錄/筆記)" aria-label="切換左欄"')
+out = out.replace('title="關閉側欄" aria-label="關閉側欄"', 'title="關閉條文側欄" aria-label="關閉條文側欄"')
 # 版號：勞動六法 L 系列（與大六法 V 分開遞增）
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 L34（2026-12-26）">', out)
+          '<meta name="app-build" content="勞動六法 L35（2026-12-26）">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)

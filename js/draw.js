@@ -1075,6 +1075,7 @@
       '<span class="penink-widths" style="display:contents"></span>' + // L29 寬度檔位依工具換：鋼筆三檔／螢光兩檔
       '<span class="penink-erasers" style="display:none">' + eraserButtons('data-peraser', 'penink-width') + '</span>' +
       '<button type="button" data-pcollapse title="收起工具列" aria-label="收起工具列">▾</button>';
+    try { if (localStorage.getItem('sixlaws.penBarCollapsed') !== '0') penBar.classList.add('collapsed'); } catch(_){ penBar.classList.add('collapsed'); } // L35 預設收小不蓋條文
     document.body.appendChild(penBar);
     const syncPenBar = () => {
       const pref = loadPenTool();
@@ -1102,7 +1103,7 @@
       if (collapse) {
         const collapsed = penBar.classList.toggle('collapsed');
         collapse.textContent = collapsed ? '✒️' : '▾';
-        collapse.title = collapsed ? '展開手寫工具' : '收起工具列';
+        collapse.title = collapsed ? '展開手寫工具' : '收起工具列'; try { localStorage.setItem('sixlaws.penBarCollapsed', collapsed ? '1' : '0'); } catch(_){}
         return;
       }
       const swapBtn = e.target.closest('[data-pswap]');

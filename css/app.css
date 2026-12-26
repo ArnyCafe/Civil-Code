@@ -2980,12 +2980,20 @@ body .article-actions button,body .study-row button,body .article-header button{
 body .penink-bar{z-index:9999!important;pointer-events:auto}
 body .penink-bar button{pointer-events:auto}
 
-/* v270 問題1：已公布未施行灰標與新舊對照切換 */
-.pend-tag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--text-muted,#888);border-radius:8px;color:var(--text-muted,#777);font-size:11px;line-height:1.7;vertical-align:middle;white-space:nowrap}
-.pend-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
-.pend-btn{padding:2px 10px;border:1px solid var(--border,#ccc);border-radius:999px;background:none;color:var(--text-muted,#777);font-size:12.5px;cursor:pointer}
-.pend-btn.active{background:var(--text-muted,#777);color:#fff;border-color:transparent}
-.pend-note{font-size:12px;color:var(--text-muted,#888)}
-/* v270 新聞：超過一天未更新不自動跳，改按鈕紅點 */
-#btnNews{position:relative}
-#btnNews .news-dot{position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#c0392b;border:1.5px solid var(--surface,#fff)}
+/* L35 浮動列不蓋條文＋更新提示不被擋＋觸控放大＋章名吸頂 */
+body .update-banner{bottom:calc(58px + env(safe-area-inset-bottom));z-index:10001}
+body .toast{bottom:calc(58px + env(safe-area-inset-bottom));z-index:10001}
+body .penink-bar{left:auto;right:10px;transform:none;opacity:.92}
+body .penink-bar button{min-width:40px;height:40px}
+body .penink-bar .penink-dot{width:22px;min-width:22px;height:22px}
+body .penink-bar.collapsed{opacity:.75}
+body .sidebar-edge-tab{width:28px;min-height:84px;font-size:13px;opacity:.85}
+body .chapter-heading{position:sticky;top:0;z-index:5;background:var(--bg,#fff)}
+@media (max-width:900px){
+  body .topbar-actions{overflow-x:auto;scrollbar-width:none}
+  body .topbar-actions .icon-btn .btn-lbl{white-space:nowrap}
+}
+@media (max-width:640px){
+  body .penink-bar{right:6px;max-width:calc(100vw - 12px)}
+  body .sidebar-edge-tab{width:24px}
+}

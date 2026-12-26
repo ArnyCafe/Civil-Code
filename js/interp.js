@@ -57,7 +57,10 @@
     if (!IS_LABOR) return false;
     const s = x.subject || '';
     if (/修正「工作規則審核要點」/.test(s)) return !(lid === 'labor_std' && artId === '70');
-    if (/進用身心障礙者工作績優機關.*獎勵辦法.*違反勞動法令情節重大/.test(s)) return lid === 'labor_std' && artId === '21';
+    if (/266750/.test(x.no || '')) return !(lid === 'labor_std' && artId === '70'); // L35 原令只掛§70
+    if (/1150507593/.test(x.no || '') || /進用身心障礙者工作績優機關.*獎勵辦法.*違反勞\s*動法令情節重大/.test(s)) return lid === 'labor_std' && artId === '21';
+    if (/1050131753/.test(x.no || '')) return lid === 'labor_std' && artId === '30'; // 職災平均工資留§59
+    if (/1040130819/.test(x.no || '')) return lid === 'labor_std' && artId === '30'; // 產假留性平法
     if (/1150517244/.test(x.no || '')) return lid === 'emp_ins';
     return false;
   }
@@ -68,7 +71,7 @@
       raw = raw.filter((id) => !laborMisMount(lid, artId, d.docs[id] || {}));
       if (lid === 'labor_std' && artId === '70') {
         Object.keys(d.docs).forEach((id) => {
-          if (/修正「工作規則審核要點」/.test(d.docs[id].subject || '') && !raw.includes(id)) raw = raw.concat(id);
+          if ((/修正「工作規則審核要點」/.test(d.docs[id].subject || '') || /266750/.test(d.docs[id].no || '')) && !raw.includes(id)) raw = raw.concat(id);
         });
       }
     }
@@ -146,7 +149,7 @@
       `<div class="ip-note" style="margin-top:6px;">${esc(cat)}（${arr.length}）</div><ul class="ip-reglist">`
       + arr.map((c) => `<li><button class="ip-reg" data-open-basis="${esc(c.law)}">${esc(c.name)} ›</button></li>`).join('')
       + '</ul>').join('');
-    return `<details class="law-children"><summary>📂 本法之子法命令 ${list.length} 部</summary><div class="lc-body">${body}</div></details>`;
+    return `<details class="law-children"><summary>📜 本法之子法命令 ${list.length} 部</summary><div class="lc-body">${body}</div></details>`;
   }
 
   function regsCountFor(lid, artId) {
@@ -181,7 +184,7 @@
     const lines = s.split('\n').map((l) => l.replace(/^[ \t\u3000]+|[ \t\u3000]+$/g, '')).filter(Boolean);
     const out = [];
     for (const l of lines) {
-      if (out.length && ((!RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) || /^[，。、；：）」』]$/.test(l))) out[out.length - 1] += l;
+      if (out.length && !RE_ITEM.test(l) && !/[。：:；;」]$/.test(out[out.length - 1])) out[out.length - 1] += l;
       else out.push(l);
     }
     return out.join('\n')
@@ -205,8 +208,8 @@
       const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
       const pin = pinned.has(id);
       return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-hay="${hay}">
-        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">📍</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
-          <div class="ip-subj">${esc(joinPara(x.subject || ''))}${IS_LABOR && /1080130246/.test(x.no || '') ? '<div class="ip-note">編註：要旨所載「第24-1條」應為勞動基準法第24條第1項（延長工作時間之工資）；勞動基準法無第24條之1，本函說明四亦明載「第24條第1項」。</div>' : ''}</div></summary>
+        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
+          <div class="ip-subj">${esc(joinPara(x.subject || ''))}${IS_LABOR && /1010088029/.test(x.no || '') ? '<div class="ip-note">編註：要旨「勞動基本法」應為勞動基準法，內文正確。</div>' : ''}${IS_LABOR && /1080130246/.test(x.no || '') ? '<div class="ip-note">編註：要旨所載「第24-1條」應為勞動基準法第24條第1項（延長工作時間之工資）；勞動基準法無第24條之1，本函說明四亦明載「第24條第1項」。</div>' : ''}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
       </details>`;
@@ -262,7 +265,7 @@
     if (set.has(id)) set.delete(id); else set.add(id);
     savePins(set);
     item.classList.toggle('pinned', set.has(id));
-    b.textContent = '📍'; b.style.opacity = set.has(id) ? '1' : '0.45';
+    b.textContent = set.has(id) ? '📌' : '📍';
     b.title = set.has(id) ? '取消釘選' : '釘選到最前';
     const w = b.closest('.ip-wrap'); if (w) arrange(w);
   }, true);
@@ -329,16 +332,9 @@
       return `<details class="ip-item"><summary>${head}${h.d ? `<span class="ip-no">立法院議決 ${esc(h.d)}</span>` : ''}</summary>
         <div class="ip-body">${esc(h.r || '（無內容）').replace(/\n/g, '<br>')}</div></details>`;
     }).join('');
-    {
-      // L20／v268：兩版統一，沿革預設收合只留一行，點開才顯示理由列（限高捲動，見 notes.css .basis-hist）
-      const hist = b.hist || [];
-      const dates = hist.map((h) => String(h.mod || '').slice(0, 4)).filter(Boolean);
-      const range = dates.length ? `・${dates[0]}${dates.length > 1 ? '–' + dates[dates.length - 1] : ''}` : '';
-      return `<div class="basis-line"><span>母法依據：勞動基準法第 ${esc(b.art)} 條${esc(b.para ? ' ' + b.para : '')}</span>
-        <button class="ip-reg" data-open-basis="labor_std" data-art="${esc(b.art)}">查看勞基法第 ${esc(b.art)} 條 ›</button>
-        ${hist.length ? `<button class="ip-reg basis-toggle" data-basis-toggle aria-expanded="false">展開沿革（${hist.length} 則${range}）▸</button>` : '<span class="ip-no">無沿革資料</span>'}
-        </div>${hist.length ? `<div class="basis-hist" hidden><div class="ip-note">該條沿革之立法院修正理由（依公布日比對）：</div>${rows}</div>` : ''}`;
-    }
+    return `<div class="ip-note">母法依據：勞動基準法第 ${esc(b.art)} 條${esc(b.para ? ' ' + b.para : '')}
+      <button class="ip-reg" data-open-basis="labor_std" data-art="${esc(b.art)}">查看勞基法第 ${esc(b.art)} 條 ›</button>
+      <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;
   }
 
 
@@ -355,7 +351,7 @@
       if (!subj) subj = String(x.body || '').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (subj.length > 90) subj = subj.slice(0, 90) + '…';
       const q = /[？?]$/.test(subj) ? subj : `「${subj}」應如何認定或處理？`;
-      let body = joinPara(String(x.body || '').replace(/\s*:::[\s\S]*$/, '')).trim();
+      let body = String(x.body || '').replace(/\s*:::[\s\S]*$/, '').trim();
       if (body.length > 420) body = body.slice(0, 420) + '…（全文見函釋面板）';
       const head = [x.unit, x.no, x.date].filter(Boolean).join(' ');
       // L5：標記自動產生與已不適用，供勞動版與真問題意識分開呈現（大六法呈現不變）
