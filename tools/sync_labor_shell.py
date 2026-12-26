@@ -52,7 +52,7 @@ if 'data-insert-kind="link"' not in out:
                       '<button data-insert-kind="note">📝 文字筆記</button>\n    <button data-insert-kind="link">🔗 自增連結</button>')
 # 版號：勞動六法 L 系列（與大六法 V 分開遞增）
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 L31（2026-12-26）">', out)
+          '<meta name="app-build" content="勞動六法 L32（2026-12-26）">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)

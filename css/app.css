@@ -2940,3 +2940,33 @@ body.labor-l1 .editor-top{padding-top:5px;padding-bottom:5px}
 body.labor-l1 .editor-toolbar{padding-top:4px;padding-bottom:4px}
 body.labor-l1{--topbar-h:46px}
 @media (max-width:640px){body.labor-l1{--topbar-h:74px}}
+
+/* L32 上下螢光仍聯動＋筆上按鈕仍失效（Arny 2026-12-26 大六法實機）：
+   根因是 L27–L31 的 CSS 修復全掛 body.labor-l1，大六法未套——上排
+   色點未啟用時仍被隱藏（.hl-mode-pill:not(.active) .dot-row）、頂欄與
+   工具列按鈕無 touch-action:manipulation，Pencil 點按被橫捲吞掉，
+   上排選不了色、看起來像跟著下排變色。JS 本就共用（上下螢光分開
+   儲存、頂欄三路徑點按），L32 把 CSS 改為兩邊都套，不加 labor 限定。
+   行距維持現況不改（L30 卡片壓縮仍只勞動版）。 */
+body .hl-mode-pill .dot-row{display:inline-flex!important}
+body .hl-mode-pill{flex:0 0 auto;min-width:max-content;padding-top:1px;padding-bottom:1px}
+body .hl-mode-pill button,body .hl-mode-pill .color-dot,body .hl-popover button,body .touch-hl-bar button,body .phl-pop button{touch-action:manipulation}
+body .hl-mode-pill .color-dot{width:16px;height:16px;flex:0 0 auto}
+@media (max-width:900px){body .topbar-actions #hlModePill{order:-2}}
+@media (max-width:640px){body .hl-mode-pill .color-dot{width:15px;height:15px}}
+body .topbar .icon-btn,body .topbar .toggle-pill{min-height:34px;height:34px;padding-top:0;padding-bottom:0;font-size:13px;touch-action:manipulation}
+body .topbar summary.toggle-pill{display:inline-flex;align-items:center}
+body #btnHlMode{height:26px!important;font-size:13px}
+body .penink-bar{padding:3px 6px;gap:2px;bottom:calc(6px + env(safe-area-inset-bottom))}
+body .penink-bar button{min-width:32px;height:32px;font-size:16px;touch-action:manipulation}
+body .penink-bar .penink-dot{width:16px;min-width:16px;height:16px}
+body .penink-bar .penink-width{min-width:30px}
+body .penink-status{display:none;font-size:12px;white-space:nowrap;padding:0 4px}
+body .penink-status.show{display:inline}
+body .ink-toolbar{padding:3px 4px}
+body .ink-toolbar button,body .editor-toolbar button,body .editor-top button{touch-action:manipulation}
+body .ink-toolbar .ink-dot,body .editor-toolbar .ink-dot{width:18px;height:18px}
+body .editor-top{padding-top:5px;padding-bottom:5px}
+body .editor-toolbar{padding-top:4px;padding-bottom:4px}
+@media (min-width:761px){:root{--topbar-h:46px}}
+@media (max-width:640px){:root{--topbar-h:74px}body .topbar-actions .icon-btn,.topbar-actions .toggle-pill{min-height:34px;height:34px;font-size:13px}}
