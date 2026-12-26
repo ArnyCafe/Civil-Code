@@ -2970,3 +2970,7 @@ body .editor-top{padding-top:5px;padding-bottom:5px}
 body .editor-toolbar{padding-top:4px;padding-bottom:4px}
 @media (min-width:761px){:root{--topbar-h:46px}}
 @media (max-width:640px){:root{--topbar-h:74px}body .topbar-actions .icon-btn,.topbar-actions .toggle-pill{min-height:34px;height:34px;font-size:13px}}
+
+/* L33 螢光只留一個選項：上排只留開關、色點列隱藏（選色在下排馬克筆） */
+body .hl-mode-pill .dot-row{display:none!important}
+body .article-actions button,body .study-row button,body .article-header button{touch-action:manipulation}
