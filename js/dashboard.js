@@ -143,14 +143,7 @@
   }
   function progressHTML(index, weekly) {
     var u = readLS('sixlaws_userdata_v1'), cfg = dashCfg(), ed = examDates();
-    var stars = Object.keys(u.bookmarks || {}).length;
-    var notes = Object.keys(u.notes || {}).length;
-    var w = weekly || { civilWeek: 0, civilTotal: 0, choiceWeek: 0, choiceTotal: 0 };
-    var html = '<div class="dash-stats">' +
-      '<span>本週民法實例題 <b>' + w.civilWeek + '</b>／' + w.civilTotal + ' 題</span>' +
-      '<span>本週選擇題 <b>' + w.choiceWeek + '</b>／' + w.choiceTotal + ' 題</span>' +
-      '<span>★ <b>' + stars + '</b></span><span>筆記 <b>' + notes + '</b> 條</span></div>' +
-      '<div class="dash-empty">分母：民法實例題為本法典收錄民法申論（實例）題總數；選擇題為本法典收錄一試選擇題總數。本週自週一起算，作答即計入。</div>';
+    var html = '';
     html += '<div class="dash-plan">' +
       '<label>一試 <input type="date" id="dashExam1" value="' + esc(ed.d1) + '"></label>' +
       '<label>二試 <input type="date" id="dashExam2" value="' + esc(ed.d2) + '"></label>' +
