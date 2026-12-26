@@ -170,16 +170,29 @@
     { hash: 'emp_ins_rules', t: '就業保險法施行細則修正', s: '先標尚未施行，元旦後轉正', d: '116.01.01 施行' },
     { hash: 'gender_work', t: '性別平等工作法修正', s: '育兒友善新制配套子法預告中', d: '116.01.01 施行' }
   ];
+  function isOrder(l) {
+    // 命令：有母法(parent)、法規命令類、或名稱為細則/規則/辦法/準則/要點等
+    return !!l.parent || /法規命令/.test(l.category || '') ||
+      /(施行細則|細則|規則|辦法|準則|要點|標準|規程|綱要)$/.test(l.name || '');
+  }
   function amendHTML(index) {
-    var html = NOT_YET.map(function (x) {
+    var html = '<div class="dash-subhead">⏳ 已公布・尚未施行（先看這裡）</div>' + NOT_YET.map(function (x) {
       return row(x.hash, '<b>' + esc(x.t) + '</b>', esc(x.s), x.d);
     }).join('');
-    var laws = ((index && index.laws) || []).filter(function (l) { return l.modifiedDate; })
-      .sort(function (a, b) { return b.modifiedDate.localeCompare(a.modifiedDate); }).slice(0, 12);
-    if (!laws.length) return html + empty('法規索引載入失敗。');
-    return html + '<div class="dash-subhead">最近修正公布</div>' + laws.map(function (l) {
-      return row(l.id, '<b>' + esc(l.name) + '</b>', esc(l.category || ''), rocDate(l.modifiedDate));
-    }).join('');
+    var all = ((index && index.laws) || []).filter(function (l) { return l.modifiedDate; })
+      .sort(function (a, b) { return b.modifiedDate.localeCompare(a.modifiedDate); });
+    if (!all.length) return html + empty('法規索引載入失敗。');
+    function col(title, cls, list) {
+      return '<div class="dash-col"><div class="dash-subhead ' + cls + '">' + title + '</div>' +
+        (list.length ? list.map(function (l) {
+          return row(l.id, '<b>' + esc(l.name) + '</b>', esc(l.category || ''), rocDate(l.modifiedDate));
+        }).join('') : empty('近期無')) + '</div>';
+    }
+    var laws = all.filter(function (l) { return !isOrder(l); }).slice(0, 8);
+    var orders = all.filter(isOrder).slice(0, 8);
+    return html + '<div class="dash-cols">' +
+      col('⚖ 法律修正（立法院三讀・總統公布）', 'dash-law', laws) +
+      col('🏛 命令修正（行政機關依授權發布）', 'dash-order', orders) + '</div>';
   }
 
   /* ---------- 4. 解釋儀表板 ---------- */
@@ -242,11 +255,21 @@
 
   /* ---------- 面板 ---------- */
   var SECTIONS = [
-    { id: 'notes', title: '🗒 近日筆記速覽' },
-    { id: 'progress', title: '📈 讀書進度安排' },
-    { id: 'amend', title: '📜 修法儀表板' },
-    { id: 'interp', title: '📩 解釋儀表板' },
-    { id: 'cases', title: '⚖ 近日重要判決' }
+    { id: 'notes', title: '🗒 近日筆記速覽', wide: false,
+      why: '為何看：筆記是自己累積的理解，考前複習讀的是它，不是重讀教科書。',
+      exam: '考試連結：近日寫下的問題與疑問，就是還沒想通的爭點；未解疑問先清掉，散亂標題漸成中心、中心成核心。點一則回該條補完。' },
+    { id: 'progress', title: '📈 讀書進度安排', wide: false,
+      why: '為何看：進度看得見，才知道今天該讀哪一法、哪一條落後。',
+      exam: '考試連結：一一一一——最後一個月讀懂所有要考法典、最後一週查筆記無疑問、最後一天第三次、最後一小時看結構第四次。設考試日後自動排節點。' },
+    { id: 'amend', title: '📜 修法儀表板', wide: true,
+      why: '為何看：條文會變，背舊法答錯。尤其「已公布未施行」——今天適用的仍是現行條文，新法施行日後才換。',
+      exam: '考試連結：法律修正改變權利義務的要件與效果，是申論與選擇題直接考點，常考新舊法適用與施行日。命令修正位階不同：行政機關依法律授權訂的細節（程序、費率、表單），不得逾越母法；考點在授權明確性、法律保留、逾越授權是否無效。兩者不同格，故分欄看：法律先看，命令看它有沒有母法依據。' },
+    { id: 'interp', title: '📩 解釋儀表板', wide: false,
+      why: '為何看：法條文字抽象，解釋告訴你機關與憲法法庭實際怎麼讀它。',
+      exam: '考試連結：憲釋有拘束力，是憲法題的答案來源；函釋是行政機關見解，不拘束法院，但實務照辦、命題常由此出爭點——寫答案時要分清位階，不能把函釋當法律。' },
+    { id: 'cases', title: '⚖ 近日重要判決', wide: false,
+      why: '為何看：判決是法條活的適用。新聞先指出社會正在吵的爭點，判決給法院的理由與結論。',
+      exam: '考試連結：司法新聞連結判決，讓抽象條文有具體事實——申論舉例、實務見解、爭點意識都從這裡來。注意：新聞標題不等於判決理由，未確定判決還會變；點原文核對後，把要旨筆記回該條法條上。' }
   ];
   var modal = null;
 
@@ -255,12 +278,16 @@
     modal.className = 'modal-backdrop';
     modal.id = 'dashModal';
     modal.innerHTML = '<div class="modal-card dash-card" role="dialog" aria-label="儀表板">' +
-      '<div class="modal-head"><span style="font-weight:700;">儀表板</span>' +
+      '<div class="modal-head"><span style="font-weight:700;">📊 儀表板</span>' +
+      '<span class="dash-head-sub">一眼看：我讀到哪、法變了什麼、法院怎麼判</span>' +
       '<button type="button" class="icon-btn" id="dashClose" aria-label="關閉儀表板">✕</button></div>' +
-      SECTIONS.map(function (s) {
-        return '<section class="dash-sec"><h3>' + s.title + '</h3><div id="dash-' + s.id + '">' +
-          empty('載入中…') + '</div></section>';
-      }).join('') + '</div>';
+      '<div class="dash-kpis" id="dashKpis"></div>' +
+      '<div class="dash-grid">' + SECTIONS.map(function (s) {
+        return '<section class="dash-sec' + (s.wide ? ' dash-wide' : '') + '"><h3>' + s.title + '</h3>' +
+          '<p class="dash-why">' + esc(s.why) + '</p>' +
+          '<p class="dash-exam">🎯 ' + esc(s.exam) + '</p>' +
+          '<div id="dash-' + s.id + '">' + empty('載入中…') + '</div></section>';
+      }).join('') + '</div></div>';
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) {
       if (e.target === modal || e.target.id === 'dashClose') close();
@@ -273,7 +300,28 @@
   }
   function close() { if (modal) modal.classList.remove('open'); }
 
+  function kpisHTML() {
+    var u = readLS('sixlaws_userdata_v1'), my = readLS('sixlaws_my_v1'), cfg = dashCfg();
+    var openQ = Object.keys(my.q || {}).filter(function (k) { return !(my.q[k] || {}).done; }).length;
+    var mastered = Object.keys(u.mastered || {}).length;
+    var left = '—';
+    if (cfg.examDate) {
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      left = Math.round((new Date(cfg.examDate + 'T00:00:00') - today) / 864e5);
+    }
+    function tile(v, label, sub) {
+      return '<div class="dash-kpi"><span class="dash-kpi-v">' + esc(v) + '</span>' +
+        '<span class="dash-kpi-l">' + esc(label) + '</span>' +
+        (sub ? '<span class="dash-kpi-s">' + esc(sub) + '</span>' : '') + '</div>';
+    }
+    return tile(left, '距考試（天）', cfg.examDate ? '一一一一節點見進度卡' : '在進度卡設考試日') +
+      tile(mastered, '熟記條文', '考前讀遍四次的底') +
+      tile(openQ, '未解疑問', openQ ? '先清疑問再進新法' : '疑問已清') +
+      tile(NOT_YET.length, '已公布未施行', '別背錯新舊法') +
+      tile(collectNotes().length, '筆記・問題・畫線', '自己的理解累積');
+  }
   function render() {
+    document.getElementById('dashKpis').innerHTML = kpisHTML();
     document.getElementById('dash-notes').innerHTML = notesHTML();
     Promise.all([loadJSON('./data/index.json'), loadJSON('./data/news.json'),
                  loadJSON('./data/featured.json'), loadJSON('./data/shizi.json')])

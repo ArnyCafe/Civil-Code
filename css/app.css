@@ -3020,11 +3020,30 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
   body:not(.labor-l1) .art-btn{height:26px;min-width:28px}
 }
 
-/* 儀表板 v274 */
-.dash-card { max-width: 860px; }
-.dash-sec { margin: 14px 0 4px; }
-.dash-sec h3 { margin: 0 0 6px; font-size: 15px; }
-.dash-subhead { margin: 10px 0 4px; font-size: 12px; font-weight: 700; opacity: .75; }
+/* 儀表板 v275：KPI 磚＋卡片格線，每卡重要性/考試連結說明，
+   修法分法律/命令兩欄。 */
+.dash-card { max-width: 1080px; width: min(1080px, 96vw); }
+.dash-head-sub { font-size: 12.5px; opacity: .72; margin-right: auto; }
+.dash-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0 4px; }
+.dash-kpi { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+  background: var(--surface-muted, rgba(127,127,127,.06)); display: flex; flex-direction: column; }
+.dash-kpi-v { font-size: 26px; font-weight: 800; line-height: 1.15; color: var(--accent, #2f6f4f); }
+.dash-kpi-l { font-size: 12.5px; font-weight: 700; }
+.dash-kpi-s { font-size: 11.5px; opacity: .7; }
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; align-items: start; }
+.dash-sec { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+  background: var(--surface, transparent); max-height: 62vh; overflow-y: auto; }
+.dash-wide { grid-column: 1 / -1; }
+.dash-sec h3 { margin: 0 0 4px; font-size: 15.5px; position: sticky; top: -10px;
+  background: inherit; padding: 6px 0 4px; z-index: 1; }
+.dash-why { margin: 0 0 3px; font-size: 12.5px; line-height: 1.55; opacity: .88; }
+.dash-exam { margin: 0 0 8px; font-size: 12.5px; line-height: 1.55;
+  border-left: 3px solid var(--accent, #2f6f4f); padding: 3px 8px;
+  background: var(--surface-muted, rgba(127,127,127,.07)); border-radius: 0 8px 8px 0; }
+.dash-subhead { margin: 10px 0 4px; font-size: 12px; font-weight: 700; opacity: .8; }
+.dash-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.dash-law { color: var(--accent, #2f6f4f); opacity: 1; }
+.dash-order { opacity: .75; }
 .dash-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 6px 8px; border: 0; border-bottom: 1px solid var(--border); background: none;
   color: inherit; font: inherit; font-size: 13.5px; line-height: 1.5; cursor: pointer; text-decoration: none; box-sizing: border-box; }
@@ -3042,3 +3061,9 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
 .dash-1111 { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 8px; font-size: 12.5px; opacity: .85; }
 .dash-bar { display: block; height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(127,127,127,.22); overflow: hidden; }
 .dash-bar > span { display: block; height: 100%; background: var(--accent, #2f6f4f); }
+@media (max-width: 760px) {
+  .dash-kpis { grid-template-columns: repeat(3, 1fr); }
+  .dash-grid, .dash-cols { grid-template-columns: 1fr; }
+  .dash-sec { max-height: none; }
+  .dash-head-sub { display: none; }
+}
