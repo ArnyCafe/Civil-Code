@@ -1302,6 +1302,16 @@
       box.id = 'currentLawBasis';
       box.className = 'law-basis';
       box.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-basis-toggle]');
+        if (t) { // L20：沿革展開／收合
+          const hist = box.querySelector('.basis-hist');
+          if (hist) {
+            hist.hidden = !hist.hidden;
+            t.setAttribute('aria-expanded', String(!hist.hidden));
+            t.textContent = t.textContent.replace(hist.hidden ? '收合沿革' : '展開沿革', hist.hidden ? '展開沿革' : '收合沿革').replace(/[▸▾]$/, hist.hidden ? '▸' : '▾');
+          }
+          return;
+        }
         const b = e.target.closest('[data-open-basis]');
         if (b) openLaw(b.dataset.openBasis, b.dataset.art);
       });
@@ -4295,7 +4305,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L19（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L20（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');

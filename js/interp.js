@@ -329,6 +329,16 @@
       return `<details class="ip-item"><summary>${head}${h.d ? `<span class="ip-no">立法院議決 ${esc(h.d)}</span>` : ''}</summary>
         <div class="ip-body">${esc(h.r || '（無內容）').replace(/\n/g, '<br>')}</div></details>`;
     }).join('');
+    if (IS_LABOR) {
+      // L20：沿革預設收合只留一行，點開才顯示理由列（限高捲動，見 notes.css .basis-hist）
+      const hist = b.hist || [];
+      const dates = hist.map((h) => String(h.mod || '').slice(0, 4)).filter(Boolean);
+      const range = dates.length ? `・${dates[0]}${dates.length > 1 ? '–' + dates[dates.length - 1] : ''}` : '';
+      return `<div class="basis-line"><span>母法依據：勞動基準法第 ${esc(b.art)} 條${esc(b.para ? ' ' + b.para : '')}</span>
+        <button class="ip-reg" data-open-basis="labor_std" data-art="${esc(b.art)}">查看勞基法第 ${esc(b.art)} 條 ›</button>
+        ${hist.length ? `<button class="ip-reg basis-toggle" data-basis-toggle aria-expanded="false">展開沿革（${hist.length} 則${range}）▸</button>` : '<span class="ip-no">無沿革資料</span>'}
+        </div>${hist.length ? `<div class="basis-hist" hidden><div class="ip-note">該條沿革之立法院修正理由（依公布日比對）：</div>${rows}</div>` : ''}`;
+    }
     return `<div class="ip-note">母法依據：勞動基準法第 ${esc(b.art)} 條${esc(b.para ? ' ' + b.para : '')}
       <button class="ip-reg" data-open-basis="labor_std" data-art="${esc(b.art)}">查看勞基法第 ${esc(b.art)} 條 ›</button>
       <br>以下為該條沿革之立法院修正理由（依公布日比對）：</div>${rows || '<div class="empty-hint">無沿革資料。</div>'}`;

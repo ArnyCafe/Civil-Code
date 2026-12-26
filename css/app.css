@@ -1783,6 +1783,7 @@ a.xref-link:hover {
   background: var(--bg);
   border: 1px solid var(--border-strong);
 }
+.history-box-content { max-height: 50vh; overflow: auto; }
 .history-box-head {
   display: flex;
   align-items: center;
