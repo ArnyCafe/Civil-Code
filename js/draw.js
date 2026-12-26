@@ -27,6 +27,24 @@
 
   function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
+  // L18×v265 合併：只攔截 Pencil 的 stylus touch（防被瀏覽器當捲動取消落筆），
+  // 手指 touch 完全不攔截、照常上下捲動（v265 手勢分工）；gesturestart 防
+  // 書寫中雙指縮放造成版面跳。modal canvas 重用，dataset 防重複掛 listener。
+  function guardStylusTouch(el) {
+    if (el.dataset.stylusGuard) return;
+    el.dataset.stylusGuard = '1';
+    const guard = (e) => {
+      for (const t of e.changedTouches || []) {
+        if (t.touchType === 'stylus') { e.preventDefault(); return; }
+      }
+    };
+    el.addEventListener('touchstart', guard, { passive: false });
+    el.addEventListener('touchmove', guard, { passive: false });
+    el.addEventListener('gesturestart', (e) => e.preventDefault());
+  }
+  // L18 ink-lock：只在落筆期間鎖閱讀區捲動，抬筆即解鎖（筆劃間手指可捲長條文）
+  function lockInkScroll(on) { document.documentElement.classList.toggle('ink-lock', on); }
+
   function wrapText(ctx, text, maxW) {
     const out = [];
     for (const para of String(text || '').split('\n')) {
@@ -296,9 +314,12 @@
 
     // L15 勞動版畫布定位：backing store 維持 Retina 解析度，但 CSS 顯示尺寸
     // 一律依 stage 實際可視區等比例計算並置中；旋轉／分割畫面改變時重算。
-    let fitRaf = 0;
+    let fitRaf = 0, fitPending = false;
     const fitCanvas = () => {
       if (!modal.classList.contains('open')) return;
+      // L18：書寫中 iOS 工具列收合觸發 visualViewport resize，畫布 refit 會
+      // 在筆下改變尺寸／位置（版面跳）；延到抬筆後再 fit
+      if (cur) { fitPending = true; return; }
       const r = stage.getBoundingClientRect();
       const availW = Math.max(0, r.width - 16);
       const availH = Math.max(0, r.height - 16);
@@ -383,6 +404,7 @@
       activePointerId = e.pointerId;
       activePointerType = e.pointerType || 'mouse';
       if (pendingText) { commitText(); activePointerId = null; activePointerType = null; return; }
+      lockInkScroll(true); // L18：落筆期間鎖捲，抬筆解鎖（手指 touch 已在上方 return，不受影響）
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件無 active pointer */ }
       const [x, y] = toLogical(e);
       const pr = e.pressure || 0.5;
@@ -450,20 +472,25 @@
       if (e && e.pointerType === 'pen') lastPenAt = Date.now();
       activePointerId = null;
       activePointerType = null;
-      if (!cur) return;
+      lockInkScroll(false);
+      if (!cur) { if (fitPending) { fitPending = false; scheduleFit(); } return; }
       if (cur.t !== 'eraser') {
         pushUndo();
         data.strokes.push(cur);
       }
       cur = null;
       redraw();
+      if (fitPending) { fitPending = false; scheduleFit(); } // L18 抬筆後補 fit
     };
 
     canvas.onpointerdown = onDown;
     canvas.onpointermove = onMove;
     canvas.onpointerup = onUp;
     canvas.onpointercancel = onUp;
-    canvas.style.touchAction = 'pan-y'; // 手指上下滑捲動；Pencil 由 stylus touchmove 攔截不捲
+    // 全螢幕編輯器沒有手指捲動需求（stage overflow:hidden、editor-open 鎖頁），
+    // 用 none 防 Pencil 被當捲動取消落筆；條文 overlay 才用 pan-y 保手指捲動。
+    canvas.style.touchAction = 'none';
+    guardStylusTouch(canvas); // L18 選擇性攔截：只攔 stylus touch＋gesturestart
 
     modal.querySelector('#drawTools').onclick = (e) => {
       const b = e.target.closest('[data-tool]'); if (!b) return;
@@ -490,6 +517,7 @@
     document.addEventListener('keydown', keyHandler);
 
     const close = () => {
+      lockInkScroll(false); // 安全解鎖，避免異常關閉後閱讀區被鎖死
       modal.classList.remove('open');
       document.removeEventListener('keydown', keyHandler);
       document.documentElement.classList.remove('editor-open');
@@ -538,7 +566,10 @@
     const r = canvas.getBoundingClientRect();
     const w = Math.max(1, r.width), h = Math.max(1, r.height);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    // L18：尺寸未變不重設 backing store（重設會清空畫面，書寫中每幀閃爍像版面跳）
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -556,6 +587,11 @@
     let activeId = null, activeType = null, lastPenAt = 0;
     const undoStack = []; let redoStack = [];
     body.classList.add('ink-editing');
+    // L18：ink-open 供 app.js resize 錨點還原避讓，CSS 亦據此隱藏常駐 penink-bar
+    // （overlay 編輯期只留 ink-toolbar 一條工具列，不重複）；ink-lock 只在落筆期。
+    const rootEl = document.documentElement;
+    rootEl.dataset.inkOpen = String((Number(rootEl.dataset.inkOpen) || 0) + 1);
+    rootEl.classList.add('ink-open');
     const bar = document.createElement('div');
     bar.className = 'ink-toolbar';
     bar.innerHTML =
@@ -570,7 +606,9 @@
       + '<button class="tb-btn" data-iact="redo" title="重做">↷</button>'
       + '<button class="tb-btn" data-iact="clear" title="清除全部">🗑</button>'
       + '<button class="tb-btn ink-done" data-iact="done">完成</button>';
-    body.parentNode.insertBefore(bar, body);
+    // L18：工具列掛 body＋CSS fixed 底部浮動，不插入版面流推擠條文
+    // （article-card 有 content-visibility，fixed 掛卡內會以卡片為基準跑位）
+    document.body.appendChild(bar);
     const canvas = document.createElement('canvas');
     canvas.className = 'ink-canvas ink-canvas-edit';
     body.appendChild(canvas);
@@ -608,7 +646,7 @@
       if (e.pointerType === 'touch') return; // 手指只捲動，不畫線
       if (e.pointerType === 'pen') lastPenAt = Date.now();
       if (palm(e) || (activeId !== null && e.pointerId !== activeId)) return;
-      e.preventDefault(); activeId = e.pointerId; activeType = e.pointerType || 'mouse';
+      e.preventDefault(); activeId = e.pointerId; activeType = e.pointerType || 'mouse'; lockInkScroll(true);
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       const [x, y, r] = pos(e); const pr = e.pressure || 0.5;
       if (tool === 'eraser') {
@@ -656,19 +694,26 @@
     const up = (e) => {
       if (e && activeId !== null && e.pointerId !== activeId) return;
       if (e && e.pointerType === 'pen') lastPenAt = Date.now();
-      activeId = null; activeType = null;
+      activeId = null; activeType = null; lockInkScroll(false);
       if (!cur) return;
       if (cur.t !== 'eraser') { pushUndo(); strokes.push(cur); }
       cur = null; redraw(); emit();
     };
     canvas.onpointerup = up; canvas.onpointercancel = up;
-    canvas.style.touchAction = 'pan-y'; // 手指捲動，Pencil 寫字
+    canvas.style.touchAction = 'pan-y'; // 手指捲動，Pencil 寫字（不可改 none，否則手指捲不動條文）
+    guardStylusTouch(canvas); // 只攔 stylus touch＋gesturestart，手指 touch 不攔截
     const ro = window.ResizeObserver ? new ResizeObserver(() => redraw()) : null;
     if (ro) ro.observe(body);
     sync(); requestAnimationFrame(redraw);
     return {
       getStrokes: () => JSON.parse(JSON.stringify(strokes)),
-      destroy() { if (ro) ro.disconnect(); bar.remove(); canvas.remove(); body.classList.remove('ink-editing'); }
+      destroy() {
+        if (ro) ro.disconnect(); bar.remove(); canvas.remove(); body.classList.remove('ink-editing');
+        lockInkScroll(false);
+        const n = (Number(rootEl.dataset.inkOpen) || 1) - 1;
+        if (n <= 0) { delete rootEl.dataset.inkOpen; rootEl.classList.remove('ink-open'); }
+        else rootEl.dataset.inkOpen = String(n);
+      }
     };
   }
 
@@ -844,8 +889,11 @@
         document.body.appendChild(cv);
       }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cv.width = Math.round(window.innerWidth * dpr);
-      cv.height = Math.round(window.innerHeight * dpr);
+      // L18 修復延伸：尺寸未變不重設 backing store，避免每幀重配＋閃爍（下方 clearRect 仍清畫面）
+      if (cv.width !== Math.round(window.innerWidth * dpr) || cv.height !== Math.round(window.innerHeight * dpr)) {
+        cv.width = Math.round(window.innerWidth * dpr);
+        cv.height = Math.round(window.innerHeight * dpr);
+      }
       const ctx = cv.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -900,6 +948,7 @@
         stroke: { t: tt, pen: isPen ? pref.tool : undefined, c, w, p: [x, y, e.pressure || 0.5] }
       };
       window.__penCur = cur;
+      lockInkScroll(true); // L18：pen 落筆期間鎖閱讀區捲動，防手掌／第二指捲頁造成筆跡位移
       if (erase) eraseAt(x * rect.width, y); else drawLive();
     }, { capture: true });
     document.addEventListener('pointermove', (e) => {
@@ -920,7 +969,7 @@
     }, { capture: true });
     const finish = (e) => {
       if (!cur || (e && e.pointerId !== cur.id)) return;
-      const done = cur; cur = null; window.__penCur = null;
+      const done = cur; cur = null; window.__penCur = null; lockInkScroll(false);
       const live = document.getElementById('peninkLive');
       if (live) { const ctx = live.getContext('2d'); ctx && ctx.clearRect(0, 0, live.width, live.height); }
       if (done.erase) return;
