@@ -2919,3 +2919,24 @@ body.labor-l1 .chapter-heading{margin:8px 0 3px;padding:2px 8px}
   body.labor-l1 .art-btn{height:32px;min-width:32px}
   body.labor-l1 .study-row .study-chip,body.labor-l1 .study-row .study-chip.has{height:32px}
 }
+
+/* L31 上下兩列縮高（Arny：圖示可縮、字盡量不縮）：頂欄列高與按鈕
+   高度收緊、圖示色點縮小，文字維持 13px；下排 penink-bar 按鈕
+   38→32px、圖示 19→16px、內距收緊，寬度標籤字級不變。 */
+body.labor-l1 .topbar .icon-btn,body.labor-l1 .topbar .toggle-pill{min-height:34px;height:34px;padding-top:0;padding-bottom:0;font-size:13px;touch-action:manipulation}
+body.labor-l1 .topbar summary.toggle-pill{display:inline-flex;align-items:center}
+body.labor-l1 #btnHlMode{height:26px!important;font-size:13px}
+body.labor-l1 .hl-mode-pill{padding-top:1px;padding-bottom:1px}
+body.labor-l1 .hl-mode-pill .color-dot{width:16px;height:16px}
+@media (max-width:640px){body.labor-l1 .hl-mode-pill .color-dot{width:15px;height:15px}body.labor-l1{--topbar-h:78px}body.labor-l1 .topbar-actions .icon-btn,body.labor-l1 .topbar-actions .toggle-pill{min-height:34px;height:34px;font-size:13px}}
+body.labor-l1 .penink-bar{padding:3px 6px;gap:2px;bottom:calc(6px + env(safe-area-inset-bottom))}
+body.labor-l1 .penink-bar button{min-width:32px;height:32px;font-size:16px}
+body.labor-l1 .penink-bar .penink-dot{width:16px;min-width:16px;height:16px}
+body.labor-l1 .penink-bar .penink-width{min-width:30px}
+body.labor-l1 .penink-status{display:none;font-size:12px;white-space:nowrap;padding:0 4px}
+body.labor-l1 .penink-status.show{display:inline}
+body.labor-l1 .ink-toolbar{padding:3px 4px}
+body.labor-l1 .editor-top{padding-top:5px;padding-bottom:5px}
+body.labor-l1 .editor-toolbar{padding-top:4px;padding-bottom:4px}
+body.labor-l1{--topbar-h:46px}
+@media (max-width:640px){body.labor-l1{--topbar-h:74px}}

@@ -1083,6 +1083,15 @@
       const eg = penBar.querySelector('.penink-erasers'); if (eg) eg.style.display = pref.tool === 'eraser' ? 'contents' : 'none';
       penBar.querySelectorAll('[data-pwidth]').forEach((b) => { b.style.display = pref.tool === 'eraser' ? 'none' : ''; });
     };
+    const penStatus = document.createElement('span');
+    penStatus.className = 'penink-status'; penStatus.setAttribute('aria-live', 'polite');
+    penBar.appendChild(penStatus);
+    let penStatusTimer = null;
+    const showPenStatus = (txt) => {
+      penStatus.textContent = txt; penStatus.classList.add('show');
+      clearTimeout(penStatusTimer);
+      penStatusTimer = setTimeout(() => penStatus.classList.remove('show'), 1400);
+    };
     bindTap(penBar, (e) => {
       const pref = loadPenTool();
       const collapse = e.target.closest('[data-pcollapse]');
@@ -1196,6 +1205,7 @@
       const x = (e.clientX - ox) / cw, y = e.clientY - oy;
       cur = {
         anchor, key: penKeyForAnchor(anchor), ox, oy, cw, erase, eraserSize: pref.eraserSize, id: e.pointerId,
+        downAt: Date.now(), downX: e.clientX, downY: e.clientY, tool: pref.tool,
         stroke: { t: tt, pen: isPen ? pref.tool : undefined, c, w, p: [x, y, e.pressure || 0.5] }
       };
       window.__penCur = cur;
@@ -1225,9 +1235,40 @@
       }
       if (!cur.erase && !isFree) drawLiveShape();
     }, { capture: true });
+    let lastPenTap = null; // L31 Pencil 雙點替代手勢
     const finish = (e) => {
       if (!cur || (e && e.pointerId !== cur.id)) return;
       const done = cur; cur = null; window.__penCur = null; lockInkScroll(false);
+      // L31：Safari 網頁收不到 Apple Pencil 雙點／擠壓（系統層
+      // UIPencilInteraction，未開放 DOM/PointerEvent），改以畫布上
+      // Pencil 快速雙點替代：兩次短點（<300ms、位移<10px）間隔
+      // <450ms 且同處 48px 內，切換鋼筆／馬克筆 ↔ 筆擦，
+      // 兩下點跡不存檔（第一下已存者一併移除）。
+      const isTap = e && e.clientX != null && Date.now() - (done.downAt || 0) < 300 &&
+        Math.hypot(e.clientX - done.downX, e.clientY - done.downY) < 10;
+      if (isTap && lastPenTap && Date.now() - lastPenTap.t < 450 &&
+          Math.hypot(e.clientX - lastPenTap.x, e.clientY - lastPenTap.y) < 48 &&
+          lastPenTap.key === done.key) {
+        lastPenTap = null;
+        const store = loadPenInk(); const rec = store[done.key];
+        if (rec && rec.s.length) { rec.s.pop(); if (rec.s.length) store[done.key] = rec; else delete store[done.key]; savePenInk(store); penRenderInto(done.anchor, rec.s); }
+        const pref = loadPenTool();
+        let next;
+        if (pref.tool === 'eraser') {
+          next = localStorage.getItem('sixlaws.penPrevTool') || 'fountain';
+          if (!['fountain', 'hl'].includes(next)) next = 'fountain';
+        } else {
+          try { localStorage.setItem('sixlaws.penPrevTool', pref.tool); } catch (_) {}
+          next = 'eraser';
+        }
+        pref.tool = next;
+        savePenTool(next, next === 'hl' ? pref.hlColor : pref.penColor, pref.width, pref.eraserSize, pref);
+        syncPenBar();
+        showPenStatus(next === 'eraser' ? '雙點：筆擦' : next === 'hl' ? '雙點：螢光筆' : '雙點：鋼筆');
+        return;
+      }
+      if (isTap) lastPenTap = { t: Date.now(), x: e.clientX, y: e.clientY, key: done.key };
+      else lastPenTap = null;
       if (done.erase) return; // 筆擦已即時重繪 anchor canvas
       // 形狀工具（直線／箭頭／底線等）以起訖兩點存
       if (!['pen', 'hl'].includes(done.stroke.t) && done.stroke.p.length > 3) {
@@ -1248,7 +1289,7 @@
     }, { passive:false, capture:true });
     document.addEventListener('touchend', (e) => {
       const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
-      if (t && cur && cur.id === 99001) finish({ pointerId: 99001 });
+      if (t && cur && cur.id === 99001) finish({ pointerId: 99001, clientX: t.clientX, clientY: t.clientY });
     }, { passive:false, capture:true });
     document.addEventListener('pointerup', finish, { capture: true });
     document.addEventListener('pointercancel', finish, { capture: true });
