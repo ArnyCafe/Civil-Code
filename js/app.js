@@ -24,6 +24,21 @@
       : undefined
   });
 
+
+  // L29 上排螢光選色：Pencil 點按三路徑任一啟動（pointerup／stylus touchend／click），
+  // 以落筆序號去重不用時間窗；頂欄橫捲吞 click、pointercancel 時 touchend 備援仍啟動。
+  const penTap = (el, fn) => {
+    if (!el) return;
+    let down=null, touchDown=null, seq=0, acted=-1, lastDownAt=0;
+    const act=(e)=>{ if(acted===seq) return; acted=seq; fn(e); };
+    el.addEventListener('pointerdown',(e)=>{ seq++; lastDownAt=Date.now(); if(e.pointerType==='pen'||e.pointerType==='mouse') down={x:e.clientX,y:e.clientY,id:e.pointerId}; });
+    el.addEventListener('pointerup',(e)=>{ if(!down||e.pointerId!==down.id) return; const d=down; down=null; if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>12) return; act(e); });
+    el.addEventListener('pointercancel',()=>{ down=null; });
+    el.addEventListener('touchstart',(e)=>{ const x=[...(e.changedTouches||[])].find((y)=>y.touchType==='stylus'); if(!x) return; if(Date.now()-lastDownAt>200) seq++; touchDown={x:x.clientX,y:x.clientY,target:e.target}; },{passive:true});
+    el.addEventListener('touchend',(e)=>{ const x=[...(e.changedTouches||[])].find((y)=>y.touchType==='stylus'); if(!x||!touchDown) return; const d=touchDown; touchDown=null; if(Math.hypot(x.clientX-d.x,x.clientY-d.y)>12) return; act({target:d.target,clientX:x.clientX,clientY:x.clientY,pointerType:'pen',preventDefault:()=>{}}); },{passive:true});
+    el.addEventListener('click',act);
+  };
+
   const CATEGORY_ORDER = [
     '憲法及基本法',
     '民法及商事法',
@@ -3808,8 +3823,7 @@
     });
 
     // Highlighter Mode Topbar Controls
-    // L28 筆上功能：Pencil 點按 click 可能被捲動手勢吞掉，pointerup 先啟動、click 去重
-    const penTap = (el, fn) => { let last=0; el.addEventListener('pointerup',(e)=>{ if(e.pointerType==='pen'||e.pointerType==='mouse'){ last=Date.now(); fn(e); } }); el.addEventListener('click',(e)=>{ if(Date.now()-last<700) return; fn(e); }); };
+    // L29 上排螢光：三路徑 penTap（見上方定義），色點常駐顯示可直接選
     penTap($('btnHlMode'), () => {
       app.hlMode = !app.hlMode;
       $('hlModePill').classList.toggle('active', app.hlMode); document.body.classList.toggle('hl-mode', app.hlMode); if(!app.hlMode) window.getSelection()?.removeAllRanges();
@@ -4253,8 +4267,8 @@
     };
     elHlPopover.addEventListener('mousedown', (e) => e.preventDefault());
     elTouchHlBar.addEventListener('mousedown', (e) => e.preventDefault());
-    elHlPopover.addEventListener('click', onColorPick);
-    elTouchHlBar.addEventListener('click', onColorPick);
+    penTap(elHlPopover, onColorPick);
+    penTap(elTouchHlBar, onColorPick);
 
     $('btnHlAndNote').addEventListener('click', () => commitPendingHighlight(app.hlPresetColor, true));
     $('btnTouchHlNote').addEventListener('click', () => commitPendingHighlight(app.hlPresetColor, true));
@@ -4352,7 +4366,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L28（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L29（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');
@@ -5991,9 +6005,7 @@
   function bindNewFeatureEvents() {
     bindDrawerHighlight();
     // Topbar highlighter preset (delegated so dots can be re-rendered)
-    { let lastPreset=0; const presetFn=(e)=>{ const dot=e.target.closest('[data-hl-preset]'); if(!dot) return; app.hlPresetColor=dot.dataset.hlPreset; document.querySelectorAll('[data-hl-preset]').forEach((d)=>d.classList.toggle('selected',d===dot)); if(!app.hlMode){app.hlMode=true;$('hlModePill').classList.add('active');document.body.classList.add('hl-mode');} showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`); };
-      $('hlPresetDots').addEventListener('pointerup',(e)=>{ if(e.pointerType==='pen'||e.pointerType==='mouse'){ lastPreset=Date.now(); presetFn(e); } });
-      $('hlPresetDots').addEventListener('click',(e)=>{ if(Date.now()-lastPreset<700) return; presetFn(e); }); }
+    penTap($('hlPresetDots'), (e)=>{ const dot=e.target.closest('[data-hl-preset]'); if(!dot) return; app.hlPresetColor=dot.dataset.hlPreset; document.querySelectorAll('[data-hl-preset]').forEach((d)=>d.classList.toggle('selected',d===dot)); if(!app.hlMode){app.hlMode=true;$('hlModePill').classList.add('active');document.body.classList.add('hl-mode');} showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`); });
     if (false) $('hlPresetDots').addEventListener('click', (e) => {
       const dot = e.target.closest('[data-hl-preset]');
       if (!dot) return;
