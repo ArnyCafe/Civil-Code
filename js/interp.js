@@ -48,13 +48,12 @@
 
   // 同一函釋在來源中可能重複收錄（不同 id、相同日期字號主旨），顯示時去重
   const dedupCache = new Map();
-  // L13 勞動版函釋誤掛覆寫（呈現層；大六法維持原掛載）：
+  // v271 函釋誤掛覆寫共用（大六法與勞動六法同一套資料，不各修一套）：
   // 工作規則審核要點修正函只掛勞基法第70條（移除第20/30/54條、災保法第84條配合修正掛載）；
   // 身障獎勵「情節重大」函移除勞基法第21條（附件七款之一，改掛獎勵辦法第13條，見 labor-l2）；
   // 僱用安定公告跨檔誤植就業保險法第12條移除。
   const IS_LABOR = window.__EDITION__ === 'labor';
   function laborMisMount(lid, artId, x) {
-    if (!IS_LABOR) return false;
     const s = x.subject || '';
     if (/修正「工作規則審核要點」/.test(s)) return !(lid === 'labor_std' && artId === '70');
     if (/266750/.test(x.no || '')) return !(lid === 'labor_std' && artId === '70'); // L35 原令只掛§70
@@ -67,7 +66,7 @@
   function idsFor(lid, artId) {
     const d = data(lid);
     let raw = (d && d.arts && d.arts[artId]) || [];
-    if (IS_LABOR && d) {
+    if (d) {
       raw = raw.filter((id) => !laborMisMount(lid, artId, d.docs[id] || {}));
       if (lid === 'labor_std' && artId === '70') {
         Object.keys(d.docs).forEach((id) => {
@@ -106,7 +105,7 @@
     return { total: ids.length, obsolete, valid: ids.length - obsolete };
   }
   const SHOW_OBS_KEY = 'sixlaws_ipShowObsolete';
-  function showObsolete() { try { return localStorage.getItem(SHOW_OBS_KEY) !== '0'; } catch (_) { return true; } }
+  function showObsolete() { try { return localStorage.getItem(SHOW_OBS_KEY) === '1'; } catch (_) { return true; } }
 
   // 子法命令反查：data/regs/<母法 id>.json，由 tools/build_regs.py 產生
   const regsCache = {};

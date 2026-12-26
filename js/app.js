@@ -247,11 +247,11 @@
   // L7：民法僱傭節錄（債編第八節 §482–489），只在勞動版呈現，指向民法資料不複製
   const LABOR_EMPLOYMENT = { id: 'civil_employment', count: 8, name: '民法僱傭', short: '僱傭', from: 482, to: 489 };
   const CIVIL_PARTS = [
-    { id: 'civil_zongze', count: 154, name: '民法總則', short: '總則', from: 1, to: 152 },
-    { id: 'civil_zhaibian', count: 672, name: '民法債編', short: '債編', from: 153, to: 756 },
-    { id: 'civil_wuquan', count: 292, name: '民法物權', short: '物權', from: 757, to: 966 },
-    { id: 'civil_qinshu', count: 226, name: '民法親屬', short: '親屬', from: 967, to: 1137 },
-    { id: 'civil_jicheng', count: 95, name: '民法繼承', short: '繼承', from: 1138, to: 1225 },
+    { id: 'civil_zongze', count: 154, name: '民法總則', short: '總則', from: 1, to: 152, modifiedDate: '20210113', note2: '110.01.13公布、112.01.01施行' },
+    { id: 'civil_zhaibian', count: 672, name: '民法債編', short: '債編', from: 153, to: 756, modifiedDate: '20210120', note2: '110.01.20公布（§205）' },
+    { id: 'civil_wuquan', count: 292, name: '民法物權', short: '物權', from: 757, to: 966, modifiedDate: '20120613', note2: '101.06.13公布' },
+    { id: 'civil_qinshu', count: 226, name: '民法親屬', short: '親屬', from: 967, to: 1137, modifiedDate: '20210120', note2: '110.01.20公布（§1030-1）' },
+    { id: 'civil_jicheng', count: 95, name: '民法繼承', short: '繼承', from: 1138, to: 1225, modifiedDate: '20260817', note2: '115.08.17公布、§1223於116.02.17施行' },
   ];
 
   async function init() {
@@ -277,11 +277,16 @@
     } catch (_) {}
 
     app.catalog = indexData.laws || [];
+    // v271 勞基法子法狀態與最低工資法（共用資料，大/勞動版一致）
+    for (const l of app.catalog) {
+      if (/基本工資審議辦法|勞工退休基金監理委員會組織規程/.test(l.name || '') && !/已廢止/.test(l.note || '')) l.note = ((l.note || '') + ' 已廢止').trim();
+      if (l.name === '最低工資法') { l.effectiveDate = l.effectiveDate || '20240101'; l.parent = l.parent || 'labor_std'; }
+    }
     // 民法拆六套（虛擬法規，共用 civil 資料與筆記/判解）
     const civilMeta = app.catalog.find((l) => l.id === 'civil');
     if (civilMeta) {
       const parts = CIVIL_PARTS.map((pt) => ({ ...civilMeta, id: pt.id, name: pt.name,
-        shorts: [pt.name, pt.short], note: `民法第${pt.from}–${pt.to}條`, parent: 'civil', virtual: true, activeCount: pt.count, totalCount: pt.count }));
+        shorts: [pt.name, pt.short], modifiedDate: pt.modifiedDate || civilMeta.modifiedDate, note: `民法第${pt.from}–${pt.to}條${pt.note2 ? '・' + pt.note2 : ''}`, parent: 'civil', virtual: true, activeCount: pt.count, totalCount: pt.count }));
       // 各編施行法排在該編之後；釋字748施行法排在親屬編之後
       const enfAfter = { civil_zongze: 'civil_gen_enf', civil_zhaibian: 'civil_obl_enf',
         civil_wuquan: 'civil_prop_enf', civil_qinshu: 'civil_fam_enf', civil_jicheng: 'civil_succ_enf' };
@@ -1843,6 +1848,9 @@
     }
   }
 
+
+  // v271 沿革日期改公布日（原資料為三讀日）、增訂/刪除動作校正；民法與勞基法共用
+  const HIST_PUB = {'1929-04-20':'民國18.05.23公布（18.10.10施行）','1929-11-05':'民國18.11.22公布（19.05.05施行）','1929-11-19':'民國18.11.30公布（19.05.05施行）','1930-12-03':'民國19.12.26公布（20.05.05施行）','1981-12-22':'民國71.01.04公布（72.01.01施行）','1985-05-21':'民國74.06.03公布','1985-05-24':'民國74.06.03公布','1994-12-29':'民國84.01.16公布','1996-09-06':'民國85.09.25公布','1998-05-28':'民國87.06.17公布','1999-03-30':'民國88.04.21公布','1999-04-02':'民國88.04.21公布（89.05.05施行，§166-1另定）','1999-12-30':'民國89.01.19公布','2000-04-14':'民國89.04.26公布','2002-06-04':'民國91.06.26公布','2007-03-05':'民國96.03.28公布（公布後六個月施行）','2007-05-04':'民國96.05.23公布','2007-12-14':'民國97.01.02公布','2007-12-19':'民國97.01.09公布','2007-12-21':'民國97.01.09公布','2008-05-02':'民國97.05.23公布','2009-01-12':'民國98.01.23公布（公布後六個月施行）','2009-04-14':'民國98.04.29公布','2009-05-22':'民國98.06.10公布','2009-12-15':'民國98.12.30公布','2010-01-05':'民國99.02.03公布（公布後六個月施行）','2010-01-07':'民國99.01.27公布','2010-04-30':'民國99.05.19公布','2010-05-07':'民國99.05.26公布','2012-05-29':'民國101.06.13公布（公布後六個月施行）','2012-12-07':'民國101.12.26公布','2013-11-22':'民國102.12.11公布','2014-01-10':'民國103.01.29公布','2014-12-30':'民國104.01.14公布','2015-05-26':'民國104.06.10公布','2019-04-09':'民國108.04.24公布','2019-05-24':'民國108.06.19公布','2020-12-25':'民國110.01.13公布（112.01.01施行）','2020-12-29':'民國110.01.20公布（公布後六個月施行）','2020-12-30':'民國110.01.20公布','2026-07-28':'民國115.08.17公布（116.02.17施行）','1984-07-19':'民國73.07.30公布','1996-12-06':'民國85.12.27公布','1998-05-01':'民國87.05.13公布','2000-06-16':'民國89.06.28公布','2000-06-30':'民國89.07.19公布','2002-05-21':'民國91.06.12公布','2002-12-10':'民國91.12.25公布','2008-04-25':'民國97.05.14公布','2009-03-31':'民國98.04.22公布','2011-06-13':'民國100.06.29公布','2013-11-26':'民國102.12.11公布','2015-01-20':'民國104.02.04公布','2015-05-15':'民國104.06.03公布（105.01.01施行）','2015-06-15':'民國104.07.01公布','2015-11-27':'民國104.12.16公布','2016-11-01':'民國105.11.16公布','2016-12-06':'民國105.12.21公布（§37第1項、§38自106.01.01施行）','2017-12-08':'民國106.12.27公布','2018-01-10':'民國107.01.31公布（107.03.01施行）','2018-11-06':'民國107.11.21公布','2019-04-26':'民國108.05.15公布','2020-05-22':'民國109.06.10公布','2024-07-15':'民國113.07.31公布'};
   function formatHistoryHTML(entries, currentText) {
     if (!entries || !entries.length) {
       return '<div style="font-size:13px;color:var(--text-muted);">此條文尚無立法院歷史沿革紀錄。</div>';
@@ -1862,7 +1870,8 @@
           ${e.r ? `<details class="hist-old-reason"><summary>舊法當時之立法／修正理由</summary><div class="hist-reason">${Engine.escapeHTML(e.r)}</div></details>` : ''}
         </div>`;
       }
-      const isEnact = e.a === '制定';
+      const act = (e.c || '').trim() === '（刪除）' ? '刪除' : (idx === entries.length - 1 && e.a === '修正' ? '增訂' : e.a);
+      const isEnact = act === '制定';
       const badgeCls = isEnact ? 'act-enact' : 'act-amend';
       const reasonTitle = isEnact ? '立法理由' : '修正理由';
       const isLatest = idx === 0;
@@ -1889,8 +1898,8 @@
       return `
         <div class="hist-entry">
           <div class="hist-meta">
-            <span class="hist-badge ${badgeCls}">${Engine.escapeHTML(e.a)}</span>
-            <span>${Engine.escapeHTML(e.d || '')}</span>
+            <span class="hist-badge ${badgeCls}">${Engine.escapeHTML(act)}</span>
+            <span>${Engine.escapeHTML(HIST_PUB[e.d] || e.d || '')}</span>
             ${isLatest ? '<span style="font-size:11.5px;color:var(--text-muted);">（最新沿革）</span>' : '<span style="font-size:11.5px;color:var(--danger);">（修正前舊法）</span>'}
           </div>
           ${e.r ? `<div class="hist-subhead">${reasonTitle}</div><div class="hist-reason">${Engine.escapeHTML(e.r)}</div>` : '<div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">（立法院系統未收錄該次文字理由）</div>'}

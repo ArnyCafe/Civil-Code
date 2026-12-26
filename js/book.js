@@ -55,6 +55,10 @@
       }
     }
     if (lawId === 'civil' && !stars) stars = (await load('./data/book/stars.json', '__BOOK_STARS__')) || { cases: {}, arts: {} };
+    // v271 不存在條號鍵併入正確條（共用）
+    for (const [bad, good] of [['1211','12'],['487-11','487-1']]) {
+      if (d[bad]) { const cur = d[good] || (d[good] = {}); cur.fk = (cur.fk || []).concat(d[bad].fk || []); cur.notes = (cur.notes || []).concat(d[bad].notes || []); delete d[bad]; }
+    }
     cache.set(lawId, d);
     return d;
   }

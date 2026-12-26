@@ -94,7 +94,8 @@
     const sorted = list.slice().sort((a, b) => (b[0].startsWith(curLaw + ':') ? 1 : 0) - (a[0].startsWith(curLaw + ':') ? 1 : 0));
     return `<div class="exam-need"><span class="exam-need-h">解題法條</span>${sorted.map(([k, f]) => {
       const [l, a] = k.split(':');
-      return `<button class="exam-ref need-${f}" data-exam-ref="${esc(k)}" title="${esc(FLAG[f][1])}・點選展開條文">${esc(lawName(l))} §${esc(a)}<span class="need-flag">${FLAG[f][0]}</span></button>`;
+      const del = l === 'civil' && ['981','990','833','1030'].includes(a) ? '（修正前）' : '';
+      return `<button class="exam-ref need-${f}" data-exam-ref="${esc(k)}" title="${esc(FLAG[f][1])}・點選展開條文">${esc(lawName(l))} §${esc(a)}${del}<span class="need-flag">${FLAG[f][0]}</span></button>`;
     }).join('')}</div>`;
   }
 
