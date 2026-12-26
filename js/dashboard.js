@@ -138,8 +138,18 @@
       if (civilEssay[k] && (m.answer || '').trim()) civilWeek++;
       if (testOf[pid] === 1 && m.pick) choiceWeek++;
     });
-    return { civilWeek: civilWeek, civilTotal: Object.keys(civilEssay).length,
-             choiceWeek: choiceWeek, choiceTotal: choiceTotal };
+    // 分子：法典依考生寫過的作答代填；考生自填則以自填為準（只限本週，跨週重置）
+    var ov = dashCfg().weekOverride || {};
+    var wk = new Date(ws);
+    var wkStr = wk.getFullYear() + '-' + ('0' + (wk.getMonth() + 1)).slice(-2) + '-' + ('0' + wk.getDate()).slice(-2);
+    var civilSelf = ov.week === wkStr && ov.civil !== '' && ov.civil != null ? parseInt(ov.civil, 10) : null;
+    var choiceSelf = ov.week === wkStr && ov.choice !== '' && ov.choice != null ? parseInt(ov.choice, 10) : null;
+    return { civilWeek: civilSelf != null && !isNaN(civilSelf) ? civilSelf : civilWeek,
+             civilAuto: civilWeek, civilSelf: civilSelf,
+             civilTotal: Object.keys(civilEssay).length,
+             choiceWeek: choiceSelf != null && !isNaN(choiceSelf) ? choiceSelf : choiceWeek,
+             choiceAuto: choiceWeek, choiceSelf: choiceSelf,
+             choiceTotal: choiceTotal, weekStr: wkStr };
   }
   function progressHTML(index, weekly) {
     var u = readLS('sixlaws_userdata_v1'), cfg = dashCfg(), ed = examDates();
@@ -148,6 +158,11 @@
       '<label>一試 <input type="date" id="dashExam1" value="' + esc(ed.d1) + '"></label>' +
       '<label>二試 <input type="date" id="dashExam2" value="' + esc(ed.d2) + '"></label>' +
       '<label>每日目標 <input type="number" id="dashDaily" min="1" max="999" value="' + esc(cfg.daily || 30) + '"> 條</label></div>';
+    var w = weekly || {};
+    html += '<div class="dash-plan">' +
+      '<label>本週民法實例題分子 <input type="number" id="dashCivilWeek" min="0" placeholder="法典代填 ' + (w.civilAuto || 0) + '" value="' + esc(w.civilSelf != null ? w.civilSelf : '') + '">／' + (w.civilTotal || '…') + ' 題</label>' +
+      '<label>本週選擇題分子 <input type="number" id="dashChoiceWeek" min="0" placeholder="法典代填 ' + (w.choiceAuto || 0) + '" value="' + esc(w.choiceSelf != null ? w.choiceSelf : '') + '">／' + (w.choiceTotal || '…') + ' 題</label></div>' +
+      '<div class="dash-empty">分子由法典依你寫過的作答代填；也可自填覆蓋，清空即恢復代填。分母：民法實例題總數、一試選擇題總數（本法典收錄）。</div>';
     var left1 = daysLeft(ed.d1), left2 = daysLeft(ed.d2);
     html += '<div class="dash-phase">距離一試 <b>' + left1 + '</b> 天・距離二試 <b>' + left2 + '</b> 天' +
       (ed.custom ? '（自填日期）' : '（116年預定：8/7、10/24，以考選部公告為準，可自填）') + '</div>';
@@ -418,18 +433,21 @@
         document.getElementById('dash-cases').innerHTML = casesHTML(news, featured);
         function bindCfg() {
           var e1 = document.getElementById('dashExam1'), e2 = document.getElementById('dashExam2'),
-              dailyEl = document.getElementById('dashDaily');
+              dailyEl = document.getElementById('dashDaily'),
+              civilEl = document.getElementById('dashCivilWeek'),
+              choiceEl = document.getElementById('dashChoiceWeek');
           function onCfg() {
             var cfg = dashCfg();
             cfg.exam1Date = e1.value; cfg.exam2Date = e2.value; cfg.daily = dailyEl.value;
+            cfg.weekOverride = { week: weekly.weekStr,
+              civil: civilEl ? civilEl.value : '', choice: choiceEl ? choiceEl.value : '' };
             saveCfg(cfg);
+            weekly = weeklyCounts(r[4], r[5]);
             document.getElementById('dashKpis').innerHTML = kpisHTML(weekly);
             document.getElementById('dash-progress').innerHTML = progressHTML(index, weekly);
             bindCfg();
           }
-          if (e1) e1.onchange = onCfg;
-          if (e2) e2.onchange = onCfg;
-          if (dailyEl) dailyEl.onchange = onCfg;
+          [e1, e2, dailyEl, civilEl, choiceEl].forEach(function (el) { if (el) el.onchange = onCfg; });
         }
         bindCfg();
       });
