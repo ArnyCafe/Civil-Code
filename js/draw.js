@@ -8,8 +8,11 @@
   // L15 勞動版：明確計算 canvas CSS 顯示尺寸，避免 iPad Safari 以 backing
   // store 的固有尺寸撐爆 flex stage，造成畫布偏移／被裁切。
   const IS_LABOR = window.__EDITION__ === 'labor';
-  const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#e65100', '#7e57c2'];
-  const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495', '#6ec6ff'];
+  // L25 Arny 定案：手寫筆顏色刪紅、紫、橘、藍（含淺藍）、灰，
+  // 留黑、綠與螢光黃、粉紅、淺綠。既有筆跡顏色不變（只改色盤）。
+  // 小法典螢光五色語意（橙定義等）是畫線系統，不在此列、未動。
+  const INKS = ['#1f2328', '#2e7d32']; // 黑、綠
+  const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495']; // 黃、粉紅、淺綠
   const PEN_TYPES = ['fountain']; // 筆型只留鋼筆（＋螢光筆）
   // L24：三條工具列共用筆寬檔位（CSS px 基準）；舊檔位 overlay 2/3.5/6、
   // modal 2/4/9、常駐列無入口且預設 3 過粗，條文旁註需要更細的筆。
@@ -874,6 +877,8 @@
       if (!raw.wv && raw.width === 3) t.width = DEFAULT_PEN_WIDTH;
       t.width = PEN_WIDTHS.reduce((a, b) => Math.abs(b - t.width) < Math.abs(a - t.width) ? b : a, PEN_WIDTHS[0]);
       t.eraserSize = ERASER_SIZES.reduce((a, b) => Math.abs(b - t.eraserSize) < Math.abs(a - t.eraserSize) ? b : a, ERASER_SIZES[0]);
+      // L25：舊偏好若為已刪顏色（紅紫橘藍灰），遷移到預設保留色
+      if (![...INKS, ...HL_INKS].includes(t.color)) t.color = t.tool === 'hl' ? HL_INKS[0] : INKS[0];
       return t;
     } catch (_) { return { tool: 'fountain', color: INKS[0], width: DEFAULT_PEN_WIDTH, eraserSize: DEFAULT_ERASER_SIZE }; }
   }
