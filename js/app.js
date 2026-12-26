@@ -97,7 +97,9 @@
 
     // Highlighter State
     hlMode: false,
-    hlPresetColor: 'yellow',
+    // L31 上下螢光分開：頂欄選字螢光色獨立儲存（sixlaws.hlPresetColor），
+    // 與下排手寫馬克筆色（draw.js sixlaws_pentool_v1.hlColor）互不連動
+    hlPresetColor: (() => { try { const c = localStorage.getItem('sixlaws.hlPresetColor'); return c && Palette.has(c) ? c : 'yellow'; } catch (_) { return 'yellow'; } })(),
     pendingSel: null,       // { lawId, artId, start, end, text }
     editingHl: null,        // { lawId, artId, hlId } for floating popover
     memoEditingHl: null,    // { lawId, artId, hlId } for #hlMemoModal
@@ -3827,7 +3829,7 @@
     penTap($('btnHlMode'), () => {
       app.hlMode = !app.hlMode;
       $('hlModePill').classList.toggle('active', app.hlMode); document.body.classList.toggle('hl-mode', app.hlMode); if(!app.hlMode) window.getSelection()?.removeAllRanges();
-      showToast(app.hlMode ? `螢光筆模式已開啟（選字即畫${COLOR_META[app.hlPresetColor].name}色）` : '已關閉自動螢光筆模式');
+      showToast(app.hlMode ? `選字螢光筆已開啟（選字即畫${COLOR_META[app.hlPresetColor].name}色，與手寫馬克筆分開）` : '已關閉選字螢光筆模式');
     });
 
 
@@ -4366,7 +4368,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L30（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L31（2026-12-26）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');
@@ -6002,10 +6004,72 @@
     new MutationObserver(() => applyDrawerHls()).observe(elDrawerBody, { childList: true });
   }
 
+
+  // L31 筆上功能：頂欄所有功能鈕（查詢／顯示／條文／RSS／背誦／朗讀／Aa／
+  // 使用說明／條文側欄等）原本只靠 click，iPad Safari Pencil 點按在橫捲
+  // topbar-actions 內被當捲動手勢吞掉（pointercancel、click 不產生），
+  // 手指點正常、筆點整排失效。改全域委派三路徑啟動：pen pointerup、
+  // stylus touchend（pointercancel 後備援）、click；啟動後抑制同鈕隨後
+  // 真 click 防雙觸發（逐鈕去重不用全域時間窗，連點不同鈕不被擋）。
+  // hlModePill 已有 penTap 專屬處理，排除避免雙切換。
+  function bindTopbarPenTap() {
+    const bar = document.querySelector('header.topbar');
+    if (!bar || bar.dataset.penTapBound) return;
+    bar.dataset.penTapBound = '1';
+    let down = null, touchDown = null;
+    const suppress = new WeakMap();
+    const targetOf = (t) => {
+      if (!t || t.nodeType !== 1 || t.closest('#hlModePill')) return null;
+      return t.closest('button,summary,a[href]');
+    };
+    const fire = (el) => {
+      if (!el) return;
+      suppress.set(el, Date.now() + 800);
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+      ev.__penSynth = true;
+      el.dispatchEvent(ev);
+    };
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'pen') return;
+      const el = targetOf(e.target);
+      down = el ? { el, x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+    });
+    bar.addEventListener('pointerup', (e) => {
+      if (!down || e.pointerId !== down.id) return;
+      const d = down; down = null;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+      fire(d.el);
+    });
+    bar.addEventListener('pointercancel', () => { down = null; }); // touchend 備援仍啟動
+    bar.addEventListener('touchstart', (e) => {
+      const t = [...(e.changedTouches || [])].find((x) => x.touchType === 'stylus');
+      if (!t) return;
+      const el = targetOf(e.target);
+      touchDown = el ? { el, x: t.clientX, y: t.clientY } : null;
+    }, { passive: true });
+    bar.addEventListener('touchend', (e) => {
+      const t = [...(e.changedTouches || [])].find((x) => x.touchType === 'stylus');
+      if (!t || !touchDown) return;
+      const d = touchDown; touchDown = null;
+      if (Math.hypot(t.clientX - d.x, t.clientY - d.y) > 12) return;
+      if ((suppress.get(d.el) || 0) > Date.now()) return; // pointerup 已啟動
+      fire(d.el);
+    }, { passive: true });
+    bar.addEventListener('click', (e) => {
+      const el = targetOf(e.target);
+      if (!el) return;
+      const until = suppress.get(el) || 0;
+      if (until > Date.now() && !e.__penSynth) {
+        // 合成 click 本身在 fire() 內同步觸發、時間窗已設：用旗標區分
+        e.preventDefault(); e.stopPropagation();
+      }
+    }, true);
+  }
   function bindNewFeatureEvents() {
+    bindTopbarPenTap();
     bindDrawerHighlight();
     // Topbar highlighter preset (delegated so dots can be re-rendered)
-    penTap($('hlPresetDots'), (e)=>{ const dot=e.target.closest('[data-hl-preset]'); if(!dot) return; app.hlPresetColor=dot.dataset.hlPreset; document.querySelectorAll('[data-hl-preset]').forEach((d)=>d.classList.toggle('selected',d===dot)); if(!app.hlMode){app.hlMode=true;$('hlModePill').classList.add('active');document.body.classList.add('hl-mode');} showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`); });
+    penTap($('hlPresetDots'), (e)=>{ const dot=e.target.closest('[data-hl-preset]'); if(!dot) return; app.hlPresetColor=dot.dataset.hlPreset; try{localStorage.setItem('sixlaws.hlPresetColor',app.hlPresetColor);}catch(_){} document.querySelectorAll('[data-hl-preset]').forEach((d)=>d.classList.toggle('selected',d===dot)); if(!app.hlMode){app.hlMode=true;$('hlModePill').classList.add('active');document.body.classList.add('hl-mode');} showToast(`選字螢光筆：${COLOR_META[app.hlPresetColor].name}（與下排手寫馬克筆分開）`); });
     if (false) $('hlPresetDots').addEventListener('click', (e) => {
       const dot = e.target.closest('[data-hl-preset]');
       if (!dot) return;
