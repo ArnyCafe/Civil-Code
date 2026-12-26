@@ -21,7 +21,6 @@
 
 /* ---------- 條文下方：判解 / 大法庭 / 問題意識 ---------- */
 .study-row { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 9px; }
-.hide-study-chips .study-row { display: none; }
 .study-chip {
   display: inline-flex; align-items: center; gap: 4px;
   height: 26px; padding: 0 10px; border-radius: 13px;
@@ -141,7 +140,10 @@
 .insert-menu button:hover { background: var(--accent-light); color: var(--accent); }
 
 /* ---------- 全螢幕編輯器（手繪圖／心智圖） ---------- */
-.editor-open, .editor-open body { overflow: hidden; }
+.editor-open, .editor-open body { overflow: hidden; overscroll-behavior: none; }
+.editor-modal { overscroll-behavior: none; }
+.editor-stage { touch-action: none; }
+.editor-toolbar { overscroll-behavior: contain; touch-action: pan-x; }
 .editor-modal { position: fixed; inset: 0; z-index: 200; display: none; background: rgba(15, 20, 30, 0.55); }
 .editor-modal.open { display: flex; }
 .editor-shell {
@@ -154,8 +156,8 @@
 .editor-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .editor-title { flex: 1; min-width: 160px; }
 .editor-top-actions { display: flex; gap: 6px; }
-.editor-toolbar { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg); align-items: center; }
-.tb-group { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.editor-toolbar { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg); align-items: center; }
+.tb-group { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; flex: 0 0 auto; }
 .tb-btn { min-width: 36px; height: 36px; padding: 0 8px; border-radius: 8px; font-size: 15px; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 3px; background: var(--surface); border: 1px solid var(--border); }
 .tb-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .tb-lbl { font-size: 11.5px; }
@@ -393,3 +395,41 @@
 .bk-refcase{display:inline-block;margin:0 4px;padding:0 5px;font-size:10.5px;font-weight:700;border:1px solid #b45309;border-radius:3px;color:#b45309;background:#fef3c7;vertical-align:1px;white-space:nowrap}
 .bk-cause{margin-left:6px;font-size:12px;opacity:.75}
 .bk-refcase-hc{border-color:#0f766e;color:#0f766e;background:#ccfbf1}
+
+/* 條文透明手寫層 */
+.article-body.has-ink { position: relative; padding-bottom: 84px; }
+.ink-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* v265 手勢分工：pan-y 保手指上下捲動條文，Pencil 靠 stylus touch 攔截落筆；不可改 none */
+.ink-canvas-edit { pointer-events: auto; cursor: crosshair; touch-action: pan-y; }
+.article-body.ink-editing { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 6px; }
+/* L18 手寫版面不跳：工具列固定底部浮動，不插入版面流推擠條文；
+   ink-lock 只在落筆期間鎖定閱讀區捲動，抬筆解鎖、筆劃間手指可捲 */
+.ink-toolbar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + var(--safe-bottom, 0px)); z-index: 320; display: flex; flex-wrap: nowrap; overflow-x: auto; align-items: center; gap: 4px; padding: 6px 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; scrollbar-width: thin; box-shadow: var(--shadow-lg, 0 8px 28px rgba(0,0,0,.22)); overscroll-behavior: contain; touch-action: pan-x; }
+.ink-lock, .ink-lock body { overscroll-behavior: none; }
+.ink-lock .reading-scroll { overflow: hidden !important; overscroll-behavior: none; scroll-behavior: auto !important; }
+.ink-toolbar .tb-btn, .ink-toolbar .ink-dot { flex: 0 0 auto; }
+.ink-sep { flex: 0 0 auto; width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+.ink-done { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; padding: 0 14px; }
+@media print { .ink-toolbar { display: none; } }
+
+/* 全域 Pencil 直接手寫：筆跡覆蓋文字，手指捲動不受影響 */
+.penink-anchor { position: relative; }
+.penink-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.penink-live { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 999; }
+
+.penink-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 16px); overflow-x: auto; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 18px rgba(0,0,0,.18); scrollbar-width: none; }
+.penink-bar::-webkit-scrollbar { display: none; }
+.penink-bar button { flex: 0 0 auto; min-width: 38px; height: 38px; border: 1px solid transparent; border-radius: 999px; background: transparent; font-size: 19px; cursor: pointer; }
+.penink-bar button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.penink-bar .penink-dot { width: 26px; min-width: 26px; height: 26px; border: 2px solid rgba(127,127,127,.45); padding: 0; }
+.penink-bar .penink-dot.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.penink-sep { flex: 0 0 auto; width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
+.penink-bar.collapsed > *:not([data-pcollapse]) { display: none; }
+@media print { .penink-bar { display: none; } }
+/* 工具列不重複：ink-toolbar 是條文 overlay 編輯期專用、penink-bar 是全域常駐，
+   兩者同在底部會重疊；編輯期（ink-open）隱藏 penink-bar，離開即恢復（含收合狀態）。
+   全螢幕編輯器開啟時同理只留 editor-toolbar。 */
+.ink-open .penink-bar, .editor-open .penink-bar, .editor-open .ink-toolbar { display: none; }
+
+/* 手勢分工：手只上下滑動，螢光筆模式才選字 */
+@media (pointer:coarse){ body:not(.hl-mode) .article-body, body:not(.hl-mode) .ruling-body{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } /* 不設touch-action:pan-y，否則Pencil被當捲動取消不落筆 */ body.hl-mode .article-body{ -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; } }

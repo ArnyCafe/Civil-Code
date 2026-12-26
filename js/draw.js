@@ -5,31 +5,45 @@
 (function (global) {
   const W = 1200;
   const H = 800;
-  // L12 勞動版：Retina backing store、增量繪製、草稿自動暫存；大六法維持原行為。
-  // L15 勞動版：明確計算 canvas CSS 顯示尺寸，避免 iPad Safari 以 2400×1600
-  // backing store 的固有尺寸撐爆 flex stage，造成畫布偏移／被裁切。
+  // L15 勞動版：明確計算 canvas CSS 顯示尺寸，避免 iPad Safari 以 backing
+  // store 的固有尺寸撐爆 flex stage，造成畫布偏移／被裁切。
   const IS_LABOR = window.__EDITION__ === 'labor';
-  const canvasScale = () => IS_LABOR ? Math.min(2, window.devicePixelRatio || 1) : 1;
-  function setupCanvas(canvas) {
-    const sc = canvasScale();
-    if (canvas.width !== W * sc || canvas.height !== H * sc) { canvas.width = W * sc; canvas.height = H * sc; }
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(sc, 0, 0, sc, 0, 0);
-    return ctx;
-  }
-  const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#7e57c2', '#e65100', '#00897b', '#6b7280'];
+  const INKS = ['#1f2328', '#1e4fd8', '#d32f2f', '#2e7d32', '#e65100', '#7e57c2'];
+  const HL_INKS = ['#ffd400', '#ff8fb2', '#7be495', '#6ec6ff'];
+  const PEN_TYPES = ['fountain']; // 筆型只留鋼筆（＋螢光筆）
   const TOOLS = [
-    ['pen', '✒️', '原子筆'],
+    ['fountain', '🖋', '鋼筆'],
     ['hl', '🖍', '螢光筆'],
     ['line', '╱', '直線'],
     ['arrow', '➜', '箭頭'],
-    ['rect', '▭', '方框'],
-    ['ellipse', '◯', '圓圈'],
+    ['underline', 'U̲', '底線'],
+    ['wavy', '∿', '波浪線'],
+    ['bracket', '⎡', '括號'],
+    ['star', '★', '星號'],
+    ['question', '？', '問號'],
     ['text', 'T', '文字'],
     ['eraser', '🧽', '橡皮擦']
   ];
 
   function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  // L18×v265 合併：只攔截 Pencil 的 stylus touch（防被瀏覽器當捲動取消落筆），
+  // 手指 touch 完全不攔截、照常上下捲動（v265 手勢分工）；gesturestart 防
+  // 書寫中雙指縮放造成版面跳。modal canvas 重用，dataset 防重複掛 listener。
+  function guardStylusTouch(el) {
+    if (el.dataset.stylusGuard) return;
+    el.dataset.stylusGuard = '1';
+    const guard = (e) => {
+      for (const t of e.changedTouches || []) {
+        if (t.touchType === 'stylus') { e.preventDefault(); return; }
+      }
+    };
+    el.addEventListener('touchstart', guard, { passive: false });
+    el.addEventListener('touchmove', guard, { passive: false });
+    el.addEventListener('gesturestart', (e) => e.preventDefault());
+  }
+  // L18 ink-lock：只在落筆期間鎖閱讀區捲動，抬筆即解鎖（筆劃間手指可捲長條文）
+  function lockInkScroll(on) { document.documentElement.classList.toggle('ink-lock', on); }
 
   function wrapText(ctx, text, maxW) {
     const out = [];
@@ -85,21 +99,17 @@
       }
     } else if (bg === 'article' && data.bgText) {
       ctx.fillStyle = '#3a3f47';
-      ctx.font = '30px "Noto Sans TC","PingFang TC","Hiragino Sans","Microsoft JhengHei","Arial Unicode MS",sans-serif';
-      // L12 勞動版：①② 等圈號字在部分字型缺字，底圖改寫 (1)(2) 保證顯示。
-      const bgText = IS_LABOR ? String(data.bgText).replace(/[①-⑳]/g, (ch) => '(' + (ch.codePointAt(0) - 0x2460 + 1) + ')') : data.bgText;
-      const lines = wrapText(ctx, bgText, W - 120);
-      let y = 70, shown = 0;
-      for (const l of lines) {
-        if (IS_LABOR && lines.length > 12 && y > H - 76) break;
-        ctx.fillText(l, 60, y); y += 56; shown++;
-        if (!IS_LABOR && y > H - 20) break;
+      // 條文全文放得下：字級自動縮小（30→最低 13px），不再截斷
+      let fs = 30, lines = [];
+      while (fs >= 13) {
+        ctx.font = `${fs}px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+        lines = wrapText(ctx, data.bgText, W - 120);
+        if (70 + lines.length * fs * 1.85 <= H - 16) break;
+        fs -= 1;
       }
-      if (IS_LABOR && shown < lines.length) {
-        ctx.fillStyle = '#b42318';
-        ctx.font = '700 26px "Noto Sans TC","PingFang TC",sans-serif';
-        ctx.fillText('（條文過長，以下未顯示：共 ' + lines.length + ' 行，底圖顯示前 ' + shown + ' 行）', 60, H - 28);
-      }
+      ctx.font = `${fs}px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+      let y = 40 + fs;
+      for (const l of lines) { ctx.fillText(l, 60, y); y += fs * 1.85; }
     }
     ctx.restore();
   }
@@ -111,6 +121,8 @@
     ctx.strokeStyle = s.c;
     ctx.fillStyle = s.c;
     if (s.t === 'hl') { ctx.globalAlpha = 0.35; ctx.lineCap = 'butt'; }
+    if (s.t === 'pen' && s.pen === 'marker') { ctx.globalAlpha = 0.5; ctx.lineCap = 'butt'; }
+    if (s.t === 'pen' && s.pen === 'pencil') ctx.globalAlpha = 0.65;
     const p = s.p || [];
     if (s.t === 'pen' || s.t === 'hl') {
       if (p.length === 3) {
@@ -123,7 +135,10 @@
       } else {
         for (let i = 3; i < p.length; i += 3) {
           const pr = (p[i + 2] || 0.5);
-          ctx.lineWidth = Math.max(0.6, s.w * (0.35 + pr * 1.1));
+          ctx.lineWidth = s.pen === 'ball' ? s.w * 0.8
+            : s.pen === 'marker' ? s.w * 2.4
+            : s.pen === 'pencil' ? Math.max(0.5, s.w * 0.55 * (0.6 + pr * 0.7))
+            : Math.max(0.6, s.w * (0.25 + pr * 1.5)); // 鋼筆：壓力粗細明顯
           ctx.beginPath();
           ctx.moveTo(p[i - 3], p[i - 2]);
           ctx.lineTo(p[i], p[i + 1]);
@@ -150,6 +165,20 @@
       ctx.beginPath();
       ctx.ellipse((p[0] + p[3]) / 2, (p[1] + p[4]) / 2, Math.abs(p[3] - p[0]) / 2 || 1, Math.abs(p[4] - p[1]) / 2 || 1, 0, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (s.t === 'underline' || s.t === 'wavy') {
+      ctx.lineWidth = s.w;
+      const x0=p[0],x1=p[3],y=(p[1]+p[4])/2;
+      ctx.beginPath();
+      if(s.t==='underline'){ctx.moveTo(x0,y);ctx.lineTo(x1,y);}
+      else{const n=Math.max(4,Math.round(Math.abs(x1-x0)/18));for(let i=0;i<=n*8;i++){const x=x0+(x1-x0)*i/(n*8);const yy=y+Math.sin(i/(n*8)*n*Math.PI*2)*5;i?ctx.lineTo(x,yy):ctx.moveTo(x,yy);}}
+      ctx.stroke();
+    } else if (s.t === 'bracket') {
+      ctx.lineWidth=s.w;const x=p[0],y0=Math.min(p[1],p[4]),y1=Math.max(p[1],p[4]),d=(p[3]>=p[0]?1:-1)*18;
+      ctx.beginPath();ctx.moveTo(x+d,y0);ctx.lineTo(x,y0);ctx.lineTo(x,(y0+y1)/2-10);ctx.lineTo(x-d*0.7,(y0+y1)/2);ctx.lineTo(x,(y0+y1)/2+10);ctx.lineTo(x,y1);ctx.lineTo(x+d,y1);ctx.stroke();
+    } else if (s.t === 'star' || s.t === 'question') {
+      const r=Math.max(18,Math.hypot(p[3]-p[0],p[4]-p[1])||28);
+      ctx.font=`bold ${r*1.6}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(s.t==='star'?'★':'？',p[0],p[1]);
     } else if (s.t === 'text') {
       ctx.font = `${s.w}px "PingFang TC","Noto Sans TC",sans-serif`;
       ctx.textBaseline = 'top';
@@ -159,7 +188,10 @@
   }
 
   function render(data, canvas) {
-    const ctx = setupCanvas(canvas);
+    const scale = 2; // 輸出 2400x1600，Retina 不糊
+    canvas.width = W * scale; canvas.height = H * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     drawBackground(ctx, data);
     for (const s of (data.strokes || [])) drawStroke(ctx, s);
   }
@@ -177,6 +209,7 @@
       const w = Math.max(...lines.map((l) => l.length)) * s.w;
       return x >= s.x - r && x <= s.x + w + r && y >= s.y - r && y <= s.y + lines.length * s.w * 1.3 + r;
     }
+    if (s.t === 'star' || s.t === 'question') return Math.hypot(x-p[0],y-p[1])<r+30;
     if (s.t === 'rect' || s.t === 'ellipse') {
       const x0 = Math.min(p[0], p[3]), x1 = Math.max(p[0], p[3]), y0 = Math.min(p[1], p[4]), y1 = Math.max(p[1], p[4]);
       const inside = x >= x0 - r && x <= x1 + r && y >= y0 - r && y <= y1 + r;
@@ -222,13 +255,6 @@
             <button class="tb-btn" data-width="9" title="粗"><span style="font-size:20px">⬤</span><span class="tb-lbl">粗</span></button>
           </div>
           <div class="tb-group">
-            <select class="select-input" id="drawBg" title="背景">
-              <option value="blank">空白</option>
-              <option value="grid">方格</option>
-              <option value="lined">橫線</option>
-              <option value="dots">點陣</option>
-              <option value="article">以本條條文為底</option>
-            </select>
             <button class="tb-btn" id="drawUndo" title="復原 (⌘Z)">↶</button>
             <button class="tb-btn" id="drawRedo" title="重做 (⇧⌘Z)">↷</button>
             <button class="tb-btn" id="drawClear" title="清除全部">🗑</button>
@@ -238,7 +264,6 @@
           <canvas id="drawCanvas" width="${W}" height="${H}"></canvas>
           <textarea id="drawTextInput" class="draw-text-input" placeholder="輸入文字，點畫布其他處完成"></textarea>
         </div>
-        <div class="editor-hint">提示：Apple Pencil 有壓力感應；使用 Pencil 時手掌觸碰不會畫線。「以本條條文為底」可直接在條文上圈畫。</div>
       </div>`;
     document.body.appendChild(modal);
   }
@@ -249,21 +274,9 @@
   function open(opts) {
     if (!modal) buildModal();
     const P = global.SixLawsPalette;
-    let data = JSON.parse(JSON.stringify(opts.data || { w: W, h: H, bg: 'grid', strokes: [] }));
-    const draftStoreKey = IS_LABOR && opts.draftKey ? 'sixlaws.laborDrawDraft.' + opts.draftKey : null;
-    let restoredDraft = false;
-    if (draftStoreKey) {
-      try {
-        const draft = JSON.parse(localStorage.getItem(draftStoreKey) || 'null');
-        if (draft && draft.data && JSON.stringify(draft.data.strokes || []) !== JSON.stringify(data.strokes || [])
-            && confirm('有一份未儲存的手繪草稿（' + new Date(draft.at).toLocaleString('zh-TW') + '），要還原嗎？')) {
-          data = draft.data; restoredDraft = true;
-          if (draft.title) opts = Object.assign({}, opts, { title: draft.title });
-        }
-      } catch (e) { /* 草稿損壞時忽略 */ }
-    }
-    if (opts.bgText) data.bgText = opts.bgText;
-    let tool = 'pen';
+    const data = JSON.parse(JSON.stringify(opts.data || { w: W, h: H, bg: 'grid', strokes: [] }));
+    if (opts.bgText) { data.bgText = opts.bgText; if (!opts.data || data.bg === 'article' || !data.strokes.length) data.bg = 'article'; }
+    let tool = 'fountain';
     let color = INKS[0];
     let width = 4;
     const undoStack = [];
@@ -275,14 +288,38 @@
     const canvas = modal.querySelector('#drawCanvas');
     const stage = modal.querySelector('#drawStage');
     const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    // 未存草稿暫存：關閉重開可回復（儲存/刪除後清除）
+    const draftKey = 'sixlaws-draw-draft:' + (opts.draftKey || opts.title || 'untitled');
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+      if (draft && draft.strokes && draft.strokes.length) {
+        if (!data.strokes.length || confirm('有未儲存的手繪草稿，要回復嗎？（取消＝用目前內容）')) {
+          data.strokes = draft.strokes; if (draft.bg) data.bg = draft.bg;
+          
+        }
+      }
+    } catch (e) { /* 草稿損壞忽略 */ }
+    let draftTimer = null;
+    const saveDraft = () => {
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(() => {
+        try { localStorage.setItem(draftKey, JSON.stringify({ bg: data.bg, strokes: data.strokes, t: Date.now() })); } catch (e) { /* 空間不足忽略 */ }
+      }, 400);
+    };
+    const clearDraft = () => { clearTimeout(draftTimer); try { localStorage.removeItem(draftKey); } catch (e) {} };
     const textInp = modal.querySelector('#drawTextInput');
     let pendingText = null;
 
     // L15 勞動版畫布定位：backing store 維持 Retina 解析度，但 CSS 顯示尺寸
     // 一律依 stage 實際可視區等比例計算並置中；旋轉／分割畫面改變時重算。
-    let fitRaf = 0;
+    let fitRaf = 0, fitPending = false;
     const fitCanvas = () => {
-      if (!IS_LABOR || !modal.classList.contains('open')) return;
+      if (!modal.classList.contains('open')) return;
+      // L18：書寫中 iOS 工具列收合觸發 visualViewport resize，畫布 refit 會
+      // 在筆下改變尺寸／位置（版面跳）；延到抬筆後再 fit
+      if (cur) { fitPending = true; return; }
       const r = stage.getBoundingClientRect();
       const availW = Math.max(0, r.width - 16);
       const availH = Math.max(0, r.height - 16);
@@ -293,28 +330,26 @@
       canvas.style.height = h + 'px';
     };
     const scheduleFit = () => {
-      if (!IS_LABOR) return;
       cancelAnimationFrame(fitRaf);
       fitRaf = requestAnimationFrame(fitCanvas);
     };
     let stageObserver = null;
-    if (IS_LABOR && window.ResizeObserver) {
+    if (window.ResizeObserver) {
       stageObserver = new ResizeObserver(fitCanvas);
       stageObserver.observe(stage);
     }
     const onViewportResize = () => { fitCanvas(); scheduleFit(); };
-    if (IS_LABOR) {
-      window.addEventListener('resize', onViewportResize);
+    { window.addEventListener('resize', onViewportResize);
       window.addEventListener('orientationchange', onViewportResize);
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportResize);
     }
 
-    const colorList = [...INKS, ...P.COLORS.map((c) => c.hex)];
+    const colorList = [...INKS, ...HL_INKS];
     modal.querySelector('#drawColors').innerHTML = colorList.map((c) =>
       `<button class="ink-dot" data-ink="${c}" style="background:${c}" title="${c}"></button>`).join('');
     modal.querySelector('#drawTitle').value = opts.title || '';
-    modal.querySelector('#drawBg').value = data.bg || 'blank';
-    modal.querySelector('#drawBg').querySelector('option[value="article"]').disabled = !data.bgText;
+    
+    
     modal.querySelector('#drawDelete').style.display = opts.onDelete ? '' : 'none';
 
     const syncUI = () => {
@@ -322,41 +357,25 @@
       modal.querySelectorAll('[data-ink]').forEach((b) => b.classList.toggle('active', b.dataset.ink === color));
       modal.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === width));
     };
-    setupCanvas(canvas);
-    const baseCanvas = document.createElement('canvas');
-    let draftTimer = null;
-    const autosave = () => {
-      if (!draftStoreKey) return;
-      clearTimeout(draftTimer);
-      draftTimer = setTimeout(() => {
-        try {
-          localStorage.setItem(draftStoreKey, JSON.stringify({ at: Date.now(), title: modal.querySelector('#drawTitle').value, data }));
-        } catch (e) { /* 空間不足時不阻斷繪圖 */ }
-      }, 350);
-    };
-    const refreshBase = () => {
-      if (!IS_LABOR) return;
-      const bctx = setupCanvas(baseCanvas);
-      drawBackground(bctx, data);
-      for (const s of data.strokes) drawStroke(bctx, s);
-    };
+    // 底層（背景＋已完成筆劃）快取：畫新筆劃時只疊當前筆，不重畫全部
+    const base = document.createElement('canvas');
+    base.width = W * dpr; base.height = H * dpr;
+    let baseDirty = true;
     const redraw = () => {
-      if (IS_LABOR) {
-        // 增量繪製：已完成筆畫在 baseCanvas，只重貼底圖＋目前筆畫。
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(baseCanvas, 0, 0);
-        const sc = canvasScale();
-        ctx.setTransform(sc, 0, 0, sc, 0, 0);
-        if (cur) drawStroke(ctx, cur);
-      } else {
-        drawBackground(ctx, data);
-        for (const s of data.strokes) drawStroke(ctx, s);
-        if (cur) drawStroke(ctx, cur);
+      if (baseDirty) {
+        const bctx = base.getContext('2d');
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawBackground(bctx, data);
+        for (const s of data.strokes) drawStroke(bctx, s);
+        baseDirty = false;
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(base, 0, 0);
+      if (cur) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawStroke(ctx, cur); }
     };
-    const redrawCommitted = () => { refreshBase(); redraw(); autosave(); };
-    const pushUndo = () => { undoStack.push(JSON.stringify(data.strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
+    const invalidate = () => { baseDirty = true; saveDraft(); };
+    const pushUndo = () => { invalidate(); undoStack.push(JSON.stringify(data.strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
 
     const toLogical = (e) => {
       const r = canvas.getBoundingClientRect();
@@ -371,12 +390,13 @@
       pendingText = null;
       textInp.style.display = 'none';
       textInp.value = '';
-      redrawCommitted();
+      redraw();
     };
 
     const isPalmTouch = (e) => e.pointerType === 'touch' &&
       (activePointerType === 'pen' || Date.now() - lastPenAt < 700);
     const onDown = (e) => {
+      if (e.pointerType === 'touch') return; // 手指只捲動，不畫線
       if (e.pointerType === 'pen') lastPenAt = Date.now();
       if (isPalmTouch(e)) return; // Pencil 使用中／剛抬筆時忽略手掌
       if (activePointerId !== null && e.pointerId !== activePointerId) return;
@@ -384,6 +404,7 @@
       activePointerId = e.pointerId;
       activePointerType = e.pointerType || 'mouse';
       if (pendingText) { commitText(); activePointerId = null; activePointerType = null; return; }
+      lockInkScroll(true); // L18：落筆期間鎖捲，抬筆解鎖（手指 touch 已在上方 return，不受影響）
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件無 active pointer */ }
       const [x, y] = toLogical(e);
       const pr = e.pressure || 0.5;
@@ -405,13 +426,14 @@
         const before = data.strokes.length;
         data.strokes = data.strokes.filter((s) => !strokeHit(s, x, y, 14));
         if (data.strokes.length === before) undoStack.pop();
-        redrawCommitted();
+        redraw();
         return;
       }
-      const t = tool;
+      const isPen = PEN_TYPES.includes(tool);
+      const t = isPen ? 'pen' : tool;
       const w = t === 'hl' ? width * 5 + 6 : width;
       const c = t === 'hl' && INKS.includes(color) ? '#ffd400' : color;
-      cur = { t, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
+      cur = { t, pen: isPen ? tool : undefined, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
       redraw();
     };
     const onMove = (e) => {
@@ -429,7 +451,7 @@
         const [x, y] = toLogical(e);
         const before = data.strokes.length;
         data.strokes = data.strokes.filter((s) => !strokeHit(s, x, y, 14));
-        if (before !== data.strokes.length) redrawCommitted();
+        if (before !== data.strokes.length) { invalidate(); redraw(); }
         return;
       }
       if (cur.t === 'pen' || cur.t === 'hl') {
@@ -450,20 +472,25 @@
       if (e && e.pointerType === 'pen') lastPenAt = Date.now();
       activePointerId = null;
       activePointerType = null;
-      if (!cur) return;
+      lockInkScroll(false);
+      if (!cur) { if (fitPending) { fitPending = false; scheduleFit(); } return; }
       if (cur.t !== 'eraser') {
         pushUndo();
         data.strokes.push(cur);
       }
       cur = null;
-      redrawCommitted();
+      redraw();
+      if (fitPending) { fitPending = false; scheduleFit(); } // L18 抬筆後補 fit
     };
 
     canvas.onpointerdown = onDown;
     canvas.onpointermove = onMove;
     canvas.onpointerup = onUp;
     canvas.onpointercancel = onUp;
+    // 全螢幕編輯器沒有手指捲動需求（stage overflow:hidden、editor-open 鎖頁），
+    // 用 none 防 Pencil 被當捲動取消落筆；條文 overlay 才用 pan-y 保手指捲動。
     canvas.style.touchAction = 'none';
+    guardStylusTouch(canvas); // L18 選擇性攔截：只攔 stylus touch＋gesturestart
 
     modal.querySelector('#drawTools').onclick = (e) => {
       const b = e.target.closest('[data-tool]'); if (!b) return;
@@ -477,14 +504,11 @@
       const b = e.target.closest('[data-width]'); if (!b) return;
       width = Number(b.dataset.width); syncUI();
     };
-    const setBackground = (e) => { data.bg = e.target.value; redrawCommitted(); };
-    modal.querySelector('#drawBg').onchange = setBackground;
-    modal.querySelector('#drawBg').oninput = setBackground;
-    const undo = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(undoStack.pop()); redrawCommitted(); };
-    const redo = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(redoStack.pop()); redrawCommitted(); };
+    const undo = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(undoStack.pop()); invalidate(); redraw(); };
+    const redo = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(data.strokes)); data.strokes = JSON.parse(redoStack.pop()); invalidate(); redraw(); };
     modal.querySelector('#drawUndo').onclick = undo;
     modal.querySelector('#drawRedo').onclick = redo;
-    modal.querySelector('#drawClear').onclick = () => { if (!data.strokes.length) return; if (!confirm('確定清除整張圖？')) return; pushUndo(); data.strokes = []; redrawCommitted(); };
+    modal.querySelector('#drawClear').onclick = () => { if (!data.strokes.length) return; if (!confirm('確定清除整張圖？')) return; pushUndo(); data.strokes = []; redraw(); };
 
     const keyHandler = (e) => {
       if (document.activeElement === textInp || document.activeElement === modal.querySelector('#drawTitle')) return;
@@ -493,47 +517,492 @@
     document.addEventListener('keydown', keyHandler);
 
     const close = () => {
+      lockInkScroll(false); // 安全解鎖，避免異常關閉後閱讀區被鎖死
       modal.classList.remove('open');
       document.removeEventListener('keydown', keyHandler);
       document.documentElement.classList.remove('editor-open');
-      if (IS_LABOR) {
-        cancelAnimationFrame(fitRaf);
+      { cancelAnimationFrame(fitRaf);
         if (stageObserver) stageObserver.disconnect();
         window.removeEventListener('resize', onViewportResize);
         window.removeEventListener('orientationchange', onViewportResize);
         if (window.visualViewport) window.visualViewport.removeEventListener('resize', onViewportResize);
       }
     };
-    modal.querySelector('#drawTitle').oninput = autosave;
-    if (IS_LABOR) modal.querySelector('.editor-hint').textContent =
-      '提示：Apple Pencil 有壓力感應；使用 Pencil 時手掌觸碰不會畫線。草稿會自動暫存於本機，重新開啟可還原。' +
-      (restoredDraft ? '（已還原自動暫存草稿）' : '');
-    modal.querySelector('#drawCancel').onclick = () => {
-      if (undoStack.length && !confirm('放棄未儲存的修改？')) return;
-      close();
-    };
+    modal.querySelector('#drawCancel').onclick = () => { saveDraft(); close(); }; // 草稿暫存，下次開啟回復
     modal.querySelector('#drawSave').onclick = () => {
       commitText();
-      if (draftStoreKey) { clearTimeout(draftTimer); try { localStorage.removeItem(draftStoreKey); } catch (e) {} }
+      clearDraft();
       close();
       opts.onSave && opts.onSave({ w: W, h: H, bg: data.bg, bgText: data.bgText || '', img: data.img || undefined, strokes: data.strokes }, modal.querySelector('#drawTitle').value.trim());
     };
     modal.querySelector('#drawDelete').onclick = () => {
       if (!confirm('確定刪除這張手繪圖？')) return;
-      if (draftStoreKey) { clearTimeout(draftTimer); try { localStorage.removeItem(draftStoreKey); } catch (e) {} }
+      clearDraft();
       close();
       opts.onDelete && opts.onDelete();
     };
 
     syncUI();
+    redraw();
+    preload(data).then(() => { baseDirty = true; redraw(); });
     modal.classList.add('open');
     document.documentElement.classList.add('editor-open');
     fitCanvas();
-    refreshBase();
-    redraw();
     scheduleFit();
-    preload(data).then(() => { refreshBase(); redraw(); });
   }
 
-  global.SixLawsDraw = { open, render, toPNG, preload, W, H, esc };
+
+  // ===== 條文透明手寫層：直接在條文原文上圈劃／寫旁註 =====
+  // 筆劃座標正規化（x:0-1 寬、y:0-1 高），版面改變仍大致對位。
+  function inkStrokeScaled(ctx, s, w, h) {
+    const q = JSON.parse(JSON.stringify(s));
+    if (q.p) for (let i = 0; i < q.p.length; i += 3) { q.p[i] *= w; q.p[i + 1] *= h; }
+    if (q.t === 'text') { q.x *= w; q.y *= h; }
+    q.w = (s.w || 3) * Math.max(0.7, w / 700);
+    if (s.t === 'hl') q.w = (s.w || 16) * Math.max(0.7, w / 700);
+    drawStroke(ctx, q);
+  }
+  function renderOverlay(canvas, strokes) {
+    const r = canvas.getBoundingClientRect();
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // L18：尺寸未變不重設 backing store（重設會清空畫面，書寫中每幀閃爍像版面跳）
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    for (const s of (strokes || [])) inkStrokeScaled(ctx, s, w, h);
+  }
+  function inkToPNG(strokes) {
+    const c = document.createElement('canvas'); c.width = 1400; c.height = 900;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1400, 900);
+    for (const s of (strokes || [])) inkStrokeScaled(ctx, s, 1400, 900);
+    return c.toDataURL('image/png');
+  }
+  function mountOverlay(body, opts) {
+    const strokes = JSON.parse(JSON.stringify(opts.strokes || []));
+    let tool = 'fountain', color = INKS[0], width = 3, cur = null;
+    let activeId = null, activeType = null, lastPenAt = 0;
+    const undoStack = []; let redoStack = [];
+    body.classList.add('ink-editing');
+    // L18：ink-open 供 app.js resize 錨點還原避讓，CSS 亦據此隱藏常駐 penink-bar
+    // （overlay 編輯期只留 ink-toolbar 一條工具列，不重複）；ink-lock 只在落筆期。
+    const rootEl = document.documentElement;
+    rootEl.dataset.inkOpen = String((Number(rootEl.dataset.inkOpen) || 0) + 1);
+    rootEl.classList.add('ink-open');
+    const bar = document.createElement('div');
+    bar.className = 'ink-toolbar';
+    bar.innerHTML =
+      TOOLS.filter(([id]) => id !== 'text').map(([id, ic, nm]) =>
+        `<button class="tb-btn" data-itool="${id}" title="${nm}">${ic}<span class="tb-lbl">${nm}</span></button>`).join('')
+      + '<span class="ink-sep"></span>'
+      + [...INKS, ...HL_INKS].map((c) => `<button class="ink-dot" data-icolor="${c}" style="background:${c}" title="${c}"></button>`).join('')
+      + '<span class="ink-sep"></span>'
+      + [2, 3.5, 6].map((w, i) => `<button class="tb-btn" data-iwidth="${w}" title="${['細','中','粗'][i]}">${['●','⬤','⬤'][i]}</button>`).join('')
+      + '<span class="ink-sep"></span>'
+      + '<button class="tb-btn" data-iact="undo" title="復原">↶</button>'
+      + '<button class="tb-btn" data-iact="redo" title="重做">↷</button>'
+      + '<button class="tb-btn" data-iact="clear" title="清除全部">🗑</button>'
+      + '<button class="tb-btn ink-done" data-iact="done">完成</button>';
+    // L18：工具列掛 body＋CSS fixed 底部浮動，不插入版面流推擠條文
+    // （article-card 有 content-visibility，fixed 掛卡內會以卡片為基準跑位）
+    document.body.appendChild(bar);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'ink-canvas ink-canvas-edit';
+    body.appendChild(canvas);
+    const sync = () => {
+      bar.querySelectorAll('[data-itool]').forEach((b) => b.classList.toggle('active', b.dataset.itool === tool));
+      bar.querySelectorAll('[data-icolor]').forEach((b) => b.classList.toggle('active', b.dataset.icolor === color));
+      bar.querySelectorAll('[data-iwidth]').forEach((b) => b.classList.toggle('active', Number(b.dataset.iwidth) === width));
+    };
+    const redraw = () => {
+      renderOverlay(canvas, strokes);
+      if (cur) {
+        const r = canvas.getBoundingClientRect();
+        const ctx = canvas.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        inkStrokeScaled(ctx, cur, r.width, r.height);
+      }
+    };
+    const emit = () => opts.onChange && opts.onChange(JSON.parse(JSON.stringify(strokes)));
+    const pushUndo = () => { undoStack.push(JSON.stringify(strokes)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; };
+    bar.onclick = (e) => {
+      const tb = e.target.closest('[data-itool]'); if (tb) { tool = tb.dataset.itool; sync(); savePenTool(tool, color, width); return; }
+      const cb = e.target.closest('[data-icolor]'); if (cb) { color = cb.dataset.icolor; sync(); savePenTool(tool, color, width); return; }
+      const wb = e.target.closest('[data-iwidth]'); if (wb) { width = Number(wb.dataset.iwidth); sync(); savePenTool(tool, color, width); return; }
+      const ab = e.target.closest('[data-iact]'); if (!ab) return;
+      const a = ab.dataset.iact;
+      if (a === 'undo' && undoStack.length) { redoStack.push(JSON.stringify(strokes)); strokes.splice(0, strokes.length, ...JSON.parse(undoStack.pop())); redraw(); emit(); }
+      else if (a === 'redo' && redoStack.length) { undoStack.push(JSON.stringify(strokes)); strokes.splice(0, strokes.length, ...JSON.parse(redoStack.pop())); redraw(); emit(); }
+      else if (a === 'clear' && strokes.length && confirm('清除本條全部手寫？')) { pushUndo(); strokes.length = 0; redraw(); emit(); }
+      else if (a === 'done') { emit(); opts.onClose && opts.onClose(); }
+    };
+    const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+    const palm = (e) => e.pointerType === 'touch' && (activeType === 'pen' || Date.now() - lastPenAt < 700);
+    canvas.onpointerdown = (e) => {
+      if (e.pointerType === 'touch') return; // 手指只捲動，不畫線
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
+      if (palm(e) || (activeId !== null && e.pointerId !== activeId)) return;
+      e.preventDefault(); activeId = e.pointerId; activeType = e.pointerType || 'mouse'; lockInkScroll(true);
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      const [x, y, r] = pos(e); const pr = e.pressure || 0.5;
+      if (tool === 'eraser') {
+        pushUndo(); cur = { t: 'eraser' };
+        const before = strokes.length;
+        for (let i = strokes.length - 1; i >= 0; i--) if (strokeHitScaled(strokes[i], x, y, r)) strokes.splice(i, 1);
+        if (strokes.length === before) undoStack.pop();
+        redraw(); return;
+      }
+      const isPen = PEN_TYPES.includes(tool);
+      const t = isPen ? 'pen' : tool;
+      const w = t === 'hl' ? width * 5 + 6 : width;
+      const c = t === 'hl' && INKS.includes(color) ? '#ffd400' : color;
+      cur = { t, pen: isPen ? tool : undefined, c, w, p: t === 'pen' || t === 'hl' ? [x, y, pr] : [x, y, 0, x, y, 0] };
+      redraw();
+    };
+    function strokeHitScaled(s, x, y, r) {
+      const q = JSON.parse(JSON.stringify(s));
+      if (q.p) for (let i = 0; i < q.p.length; i += 3) { q.p[i] *= r.width; q.p[i + 1] *= r.height; }
+      q.w = (s.w || 3) * Math.max(0.7, r.width / 700);
+      return strokeHit(q, x * r.width, y * r.height, 14);
+    }
+    canvas.onpointermove = (e) => {
+      if (!cur || (activeId !== null && e.pointerId !== activeId) || palm(e)) return;
+      if (e.pointerType === 'pen') lastPenAt = Date.now();
+      e.preventDefault();
+      let evs = []; try { evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; } catch (_) {}
+      if (!evs || !evs.length) evs = [e];
+      if (cur.t === 'eraser') {
+        const [x, y, r] = pos(e); const before = strokes.length;
+        for (let i = strokes.length - 1; i >= 0; i--) if (strokeHitScaled(strokes[i], x, y, r)) strokes.splice(i, 1);
+        if (before !== strokes.length) redraw();
+        return;
+      }
+      if (cur.t === 'pen' || cur.t === 'hl') {
+        for (const ev of evs) {
+          const [x, y] = pos(ev);
+          const lx = cur.p[cur.p.length - 3], ly = cur.p[cur.p.length - 2];
+          if (Math.hypot(x - lx, y - ly) < 0.0015) continue;
+          cur.p.push(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000, Math.round((ev.pressure || 0.5) * 100) / 100);
+        }
+      } else { const [x, y] = pos(e); cur.p[3] = x; cur.p[4] = y; }
+      redraw();
+    };
+    const up = (e) => {
+      if (e && activeId !== null && e.pointerId !== activeId) return;
+      if (e && e.pointerType === 'pen') lastPenAt = Date.now();
+      activeId = null; activeType = null; lockInkScroll(false);
+      if (!cur) return;
+      if (cur.t !== 'eraser') { pushUndo(); strokes.push(cur); }
+      cur = null; redraw(); emit();
+    };
+    canvas.onpointerup = up; canvas.onpointercancel = up;
+    canvas.style.touchAction = 'pan-y'; // 手指捲動，Pencil 寫字（不可改 none，否則手指捲不動條文）
+    guardStylusTouch(canvas); // 只攔 stylus touch＋gesturestart，手指 touch 不攔截
+    const ro = window.ResizeObserver ? new ResizeObserver(() => redraw()) : null;
+    if (ro) ro.observe(body);
+    sync(); requestAnimationFrame(redraw);
+    return {
+      getStrokes: () => JSON.parse(JSON.stringify(strokes)),
+      destroy() {
+        if (ro) ro.disconnect(); bar.remove(); canvas.remove(); body.classList.remove('ink-editing');
+        lockInkScroll(false);
+        const n = (Number(rootEl.dataset.inkOpen) || 1) - 1;
+        if (n <= 0) { delete rootEl.dataset.inkOpen; rootEl.classList.remove('ink-open'); }
+        else rootEl.dataset.inkOpen = String(n);
+      }
+    };
+  }
+
+
+  // ===== 全域 Pencil 直接手寫：所有顯示文字皆可寫，手指只捲動 =====
+  // 只有 pointerType==='pen' 會落筆；touch 完全不攔截，維持原生上下捲動。
+  // 筆跡錨定在條文／判解條目／面板區塊上（x 正規化、y 為距區塊頂 px），
+  // 存 localStorage，重開／重繪後由掃描重新掛回同一區塊。
+  const PENINK_KEY = 'sixlaws_penink_v1';
+  const PENTOOL_KEY = 'sixlaws_pentool_v1';
+  function loadPenTool() {
+    try { const t = Object.assign({ tool: 'fountain', color: INKS[0], width: 3 }, JSON.parse(localStorage.getItem(PENTOOL_KEY) || '{}')); if (['ball','marker','pencil'].includes(t.tool)) t.tool = 'fountain'; return t; }
+    catch (_) { return { tool: 'fountain', color: INKS[0], width: 3 }; }
+  }
+  function savePenTool(tool, color, width) {
+    try { localStorage.setItem(PENTOOL_KEY, JSON.stringify({ tool, color, width })); } catch (_) {}
+  }
+  function loadPenInk() {
+    try { return JSON.parse(localStorage.getItem(PENINK_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function savePenInk(store) {
+    try { localStorage.setItem(PENINK_KEY, JSON.stringify(store)); } catch (_) {}
+  }
+  function penHash(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function penSig(el) {
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    return el.tagName.toLowerCase() + '.' + (typeof el.className === 'string' ? el.className.split(/\s+/).filter((c) => c && c !== 'penink-anchor' && c !== 'has-ink' && c !== 'ink-editing').slice(0, 3).join('.') : '') + ':' + penHash(txt);
+  }
+  function penKeyForAnchor(el) {
+    if (el.classList && el.classList.contains('article-body') && el.dataset.artKey) return 'art:' + el.dataset.artKey;
+    const card = el.closest ? el.closest('.article-card[data-art-key]') : null;
+    if (card) return 'card:' + card.dataset.artKey + ':' + penSig(el);
+    const zone = el.closest ? el.closest('#drawerBody,#sidebarBody,#readingContainer') : null;
+    return (zone ? zone.id : 'page') + ':' + penSig(el);
+  }
+  function penAnchorFor(target) {
+    if (!target || target.nodeType !== 1) return null;
+    const body = target.closest('.article-body[data-art-key]');
+    if (body) return body;
+    const block = target.closest('section,article,li,blockquote,td,.chip-panel,[class*="panel"],[class*="item"],[class*="card"],[class*="entry"]');
+    if (block && block.closest('#readingContainer,#drawerBody,#sidebarBody')) return block;
+    const para = target.closest('p,div');
+    if (para && para.closest('#readingContainer,#drawerBody,#sidebarBody,main')) return para;
+    return null;
+  }
+  function penRenderInto(anchor, strokes) {
+    let cv = anchor.querySelector(':scope > canvas.penink-canvas');
+    if (!strokes || !strokes.length) { if (cv) cv.remove(); return; }
+    anchor.classList.add('penink-anchor');
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.className = 'penink-canvas';
+      anchor.appendChild(cv);
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(() => {
+          if (!cv.isConnected) { ro.disconnect(); return; }
+          const st = loadPenInk()[cv.dataset.peninkKey];
+          penDrawCanvas(cv, st ? st.s : []);
+        });
+        ro.observe(anchor);
+      }
+    }
+    cv.dataset.peninkKey = penKeyForAnchor(anchor);
+    penDrawCanvas(cv, strokes);
+  }
+  function penDrawCanvas(cv, strokes) {
+    const r = cv.getBoundingClientRect();
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    for (const s of (strokes || [])) {
+      const q = JSON.parse(JSON.stringify(s));
+      if (q.p) for (let i = 0; i < q.p.length; i += 3) q.p[i] *= w; // x 正規化、y 為 px
+      q.w = (s.w || 3) * Math.max(0.7, w / 700);
+      if (s.t === 'hl') q.w = (s.w || 16) * Math.max(0.7, w / 700);
+      drawStroke(ctx, q);
+    }
+  }
+  let penScanTimer = null;
+  function penScan() {
+    const store = loadPenInk();
+    if (!Object.keys(store).length) return;
+    const cands = document.querySelectorAll(
+      '.article-body[data-art-key], #readingContainer section, #readingContainer li, ' +
+      '#drawerBody section, #drawerBody li, #drawerBody [class*="item"], ' +
+      '#sidebarBody li, #sidebarBody [class*="item"]');
+    cands.forEach((el) => {
+      const key = penKeyForAnchor(el);
+      if (store[key] && !el.querySelector(':scope > canvas.penink-canvas')) penRenderInto(el, store[key].s);
+    });
+  }
+  function penScanSoon() {
+    clearTimeout(penScanTimer);
+    penScanTimer = setTimeout(penScan, 600);
+  }
+  function initPenInk() {
+    if (window.__penInkInit) return;
+    window.__penInkInit = true;
+    // iOS：Pencil 另發 touch 事件（touchType==='stylus'）；只攔截筆，手指照常捲動
+    const stylusGuard = (e) => {
+      for (const t of e.changedTouches || []) {
+        if (t.touchType === 'stylus') { e.preventDefault(); return; }
+      }
+    };
+    document.addEventListener('touchstart', stylusGuard, { passive: false, capture: true });
+    document.addEventListener('touchmove', stylusGuard, { passive: false, capture: true });
+    // 備援：若 Safari 未發 pointerType=pen，改用 stylus touch 落筆（pointer 已落筆時不重複）
+    document.addEventListener('touchstart', (e) => {
+      const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
+      if (!t || window.__penCur) return;
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (el) document.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'pen',pointerId:99001,clientX:t.clientX,clientY:t.clientY,pressure:t.force||0.5,bubbles:true,cancelable:true}));
+    }, { passive:false, capture:true });
+
+    // 常駐小工具列：直接手寫時改顏色／橡皮擦／鋼筆・螢光筆
+    const penBar = document.createElement('div');
+    penBar.className = 'penink-bar';
+    penBar.setAttribute('aria-label', '手寫工具');
+    penBar.innerHTML =
+      '<button type="button" data-ptool="fountain" title="鋼筆" aria-label="鋼筆">🖋</button>' +
+      '<button type="button" data-ptool="hl" title="螢光筆" aria-label="螢光筆">🖍</button>' +
+      '<button type="button" data-ptool="eraser" title="橡皮擦" aria-label="橡皮擦">🧽</button>' +
+      '<span class="penink-sep"></span>' +
+      [...INKS, ...HL_INKS].map((c) => `<button type="button" class="penink-dot" data-pcolor="${c}" style="background:${c}" title="顏色 ${c}" aria-label="顏色 ${c}"></button>`).join('') +
+      '<button type="button" data-pcollapse title="收起工具列" aria-label="收起工具列">▾</button>';
+    document.body.appendChild(penBar);
+    const syncPenBar = () => {
+      const pref = loadPenTool();
+      penBar.querySelectorAll('[data-ptool]').forEach((b) => b.classList.toggle('active', b.dataset.ptool === pref.tool));
+      penBar.querySelectorAll('[data-pcolor]').forEach((b) => b.classList.toggle('active', b.dataset.pcolor === pref.color && pref.tool !== 'eraser'));
+    };
+    penBar.addEventListener('click', (e) => {
+      const pref = loadPenTool();
+      const collapse = e.target.closest('[data-pcollapse]');
+      if (collapse) {
+        const collapsed = penBar.classList.toggle('collapsed');
+        collapse.textContent = collapsed ? '✒️' : '▾';
+        collapse.title = collapsed ? '展開手寫工具' : '收起工具列';
+        return;
+      }
+      const toolBtn = e.target.closest('[data-ptool]');
+      if (toolBtn) {
+        pref.tool = toolBtn.dataset.ptool;
+        if (pref.tool === 'hl' && !HL_INKS.includes(pref.color)) pref.color = HL_INKS[0];
+        if (pref.tool === 'fountain' && !INKS.includes(pref.color)) pref.color = INKS[0];
+        savePenTool(pref.tool, pref.color, pref.width); syncPenBar(); return;
+      }
+      const colorBtn = e.target.closest('[data-pcolor]');
+      if (colorBtn) {
+        pref.color = colorBtn.dataset.pcolor;
+        pref.tool = HL_INKS.includes(pref.color) ? 'hl' : 'fountain';
+        savePenTool(pref.tool, pref.color, pref.width); syncPenBar();
+      }
+    });
+    syncPenBar();
+
+    let cur = null; // {anchor,key,rect,stroke,live,ctx,erase}
+    const liveCanvas = () => {
+      let cv = document.getElementById('peninkLive');
+      if (!cv) {
+        cv = document.createElement('canvas');
+        cv.id = 'peninkLive';
+        cv.className = 'penink-live';
+        document.body.appendChild(cv);
+      }
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // L18 修復延伸：尺寸未變不重設 backing store，避免每幀重配＋閃爍（下方 clearRect 仍清畫面）
+      if (cv.width !== Math.round(window.innerWidth * dpr) || cv.height !== Math.round(window.innerHeight * dpr)) {
+        cv.width = Math.round(window.innerWidth * dpr);
+        cv.height = Math.round(window.innerHeight * dpr);
+      }
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      return { cv, ctx };
+    };
+    const drawLive = () => {
+      if (!cur) return;
+      const { ctx } = liveCanvas();
+      const q = JSON.parse(JSON.stringify(cur.stroke));
+      if (q.p) for (let i = 0; i < q.p.length; i += 3) {
+        q.p[i] = cur.rect.left + q.p[i] * cur.rect.width;
+        q.p[i + 1] = cur.rect.top + q.p[i + 1];
+      }
+      drawStroke(ctx, q);
+    };
+    const eraseAt = (x, y) => {
+      const store = loadPenInk();
+      const rec = store[cur.key];
+      if (!rec) return;
+      const before = rec.s.length;
+      rec.s = rec.s.filter((s) => {
+        const q = JSON.parse(JSON.stringify(s));
+        if (q.p) for (let i = 0; i < q.p.length; i += 3) q.p[i] *= cur.rect.width;
+        return !strokeHit(q, x, y, 16);
+      });
+      if (rec.s.length !== before) {
+        if (rec.s.length) store[cur.key] = rec; else delete store[cur.key];
+        savePenInk(store);
+        penRenderInto(cur.anchor, rec.s);
+      }
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'pen' || cur) return; // 手指／滑鼠不落筆：手指捲動、滑鼠選字
+      let t = e.target;
+      if (!t || t.nodeType !== 1 || t === document || t === document.body) t = document.elementFromPoint(e.clientX, e.clientY);
+      if (!t || t.nodeType !== 1) return;
+      if (t.closest('button,a,input,select,textarea,[contenteditable="true"],.ink-toolbar,.penink-bar,.ink-canvas-edit,#drawCanvas,.modal,header,nav,.sidebar-tabs')) return;
+      const anchor = penAnchorFor(t);
+      if (!anchor) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = anchor.getBoundingClientRect();
+      const pref = loadPenTool();
+      const erase = pref.tool === 'eraser' || e.button === 5 || (e.buttons & 32);
+      const isPen = PEN_TYPES.includes(pref.tool);
+      const tt = erase ? 'eraser' : (isPen ? 'pen' : pref.tool);
+      const w = tt === 'hl' ? pref.width * 5 + 6 : pref.width;
+      const c = tt === 'hl' && INKS.includes(pref.color) ? '#ffd400' : pref.color;
+      const x = (e.clientX - rect.left) / rect.width, y = e.clientY - rect.top;
+      cur = {
+        anchor, key: penKeyForAnchor(anchor), rect, erase, id: e.pointerId,
+        stroke: { t: tt, pen: isPen ? pref.tool : undefined, c, w, p: [x, y, e.pressure || 0.5] }
+      };
+      window.__penCur = cur;
+      lockInkScroll(true); // L18：pen 落筆期間鎖閱讀區捲動，防手掌／第二指捲頁造成筆跡位移
+      if (erase) eraseAt(x * rect.width, y); else drawLive();
+    }, { capture: true });
+    document.addEventListener('pointermove', (e) => {
+      if (!cur || e.pointerId !== cur.id || e.pointerType !== 'pen') return;
+      e.preventDefault();
+      let evs = [];
+      try { evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; } catch (_) {}
+      if (!evs || !evs.length) evs = [e];
+      for (const ev of evs) {
+        const x = (ev.clientX - cur.rect.left) / cur.rect.width, y = ev.clientY - cur.rect.top;
+        if (cur.erase) { eraseAt(x * cur.rect.width, y); continue; }
+        const p = cur.stroke.p;
+        const lx = p[p.length - 3], ly = p[p.length - 2];
+        if (Math.hypot((x - lx) * cur.rect.width, y - ly) < 1.2) continue;
+        p.push(Math.round(x * 10000) / 10000, Math.round(y * 10) / 10, Math.round((ev.pressure || 0.5) * 100) / 100);
+      }
+      if (!cur.erase) drawLive();
+    }, { capture: true });
+    const finish = (e) => {
+      if (!cur || (e && e.pointerId !== cur.id)) return;
+      const done = cur; cur = null; window.__penCur = null; lockInkScroll(false);
+      const live = document.getElementById('peninkLive');
+      if (live) { const ctx = live.getContext('2d'); ctx && ctx.clearRect(0, 0, live.width, live.height); }
+      if (done.erase) return;
+      // 形狀工具（直線／箭頭／底線等）以起訖兩點存
+      if (!['pen', 'hl'].includes(done.stroke.t) && done.stroke.p.length > 3) {
+        const p = done.stroke.p;
+        done.stroke.p = [p[0], p[1], 0, p[p.length - 3], p[p.length - 2], 0];
+      }
+      const store = loadPenInk();
+      const rec = store[done.key] || { s: [] };
+      rec.s.push(done.stroke);
+      rec.t = Date.now();
+      store[done.key] = rec;
+      savePenInk(store);
+      penRenderInto(done.anchor, rec.s);
+    };
+    document.addEventListener('touchmove', (e) => {
+      const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
+      if (t && cur && cur.id === 99001) document.dispatchEvent(new PointerEvent('pointermove',{pointerType:'pen',pointerId:99001,clientX:t.clientX,clientY:t.clientY,pressure:t.force||0.5,bubbles:true,cancelable:true}));
+    }, { passive:false, capture:true });
+    document.addEventListener('touchend', (e) => {
+      const t = [...(e.changedTouches||[])].find((x)=>x.touchType==='stylus');
+      if (t && cur && cur.id === 99001) finish({ pointerId: 99001 });
+    }, { passive:false, capture:true });
+    document.addEventListener('pointerup', finish, { capture: true });
+    document.addEventListener('pointercancel', finish, { capture: true });
+    if (window.MutationObserver) {
+      new MutationObserver(penScanSoon).observe(document.body, { childList: true, subtree: true });
+    }
+    penScanSoon();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPenInk);
+  else initPenInk();
+
+  global.SixLawsDraw = { open, render, toPNG, preload, W, H, esc, mountOverlay, renderOverlay, inkToPNG, penScan };
 })(window);

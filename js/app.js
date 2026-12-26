@@ -2180,6 +2180,7 @@
   }
 
   function inspectCurrentSelection(isPointerUp = false) {
+    if (app.isCoarsePointer && !app.hlMode) { hideSelectionUI(); return; } // 手只上下滑動；選螢光筆才選字
     if (app.reciteMode) {
       hideSelectionUI();
       return;
@@ -3027,7 +3028,7 @@
     `;
 
     hydrateAttachmentThumbs(elDrawerBody);
-    const area = $('drawerNoteArea');
+    const area = $('drawerNoteArea'); if (area && app.isCoarsePointer) setTimeout(()=>area.focus(),80); // 選筆記直接打字註解
     let selectedColor = curNoteColor;
     const saveNoteNow = (silent = false) => {
       Storage.setNote(key, area.value, selectedColor);
@@ -3754,7 +3755,7 @@
     // Highlighter Mode Topbar Controls
     $('btnHlMode').addEventListener('click', () => {
       app.hlMode = !app.hlMode;
-      $('hlModePill').classList.toggle('active', app.hlMode);
+      $('hlModePill').classList.toggle('active', app.hlMode); document.body.classList.toggle('hl-mode', app.hlMode); if(!app.hlMode) window.getSelection()?.removeAllRanges();
       showToast(app.hlMode ? `螢光筆模式已開啟（選字即畫${COLOR_META[app.hlPresetColor].name}色）` : '已關閉自動螢光筆模式');
     });
 
@@ -4294,7 +4295,7 @@
     $('btnSettingsModal').addEventListener('click', () => {
       const build = (document.querySelector('meta[name="app-build"]') || {}).content || '';
       const info = $('appVersionInfo');
-      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L17（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
+      if (info) info.textContent = `目前版本：${IS_LABOR ? '勞動六法 L18（2026-12-25）' : build}・法規收錄至民國 ${dataCutoff()}・共 ${IS_LABOR ? (app.laborSet.size + 1) + ' 部（含民法僱傭節錄）' : app.catalog.length + ' 部'}法規${location.protocol === 'file:' ? '・檔案模式（無同步）' : ''}`;
       refreshCacheStatus();
       refreshBackupStatus();
       openModal('settingsModal');
@@ -4493,8 +4494,15 @@
         }, 160);
       }, { passive: true });
     }
+    let lastWinW = window.innerWidth;
     window.addEventListener('resize', () => {
       updateBackdrop();
+      // L18：iOS Safari 工具列收合只改高度、寬度不變，不做錨點還原捲動
+      // （原作法書寫中把版面拉回去跳動）；手寫／編輯器開啟中同樣不還原
+      const widthChanged = window.innerWidth !== lastWinW;
+      lastWinW = window.innerWidth;
+      if (!widthChanged || (document.documentElement.classList.contains('ink-lock') || document.documentElement.classList.contains('ink-open')) ||
+          document.documentElement.classList.contains('editor-open')) return;
       if (!resizeAnchor) resizeAnchor = centralArticleKey();
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
@@ -5660,7 +5668,12 @@
     if (inkEditors.has(key)) { inkEditors.get(key).destroy(); inkEditors.delete(key); rerenderArticleCard(lid, aid); return; }
     const card = elReadingContainer.querySelector(`.article-card[data-art-key="${key}"]`);
     if (!card) return;
-    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // L18：不用 smooth 捲動（書寫開始時版面還在滑）；卡片不在可視區才瞬間定位，
+    // 掛載後補償 has-ink padding 造成的位移，條文在畫面上不跳
+    const sr0 = elReadingScroll.getBoundingClientRect();
+    const cr0 = card.getBoundingClientRect();
+    if (cr0.bottom < sr0.top || cr0.top > sr0.bottom) card.scrollIntoView({ block: 'center', behavior: 'auto' });
+    const topBefore = card.getBoundingClientRect().top;
     const body = card.querySelector('.article-body');
     let meta = Storage.listFor('attachments', key).find((x) => x.type === 'ink') || null;
     const rec = meta ? await Attach.get(meta.id) : null;
@@ -5680,6 +5693,13 @@
       onClose: () => { ed.destroy(); inkEditors.delete(key); rerenderArticleCard(lid, aid); showToast('✒️ 手寫已存於本條'); }
     });
     inkEditors.set(key, ed);
+    const shift = card.getBoundingClientRect().top - topBefore;
+    if (shift) {
+      const prevBehavior = elReadingScroll.style.scrollBehavior;
+      elReadingScroll.style.scrollBehavior = 'auto';
+      elReadingScroll.scrollTop += shift;
+      elReadingScroll.style.scrollBehavior = prevBehavior;
+    }
   }
 
   function openDrawingEditor(key, id = null, preset = null) {
@@ -5919,7 +5939,7 @@
       if (!dot) return;
       app.hlPresetColor = dot.dataset.hlPreset;
       document.querySelectorAll('[data-hl-preset]').forEach((d) => d.classList.toggle('selected', d === dot));
-      if (!app.hlMode) { app.hlMode = true; $('hlModePill').classList.add('active'); }
+      if (!app.hlMode) { app.hlMode = true; $('hlModePill').classList.add('active'); document.body.classList.add('hl-mode'); }
       showToast(`已切換螢光筆：${COLOR_META[app.hlPresetColor].name}`);
     });
 
