@@ -1,5 +1,12 @@
 /* 儀表板樣式（自 app.css 抽出） */
 .dash-card { max-width: 1080px; width: min(1080px, 96vw); }
+.dash-card .modal-head { position: sticky; top: -20px; z-index: 6; flex-wrap: wrap; gap: 8px;
+  background: var(--surface); padding: 14px 0 10px; margin: -6px 0 8px; border-bottom: 1px solid var(--border); }
+#dashClose { flex: none; margin-left: auto; min-width: 84px; min-height: 44px; padding: 6px 14px;
+  border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 700;
+  cursor: pointer; touch-action: manipulation; }
+#dashClose::after { content: ' 關閉'; }
+[data-theme="eink"] #dashClose { background: #000; color: #fff; }
 .dash-head-sub { font-size: 12.5px; opacity: .72; margin-right: auto; }
 .dash-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0 4px; }
 .dash-kpi { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;

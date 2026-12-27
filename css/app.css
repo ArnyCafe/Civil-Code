@@ -2130,6 +2130,12 @@ mark.search-hit {
 }
 .dd-menu.right { left: auto; right: 0; }
 .dd-menu .toggle-pill, .dd-menu .filter-chip { justify-content: flex-start; text-align: left; width: 100%; }
+.dd-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 2px 2px 6px; margin-bottom: 2px; border-bottom: 1px solid var(--border); font-weight: 700; }
+.dd-close { flex: none; min-width: 76px; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 8px;
+  background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.dd-close:active { background: var(--accent-hover); }
+[data-theme="eink"] .dd-close { background: #000; color: #fff; }
 .dd-menu .toggle-pill::before { content: '☐ '; }
 .dd-menu .toggle-pill.active::before { content: '☑ '; }
 .filter-current { display: inline-flex; align-items: center; gap: 4px; }

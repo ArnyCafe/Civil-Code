@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v298（2026-12-27 01:10 更新）">
+  <meta name="app-build" content="v299（2026-12-27 08:00 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -52,6 +52,7 @@
       <details class="dd" id="ddDisplay">
                   <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
                   <div class="dd-menu right">
+                  <div class="dd-menu-head"><span>顯示</span><button type="button" class="dd-close" data-dd-close aria-label="關閉顯示面板">✕ 關閉</button></div>
                   <button class="toggle-pill" id="btnDisplayAll" title="顯示選單全部開啟">全選</button>
                   <button class="toggle-pill" id="btnDisplayNone" title="顯示選單全部關閉">全不選</button>
                   <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
@@ -130,6 +131,7 @@
         <details class="dd" id="ddFilter">
           <summary class="filter-chip" title="只顯示符合條件的條文">篩選</summary>
           <div class="dd-menu">
+            <div class="dd-menu-head"><span>篩選</span><button type="button" class="dd-close" data-dd-close aria-label="關閉篩選面板">✕ 關閉</button></div>
             <button class="filter-chip active" data-art-filter="all">全部條文</button>
             <button class="filter-chip" data-art-filter="bookmarks">★ 書籤</button>
             <button class="filter-chip" data-art-filter="highlights">🖍 有畫重點</button>
@@ -148,6 +150,7 @@
         <details class="dd" id="ddExport" style="margin-left:auto">
           <summary class="filter-chip" title="把目前顯示（篩選後）的條文匯出">⤓ 匯出</summary>
           <div class="dd-menu right">
+            <div class="dd-menu-head"><span>匯出</span><button type="button" class="dd-close" data-dd-close aria-label="關閉匯出面板">✕ 關閉</button></div>
             <button class="filter-chip" data-export-view="md">Markdown（.md）</button>
             <button class="filter-chip" data-export-view="print">列印／存成 PDF</button>
           </div>

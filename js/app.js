@@ -3723,6 +3723,11 @@
       e.stopPropagation();
       document.querySelector('#ddFilter [data-art-filter="all"]')?.click();
     });
+    // 面板上直接關閉（✕ 關閉鈕在面板頂部，觸控不必找頁首原鈕）
+    document.addEventListener('click', (e) => {
+      const c = e.target.closest ? e.target.closest('[data-dd-close]') : null;
+      if (c) { const d = c.closest('details.dd'); if (d) d.open = false; }
+    });
     // 點選下拉外部即收合
     document.addEventListener('click', (e) => {
       document.querySelectorAll('details.dd[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
@@ -3933,9 +3938,9 @@
         hideEditHighlightPopover();
         $('insertMenu').classList.remove('open');
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+        document.querySelectorAll('details.dd[open]').forEach((d) => { d.open = false; });
         if (IS_LABOR) {
           // L13：顯示選單與勞動強化面板（判決關鍵字等）可用 Esc 收起
-          const dd = $('ddDisplay'); if (dd) dd.removeAttribute('open');
           document.querySelectorAll('.labor-l2-backdrop').forEach((m) => m.remove());
         }
       }
