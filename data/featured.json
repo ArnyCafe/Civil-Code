@@ -65,6 +65,34 @@
    "rssDate": "2026-12-24",
    "edition": "full",
    "rssOrder": 7
+  },
+  {
+   "title": "中科院退休金三則合併（勞基法第84條之2分段計算）",
+   "caseNo": "115年度台上字第1480、1575、1663號",
+   "court": "最高法院",
+   "date": "2026-11-30",
+   "gist": "勞基法第84條之2分段計算分的是退休金給與標準、不是年資：15年門檻自最初受僱起算，逐年換約類推勞基法第10條合併計算，45基數上限不能替代分段計算。三則：115台上1480、1575（115-11-30）、1663（115-11-19）。",
+   "arts": "勞動基準法§84-2、§10",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1480%2c20261130%2c1&ot=in",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-28",
+   "edition": "both",
+   "rssOrder": 6,
+   "links": [
+    {
+     "label": "115台上1480判決全文",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1480%2c20261130%2c1&ot=in"
+    },
+    {
+     "label": "115台上1575判決全文",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1575%2c20261130%2c1&ot=in"
+    },
+    {
+     "label": "115台上1663判決全文",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c1663%2c20261119%2c1&ot=in"
+    }
+   ]
   }
  ]
 }
