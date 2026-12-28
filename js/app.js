@@ -430,6 +430,17 @@
     // v240 判解類晶片各開關（舊 showStudyChips=false 遷移為憲釋關）
     const chipShow = Object.assign({}, s.chipShow || {});
     if (s.showStudyChips === false && chipShow.rulings === undefined) chipShow.rulings = false;
+    // L37：顯示選單補勞動問題／考題開關（殼上缺者注入，兩邊殼同開關）
+    [['issues','💡 勞動問題'],['exams','📝 考題']].forEach(([k,label])=>{
+      if(document.querySelector(`[data-chip-toggle="${k}"]`))return;
+      const anchor=document.querySelector('[data-chip-toggle="foreign"]')||document.querySelector('[data-chip-toggle]');
+      if(!anchor)return;
+      const b=document.createElement('button');b.className='toggle-pill active';b.dataset.chipToggle=k;
+      b.title='顯示或隱藏條文下'+label+'入口';b.textContent=label;
+      anchor.parentNode.insertBefore(b,anchor);
+      b.addEventListener('click',()=>{const st=Storage.getSettings(),cs=Object.assign({},st.chipShow||{});
+        cs[k]=cs[k]===false;Storage.updateSettings({chipShow:cs,showStudyChips:true});applySettingsToDOM();});
+    });
     document.querySelectorAll('[data-chip-toggle]').forEach((b) => {
       const k = b.dataset.chipToggle, on = chipShow[k] !== false;
       b.classList.toggle('active', on);

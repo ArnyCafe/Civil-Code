@@ -2703,7 +2703,7 @@ body.labor-l1 .study-chip.chip-foreign{display:none}
 .hide-chip-book .study-chip[data-study-toggle="book"], .hide-chip-book .side-entry[data-side-view="book"] { display:none !important; }
 .hide-chip-rulings .study-chip[data-study-toggle="rulings"], .hide-chip-rulings .side-entry[data-side-view="rulings"] { display:none !important; }
 .hide-chip-grand .study-chip[data-study-toggle="grand"], .hide-chip-grand .side-entry[data-side-view="grand"] { display:none !important; }
-.hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"] { display:none !important; }
+.hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"], .hide-chip-issues .labor-article-problems { display:none !important; } /* L37 勞動問題入口收合 */
 .hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
 .hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
 .hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }
