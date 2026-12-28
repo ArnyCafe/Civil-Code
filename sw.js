@@ -1,4 +1,4 @@
-const CACHE_NAME = 'six-laws-shell-L35-20261226';
+const CACHE_NAME = 'six-laws-shell-v299-L36-20261228';
 // Law data lives in a version-independent cache so app updates do not
 // wipe a completed "cache all laws" download (~50 MB).
 const DATA_CACHE = 'six-laws-data';
@@ -49,6 +49,10 @@ const APP_SHELL = [
   './js/app.js',
   './js/tts.js',
   './js/my-notes.js',
+  './js/dashboard.js',
+  './css/dashboard.css',
+  './data/dashboard-index.js',
+  './data/dashboard-index.json',
   './data/compare/foreign_map.json',
   './data/compare/labor_map.json',
   './data/index.json',
