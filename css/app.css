@@ -53,6 +53,7 @@
   --topbar-h: 54px;
   --sidebar-w: 300px;
   --drawer-w: 410px;
+  --reading-w: 820px; /* 條文欄寬：reading-container 與快速拉取共用 */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -749,7 +750,7 @@ button {
 }
 
 .reading-container {
-  max-width: 820px;
+  max-width: var(--reading-w);
   margin: 0 auto;
 }
 
@@ -2129,6 +2130,12 @@ mark.search-hit {
 }
 .dd-menu.right { left: auto; right: 0; }
 .dd-menu .toggle-pill, .dd-menu .filter-chip { justify-content: flex-start; text-align: left; width: 100%; }
+.dd-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 2px 2px 6px; margin-bottom: 2px; border-bottom: 1px solid var(--border); font-weight: 700; }
+.dd-close { flex: none; min-width: 76px; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 8px;
+  background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.dd-close:active { background: var(--accent-hover); }
+[data-theme="eink"] .dd-close { background: #000; color: #fff; }
 .dd-menu .toggle-pill::before { content: '☐ '; }
 .dd-menu .toggle-pill.active::before { content: '☑ '; }
 .filter-current { display: inline-flex; align-items: center; gap: 4px; }
@@ -2494,27 +2501,36 @@ mark.search-hit {
 .reading-vertical .article-body { height: 100%; }
 .reading-vertical { height: calc(100dvh - 250px); }
 
-/* 快速拉取桿：閱讀區右緣，每50條一節點 */
+/* 條文快選（快速拉取桿）：貼條文欄（置中 --reading-w）左方，每50條一節點。
+   right 依條文欄右緣計算，不貼視窗右緣：左欄／右欄開關只改變
+   main-pane 寬度，桿永遠跟著條文欄右邊（有左欄時約在視窗中間）。
+   窄視窗條文欄滿寬時退回右緣 2px。 */
 .main-pane { position: relative; }
 .scrub-rail {
-  position: absolute; right: 2px; top: 150px; bottom: 30px; width: 26px;
+  position: absolute; left: max(2px, calc((100% - var(--reading-w)) / 2 - 24px)); top: 150px; bottom: 30px; width: 26px;
   z-index: 30; cursor: pointer; touch-action: none;
 }
 .scrub-rail::before {
   content: ''; position: absolute; right: 5px; top: 0; bottom: 0;
-  width: 3px; border-radius: 2px; background: var(--border);
+  width: 5px; border-radius: 3px; background: var(--accent-hover, var(--accent));
+  box-shadow: 0 0 0 1px var(--accent-light), var(--shadow-sm);
 }
 .scrub-node {
   position: absolute; right: 0; transform: translateY(-50%);
   display: flex; align-items: center; gap: 2px;
-  font-size: 9px; color: var(--text-muted); pointer-events: none;
+  font-size: 10px; font-weight: 800; color: var(--accent-hover, var(--accent)); pointer-events: none;
+  background: var(--accent-light); border: 1px solid var(--accent); border-radius: 999px;
+  padding: 0 2px 0 5px; box-shadow: var(--shadow-sm);
   font-variant-numeric: tabular-nums;
 }
 .scrub-node::after {
-  content: ''; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--surface); border: 2px solid var(--accent); flex: none;
+  content: ''; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--accent-hover, var(--accent)); border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1.5px var(--accent); flex: none;
 }
-.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node { color: var(--accent); font-weight: 700; }
+.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node {
+  background: var(--accent-hover, var(--accent)); color: var(--bg-elevated); }
+.scrub-rail:hover::before, .scrub-rail.scrubbing::before { width: 7px; }
 @media (max-width: 700px) { .scrub-rail { top: 170px; width: 22px; } }
 
 /* 函釋已不適用 + 面板畫重點 */
@@ -2687,7 +2703,7 @@ body.labor-l1 .study-chip.chip-foreign{display:none}
 .hide-chip-book .study-chip[data-study-toggle="book"], .hide-chip-book .side-entry[data-side-view="book"] { display:none !important; }
 .hide-chip-rulings .study-chip[data-study-toggle="rulings"], .hide-chip-rulings .side-entry[data-side-view="rulings"] { display:none !important; }
 .hide-chip-grand .study-chip[data-study-toggle="grand"], .hide-chip-grand .side-entry[data-side-view="grand"] { display:none !important; }
-.hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"] { display:none !important; }
+.hide-chip-issues .study-chip[data-study-toggle="issues"], .hide-chip-issues .side-entry[data-side-view="issues"], .hide-chip-issues .labor-article-problems { display:none !important; } /* L37 勞動問題入口收合 */
 .hide-chip-interp .study-chip[data-study-toggle="interp"], .hide-chip-interp .side-entry[data-side-view="interp"] { display:none !important; }
 .hide-chip-exams .study-chip[data-study-toggle="exams"], .hide-chip-exams .side-entry[data-side-view="exams"] { display:none !important; }
 .hide-chip-foreign .study-chip[data-study-toggle="foreign"], .hide-chip-foreign .side-entry[data-side-view="foreign"] { display:none !important; }
@@ -2996,4 +3012,96 @@ body .chapter-heading{position:sticky;top:0;z-index:5;background:var(--bg,#fff)}
 @media (max-width:640px){
   body .penink-bar{right:6px;max-width:calc(100vw - 12px)}
   body .sidebar-edge-tab{width:24px}
+}
+
+/* v272 大六法條號列收細（Arny：條號欄愈細愈好）：卡片內距、條號列
+   高度與間距壓縮，條號/主旨字級微縮，按鈕列高 30→24px（觸控 26px）。
+   只套大六法，勞動版 L35 原有收細不動。 */
+body:not(.labor-l1) .article-card{padding:3px 10px 3px;margin-bottom:2px}
+body:not(.labor-l1) .article-card:not(.is-deleted)>.article-header{margin:-3px -10px 2px;padding:0 6px;gap:4px;min-height:0}
+body:not(.labor-l1) .article-id-group{gap:5px}
+body:not(.labor-l1) .article-no{padding:0 6px;font-size:11.5px;line-height:1.15}
+body:not(.labor-l1) .article-subject{padding:0 5px;line-height:1.15}
+body:not(.labor-l1) .article-actions{gap:1px}
+body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:12px}
+@media (max-width:860px){
+  body:not(.labor-l1) .article-card{padding:3px 10px 3px}
+  body:not(.labor-l1) .article-card:not(.is-deleted)>.article-header{margin:-3px -10px 2px;padding:0 6px}
+}
+@media (hover:none){
+  body:not(.labor-l1) .art-btn{height:26px;min-width:28px}
+}
+
+/* 儀表板 v275：KPI 磚＋卡片格線，每卡重要性/考試連結說明，
+   修法分法律/命令兩欄。 */
+
+/* 三欄邊線深色：左欄右緣／右欄左緣加深加粗，一眼分欄；深色介面反相為亮色 */
+:root { --col-border: var(--accent-hover, #142944); }
+[data-theme="dark"] { --col-border: #e8eaee; }
+.sidebar { border-right: 3px solid var(--col-border); }
+.sidebar.collapsed { border-right: none; }
+.right-drawer { border-left: 3px solid var(--col-border); }
+.right-drawer.closed { border-left: none; }
+@media (max-width: 760px) {
+  .right-drawer { border-left: none; border-top: 3px solid var(--col-border); }
+}
+
+/* 六法標誌：截圖/app icon 格式——深藍圓角方塊、金色六法二字（金框內線） */
+.brand-badge {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border-radius: 9px;
+  background: linear-gradient(135deg, #1b365d, #102340);
+  color: #e8c877; font-family: "Brand Shufa","Moe Li","DFKai-SB","BiauKai",serif;
+  font-size: 19px; font-weight: 700; letter-spacing: 1px; line-height: 1;
+  box-shadow: inset 0 0 0 1.5px rgba(201,155,73,.75), inset 0 0 0 4px #142c4e,
+              inset 0 0 0 5px rgba(201,155,73,.4), var(--shadow-sm);
+}
+@media (max-width: 760px) { .brand-badge { width: 34px; height: 34px; font-size: 16px; border-radius: 8px; } }
+
+/* 更正：三欄邊線與介面相同，不需深色 */
+.sidebar { border-right: 1px solid var(--border); }
+.sidebar.collapsed { border-right: none; }
+.right-drawer { border-left: 1px solid var(--border); }
+.right-drawer.closed { border-left: none; }
+@media (max-width: 760px) {
+  .right-drawer { border-left: none; border-top: 1px solid var(--border); }
+}
+/* 條文快選桿：比介面明顯、看得到，但不要太突然／不過分明顯 */
+.scrub-rail::before {
+  width: 4px; background: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: none;
+}
+.scrub-node {
+  font-size: 9.5px; font-weight: 700; color: var(--accent);
+  background: var(--accent-light); border: none; box-shadow: none;
+  padding: 0 2px 0 5px;
+}
+.scrub-node::after {
+  width: 10px; height: 10px;
+  background: var(--surface); border: 2px solid var(--accent); box-shadow: none;
+}
+.scrub-rail:hover .scrub-node, .scrub-rail.scrubbing .scrub-node {
+  background: var(--accent-light); color: var(--accent-hover, var(--accent));
+}
+.scrub-rail:hover::before, .scrub-rail.scrubbing::before {
+  width: 5px; background: color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+/* 重要按鍵：如截圖深藍跳色、白字（儀表／新聞／主要動作／已選分段） */
+#btnDashboard, #btnNews, .btn-primary {
+  background: linear-gradient(135deg, #1b365d, #102340) !important;
+  color: #ffffff !important; border: 1px solid #102340 !important;
+  font-weight: 700; box-shadow: var(--shadow-sm);
+}
+#btnDashboard:hover, #btnNews:hover, .btn-primary:hover {
+  background: linear-gradient(135deg, #24497c, #1b365d) !important; color: #ffffff !important;
+}
+#btnDashboard .btn-lbl, #btnNews .btn-lbl { color: #ffffff; }
+.seg-btn.active, .filter-chip.active {
+  background: linear-gradient(135deg, #1b365d, #102340) !important;
+  color: #ffffff !important; border-color: #102340 !important; font-weight: 700;
+}
+[data-theme="eink"] #btnDashboard, [data-theme="eink"] #btnNews,
+[data-theme="eink"] .btn-primary, [data-theme="eink"] .seg-btn.active {
+  background: #000 !important; color: #fff !important; border-color: #000 !important;
 }
