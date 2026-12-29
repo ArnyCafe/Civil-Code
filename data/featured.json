@@ -2,6 +2,27 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
+   "title": "績效考核懲處審查（未依績效管理辦法完成考核即要求改善計畫、連記三大過解僱）",
+   "caseNo": "115年度台上字第977號",
+   "court": "最高法院",
+   "date": "2026-10-29",
+   "gist": "雇主績效考核與懲處有裁量餘地，但違法、程序明顯瑕疵或權利濫用者法院得審查；未依績效管理辦法完成考核即據以要求改善計畫、連記三大過解僱，不能以經營自治免於審查。原判決廢棄，發回臺灣高等法院臺南分院。選用於2026年12月29日RSS",
+   "arts": "勞動基準法§12、勞工退休金條例§6、§14、§31、勞資爭議處理法§8、民事訴訟法§477、§478",
+   "url": "https://judgment.judicial.gov.tw/FJUD/printData.aspx?id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c977%2c20261029%2c1",
+   "labor": true,
+   "ai": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-29",
+   "edition": "both",
+   "rssOrder": 3,
+   "links": [
+    {
+     "label": "115台上977判決全文",
+     "url": "https://judgment.judicial.gov.tw/FJUD/printData.aspx?id=TPSV%2c115%2c%e5%8f%b0%e4%b8%8a%2c977%2c20261029%2c1"
+    }
+   ]
+  },
+  {
    "title": "勞工保險條例事件（老年年金提前請領期間之計算）",
    "caseNo": "115年度簡上字第31號",
    "court": "高雄高等行政法院高等行政訴訟庭第一庭",
