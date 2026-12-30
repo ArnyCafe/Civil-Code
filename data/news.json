@@ -1,10 +1,30 @@
 {
- "updatedAt": "2026-12-29 09:00",
+ "updatedAt": "2026-12-30 09:00",
  "sources": [
   {
    "id": "judicial",
    "name": "司法院裁判書",
    "items": [
+    {
+     "title": "中華電信工會赴礁溪抗議，要求加薪、簽團體協約、恢復工會公假公差（協商逾3年）",
+     "date": "2026-12-29",
+     "url": "https://news.tvbs.com.tw/life/4072002",
+     "summary": "工會以集體行動施壓團協進度，涉及工會公假與團體協商誠信議題；公司說法待併查。選用於2026年12月30日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "TVBS",
+     "category": "司法新聞",
+     "rssDate": "2026-12-30",
+     "edition": "both",
+     "rssOrder": 3,
+     "employerAction": "無新制；雇主團協協商應留紀錄，工會公假依工會法與團協約定辦理。",
+     "links": [
+      {
+       "label": "TVBS報導",
+       "url": "https://news.tvbs.com.tw/life/4072002"
+      }
+     ]
+    },
     {
      "title": "楠梓電子菲籍勞工膳宿費案二審再判給付（臺灣高等法院高雄分院114年度勞上字第26號）",
      "date": "2026-11-30",
@@ -100,6 +120,48 @@
    "fetchedAt": "2026-12-21 23:47",
    "error": "",
    "items": [
+    {
+     "title": "勞資爭議法律及生活費用扶助辦法第6條、第46條修正，2027-01-01施行（勞動部115-12-15勞動關3字第1150145016號令，2027年勞動部新制第20項擴大勞工法律扶助）",
+     "date": "2026-12-15",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170131",
+     "summary": "有資力認定放寬：月收入門檻由逾6萬5千元放寬為逾7萬元，資產逾300萬元、自住不動產不計。定自2027-01-01施行，尚未施行、現行條文未覆寫。選用於2026年12月30日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "行政院公報",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "both",
+     "rssOrder": 1,
+     "effectiveDate": "2027-01-01",
+     "employerAction": "2027-01-01施行；雇主無直接義務，元旦後勞工申請扶助按新門檻。",
+     "links": [
+      {
+       "label": "行政院公報修正令",
+       "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=170131"
+      }
+     ]
+    },
+    {
+     "title": "違反就業保險法經罰鍰，2027-01-01起公布單位名稱、負責人姓名、違反事實及處分金額（勞動部2027年新制）",
+     "date": "2026-12-23",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102791/",
+     "summary": "就保違規裁罰資訊公開，比照勞基法公布機制，2027-01-01施行。選用於2026年12月30日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "勞動部",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "both",
+     "rssOrder": 2,
+     "effectiveDate": "2027-01-01",
+     "employerAction": "2027-01-01施行；雇主應核對投保薪資申報與就保義務，避免裁罰公布。",
+     "links": [
+      {
+       "label": "勞動部2027年新制說明",
+       "url": "https://www.mol.gov.tw/1607/1632/1633/102791/"
+      }
+     ]
+    },
     {
      "title": "托兒設施費用加成減除200%，2027-01-01施行（性別平等工作法增訂第23條之1，2027年勞動部新制第9項）",
      "date": "2026-12-04",
