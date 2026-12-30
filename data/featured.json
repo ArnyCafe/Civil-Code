@@ -2,6 +2,50 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
+   "title": "同一工作規則留任獎金，兩判決結論相反（默示同意認定一否一肯）",
+   "caseNo": "115年度勞訴字第8號／115年度勞簡字第12號",
+   "court": "臺灣臺北地方法院",
+   "date": "2026-11-25",
+   "gist": "兩案同為星特邇工作規則第20條留任獎金返還：115勞訴8（115-11-25）駁回返還，115勞簡12（115-09-11）判返還424,504元。默示同意認定一否一肯，須辨明是事實基礎不同（有無反映短發、領取情形、久任條件、「事實上無意見」差距）還是法律見解相反，並對照106台上1255門檻。選用於2026年12月30日RSS",
+   "arts": "勞動基準法§70、民法§153",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV,115,勞訴,8,20261125,1",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-30",
+   "edition": "both",
+   "rssOrder": 4,
+   "links": [
+    {
+     "label": "臺北地院115年度勞訴字第8號判決",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV,115,勞訴,8,20261125,1"
+    },
+    {
+     "label": "臺北地院115年度勞簡字第12號判決",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV%2C115%2C%E5%8B%9E%E7%B0%A1%2C12%2C20260911%2C1"
+    }
+   ]
+  },
+  {
+   "title": "【霸凌／性騷特別欄】申訴霸凌後未隔離雙方，資遣費等請求駁回",
+   "caseNo": "115年度勞訴字第26號",
+   "court": "臺灣嘉義地方法院",
+   "date": "2026-12-08",
+   "gist": "職場霸凌防治措施準則不溯及既往；申訴後是否隔離須評估具體侵害風險，不是申訴人要求就一定要隔離，雇主不隔離應留風險評估紀錄。選用於2026年12月30日RSS",
+   "arts": "職業安全衛生法§22-1、勞動基準法§14",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=CYDV,115,勞訴,26,20261208,1",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-30",
+   "edition": "both",
+   "rssOrder": 5,
+   "links": [
+    {
+     "label": "嘉義地院115年度勞訴字第26號判決",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=CYDV,115,勞訴,26,20261208,1"
+    }
+   ]
+  },
+  {
    "title": "績效考核懲處審查（未依績效管理辦法完成考核即要求改善計畫、連記三大過解僱）",
    "caseNo": "115年度台上字第977號",
    "court": "最高法院",
