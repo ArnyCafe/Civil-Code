@@ -21,7 +21,7 @@
     { id: 'big', label: '大', title: '大六法（完整版）', href: root, color: '#1d3557' },
     { id: 'labor', label: '勞動', title: '勞動六法', href: root + 'labor/', color: '#14532d' },
     { id: 'small', label: '小', title: '小六法（考用筆記，先精簡再自己加）', href: root + 'm/', color: '#8f2a20' },
-    { id: 'small-labor', label: '勞小', title: '勞動小六法（先全給再刪減）', href: root + 'ml/', color: '#14532d' },
+    { id: 'small-labor', label: '勞小', title: '勞動小六法（勞動四法起步）', href: root + 'ml/', color: '#14532d' },
   ];
 
   function currentArticle() {
@@ -90,7 +90,7 @@
   function render() {
     injectStyle();
     document.querySelectorAll('.edition-switch').forEach((nav) => {
-      nav.innerHTML = EDITIONS.map((e) =>
+      nav.innerHTML = EDITIONS.filter((e) => current !== 'small-labor' || e.id === 'labor' || e.id === 'small-labor').map((e) => // lm1
         `<button type="button" data-edition="${e.id}" title="切換到${e.title}" aria-label="切換到${e.title}"` +
         (e.id === current ? ` class="on" aria-current="true" style="background:${e.color}"` : '') +
         `>${e.label}</button>`).join('');
