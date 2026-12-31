@@ -8,7 +8,8 @@
   let index = null;
   let caseDates = null; // 案號→裁判日期映射（司法院批次查詢）：{ "sys|court|year|word|num": "CODE,date[,suffix]" }
   let stars = null;
-  let refCases = null; // 最高法院具有參考價值裁判《值得參考》：{lawId:{artId:[{no,date,cause,t,sys,src}]}}
+  let refCases = null;
+  let caseGists = null; // 裁判要旨補齊：{caseKey:{g:要旨,u:直連}}，星等列與原書僅列字號者顯示 // 最高法院具有參考價值裁判《值得參考》：{lawId:{artId:[{no,date,cause,t,sys,src}]}}
   const refFor = (lawId, artId) => (refCases && refCases[lawId] && refCases[lawId][artId]) || []; // 使用者「民法裁判重要性總表」：{ cases: {key: {st}}, arts: {artId: [{st, q, c: [字號]}]} }
   const starRows = (lawId, artId) => (lawId === 'civil' && stars && stars.arts[artId]) || [];
   const caseKey = (s) => { s = String(s || '').replace(/臺/g, '台').replace(/^廢/, '').replace(/渝/, ''); let m = s.match(/(\d+)年度?([^\d字]+?)字第(\d+)號/); if (m) return m[1] + m[2] + m[3]; m = s.match(/^(\d+)([台渝滬]?[上抗再聲簡非大]+)(\d+)/); return m ? m[1] + m[2] + m[3] : ''; };
@@ -41,6 +42,7 @@
     await loadIndex();
     await loadCaseDates();
     if (!refCases) refCases = (await load('./data/book/ref-cases.json', '__REF_CASES__')) || {};
+    if (!caseGists) caseGists = (await load('./data/book/case-gists.json', '__CASE_GISTS__')) || {};
     if (!index.laws[lawId]) { if (!cache.has(lawId)) cache.set(lawId, {}); return cache.get(lawId); }
     if (cache.has(lawId)) return cache.get(lawId);
     const d = (await load(`./data/book/${lawId}.json`, '__BOOK__', lawId)) || {};
@@ -304,6 +306,11 @@
     const rcs = refFor(lawId, artId);
     if (!e && !sr.length && !rcs.length) return '<div class="empty-hint" style="padding:10px;">本條無資料。</div>';
     let h = '<div class="bk-panel">';
+    // 裁判要旨：問題意識之外，逐案摘選要旨（站內判解文字或判決原文摘選，點案號看全文）
+    const gistHTML = (cases) => (cases || []).map((c) => {
+      const g = caseGists && caseGists[caseKey(c)];
+      return g && g.g ? `<div class="bk-gist">【裁判要旨】${cases.length > 1 ? esc(c) + '：' : ''}${esc(g.g)}</div>` : `<div class="bk-gist fk-none">【裁判要旨】未能尋獲要旨，點案號看全文</div>`;
+    }).join('');
     if (sr.length) {
       // 本條所屬分段（每 20 條）之主題與核心問題
       const n = parseInt(artId, 10), lo = Math.floor((n - 1) / 20) * 20 + 1;
@@ -311,12 +318,12 @@
       h += '<div class="bk-sec">★ 裁判重要性</div>';
       if (seg) h += `<div class="bk-seg">第 ${lo}–${lo + 19} 條・${esc(seg.th)}：${esc(seg.q)}</div>`;
       h += '<ul class="bk-stars">' + sr.map((r) =>
-        `<li><span class="bk-star">${'★'.repeat(r.st)}${'☆'.repeat(5 - r.st)}</span> <span class="bk-src">${r.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">💡 ${esc(r.q)}</div></li>`).join('') + '</ul>';
+        `<li><span class="bk-star">${'★'.repeat(r.st)}${'☆'.repeat(5 - r.st)}</span> <span class="bk-src">${r.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">💡 ${esc(r.q)}</div>${gistHTML(r.c)}</li>`).join('') + '</ul>';
       // 優先對讀：本條星等裁判出現在對讀組時列出
       const mine = new Set(sr.flatMap((r) => r.c.map(caseKey)));
       const rd = (stars.reads || []).filter((x) => x.k.some((k) => mine.has(k)));
       if (rd.length) h += '<ul class="bk-stars bk-reads">' + rd.map((x) =>
-        `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div></li>`).join('') + '</ul>';
+        `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div>${gistHTML(x.c)}</li>`).join('') + '</ul>';
     }
     if (!e && !rcs.length) return h + '<div class="bk-foot">星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。</div></div>';
     const dd = deduped(e || {});
@@ -360,7 +367,7 @@
     const fkItem = (x, isPrec) => {
       const head = `${isPrec ? precBadge : ''}<span class="bk-src fk-no">${caseLink(lawId, x.no)}${x.ab === 3 ? '・本條已刪除' : x.ab === 2 ? '・廢止' : x.ab ? '・不再援用' : ''}</span>${starBadge(lawId, x.no)}`;
       const warn = (x.ok || !x.t) ? '' : '<span class="bk-ocr" title="尚未與官方全文比對">未比對</span>';
-      const body = x.t ? bold(cleanT(x.t), null) : '<span class="fk-none">（原書僅列字號）</span>';
+      const body = x.t ? bold(cleanT(x.t), null) : ((caseGists && caseGists[caseKey(x.no)]) ? '【裁判要旨】' + esc(caseGists[caseKey(x.no)].g) : '<span class="fk-none">（原書僅列字號，未能尋獲要旨）</span>');
       return `<li data-bk-text="${esc(((x.t || '') + ' ' + x.no).toLowerCase())}">${head}${warn}<div class="fk-t">${body}</div></li>`;
     };
     const groups = new Map();

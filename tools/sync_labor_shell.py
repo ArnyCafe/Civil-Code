@@ -61,7 +61,7 @@ out = out.replace('title="切換側邊欄 (法典/目錄/筆記)" aria-label="�
 out = out.replace('title="關閉側欄" aria-label="關閉側欄"', 'title="關閉條文側欄" aria-label="關閉條文側欄"')
 # 版號：勞動六法 L 系列（與大六法 V 分開遞增）
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 AG4（2027-01-01 04:36 台北時間更新）">', out)
+          '<meta name="app-build" content="勞動六法 AG6（2027-01-01 04:48 台北時間更新）">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)
