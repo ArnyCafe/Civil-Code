@@ -243,11 +243,17 @@
       if (state.notes[artKey]) state.tombstones['nt:' + artKey] = Date.now();
       delete state.notes[artKey];
     } else {
-      const prevColor = (state.notes[artKey] && state.notes[artKey].color) || 'indigo';
+      const prev = state.notes[artKey];
+      const prevColor = (prev && prev.color) || 'indigo';
+      const history = (prev && Array.isArray(prev.history)) ? prev.history.slice() : [];
+      if (prev && prev.content && prev.content !== trimmed) {
+        history.push({ content: prev.content, updatedAt: prev.updatedAt || Date.now() });
+      }
       state.notes[artKey] = {
         content: trimmed,
         color: color || prevColor,
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
+        history: history.slice(-20)
       };
     }
     persistNow();

@@ -6,7 +6,7 @@
   const COLORS = [
     { id: 'yellow', name: '黃', label: '重點', hex: '#ffe052', bg: 'rgba(255,224,82,0.52)', bd: '#d6a400', ink: '#7a5c00', dbg: 'rgba(250,204,21,0.32)', dbd: '#facc15' },
     { id: 'orange', name: '橘', label: '例外', hex: '#ffba76', bg: 'rgba(255,186,118,0.52)', bd: '#d46b1a', ink: '#8c4007', dbg: 'rgba(251,146,60,0.34)', dbd: '#fb923c' },
-    { id: 'red', name: '紅', label: '必背', hex: '#ff8a80', bg: 'rgba(255,122,110,0.45)', bd: '#d32f2f', ink: '#8e1b1b', dbg: 'rgba(248,113,113,0.34)', dbd: '#f87171' },
+    { id: 'red', name: '紅', label: '實務重要意見', hex: '#ff8a80', bg: 'rgba(255,122,110,0.45)', bd: '#d32f2f', ink: '#8e1b1b', dbg: 'rgba(248,113,113,0.34)', dbd: '#f87171' },
     { id: 'pink', name: '粉', label: '爭點', hex: '#ffa0b8', bg: 'rgba(255,168,189,0.5)', bd: '#d14d72', ink: '#8c2344', dbg: 'rgba(244,114,182,0.34)', dbd: '#f472b6' },
     { id: 'purple', name: '紫', label: '學說', hex: '#c9a7ff', bg: 'rgba(196,160,255,0.48)', bd: '#7e57c2', ink: '#4a2a86', dbg: 'rgba(167,139,250,0.34)', dbd: '#a78bfa' },
     { id: 'blue', name: '藍', label: '實務', hex: '#8ac8ff', bg: 'rgba(142,202,255,0.5)', bd: '#2374ab', ink: '#134a73', dbg: 'rgba(96,165,250,0.32)', dbd: '#60a5fa' },

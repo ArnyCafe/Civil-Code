@@ -17,13 +17,13 @@
   --text: #22201c;
   --text-secondary: #5a5346;
   --text-muted: #6b6252;
-  --accent: #1e3a5f;
-  --accent-light: #e7eef6;
-  --accent-hover: #142944;
+  --accent: #245c46;
+  --accent-light: #e0efe6;
+  --accent-hover: #17402f;
   --gold: #9a6e22;
   --gold-bg: #f6ecd7;
-  --link: #1c5a8a;
-  --link-underline: rgba(28, 90, 138, 0.42);
+  --link: #1f6b4a;
+  --link-underline: rgba(31, 107, 74, 0.42);
   --danger: #b9382c;
   --danger-bg: #fceae8;
   --shadow-sm: 0 1px 3px rgba(34, 28, 16, 0.06);
