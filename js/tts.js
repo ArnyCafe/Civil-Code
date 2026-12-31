@@ -130,7 +130,12 @@
       if (!isNaN(t) && n > t) continue;
       const chunks = chunksOf(it.c);
       if (!chunks.length) continue;
-      q.push({ id: it.id, no: noText(it.no), chunks: [noText(it.no) + '。'].concat(chunks) });
+      // 2027-01-01 Arny：朗讀同時讀法條要旨（自訂題旨優先，其次資料 ti）
+      let title = '';
+      try { title = (window.SixLawsStorage && SixLawsStorage.getCustomTitle) ? (SixLawsStorage.getCustomTitle(law.id + ':' + it.id) || '') : ''; } catch (e) {}
+      if (!title) title = String(it.ti || '').trim();
+      const head = noText(it.no) + (title ? '，' + title + '。' : '。');
+      q.push({ id: it.id, no: noText(it.no), title, text: String(it.c || ''), chunks: [head].concat(chunks) });
     }
     return q;
   }
@@ -219,6 +224,7 @@
     st.paused = true; st.token++;
     synth.cancel();
     save();
+    showNow();
     status();
     buttons();
   }
@@ -241,17 +247,43 @@
   }
 
   // ---------- 畫面 ----------
+  let lastMarkedId = null;
+  // 2027-01-01 Arny：邊朗讀，畫面中間出現正在朗讀的條文
+  function nowCard() {
+    let el = $('ttsNow');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'ttsNow'; el.className = 'tts-now'; el.hidden = true;
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<div class="tts-now-head"></div><div class="tts-now-body"></div><div class="tts-now-foot"></div>';
+    document.body.appendChild(el);
+    return el;
+  }
+  function showNow() {
+    const a = st.queue[st.pos];
+    const el = nowCard();
+    if (!a || (!st.playing && !st.paused)) { el.hidden = true; return; }
+    const lawName = (st.law && st.law.name) || '';
+    el.querySelector('.tts-now-head').textContent =
+      (st.paused ? '⏸ 已暫停　' : '🔊 朗讀中　') + lawName + ' ' + a.no + (a.title ? '【' + a.title + '】' : '');
+    el.querySelector('.tts-now-body').textContent = a.chunks[st.chunk] || '';
+    el.querySelector('.tts-now-foot').textContent = (st.pos + 1) + '／' + st.queue.length + ' 條';
+    el.hidden = false;
+  }
+  function hideNow() { const el = $('ttsNow'); if (el) el.hidden = true; }
   function mark(id) {
     document.querySelectorAll('.article-card.tts-reading').forEach((c) => c.classList.remove('tts-reading'));
-    if (!id) return;
+    if (!id) { lastMarkedId = null; hideNow(); return; }
     const App = window.SixLawsApp;
-    if (App && App.currentLawId() !== st.lawId) return;
+    if (App && App.currentLawId() !== st.lawId) { showNow(); return; }
     const card = document.querySelector(`.article-card[data-art-id="${CSS.escape(id)}"]`);
     if (card) {
       card.classList.add('tts-reading');
-      const r = card.getBoundingClientRect();
-      if (r.top < 60 || r.bottom > window.innerHeight - 140) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // 換條時捲到畫面中間；同一條讀下一段不重捲，避免畫面跳動
+      if (id !== lastMarkedId) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
+    lastMarkedId = id;
+    showNow();
   }
   function status(msg) {
     const el = $('ttsStatus');
@@ -260,7 +292,7 @@
     const a = st.queue[st.pos];
     if (!a) { el.textContent = ''; return; }
     const what = st.paused ? '已暫停：' : st.playing ? '朗讀中：' : '下一條：';
-    el.textContent = `${what}${a.no}（${st.pos + 1}／${st.queue.length}）`;
+    el.textContent = `${what}${a.no}${a.title ? '【' + a.title + '】' : ''}（${st.pos + 1}／${st.queue.length}）`;
   }
   function buttons() {
     const p = $('ttsPlay'), z = $('ttsPause');
@@ -322,7 +354,7 @@
     panel.id = 'ttsPanel';
     panel.className = 'tts-panel';
     panel.innerHTML = `
-      <div class="tts-head"><b>🔊 條文朗讀</b><span class="tts-sub">只讀條號與條文</span><button class="tts-x" id="ttsClose" title="關閉（停止朗讀）">✕</button></div>
+      <div class="tts-head"><b>🔊 條文朗讀</b><span class="tts-sub">讀條號、要旨與條文，畫面中間同步顯示</span><button class="tts-x" id="ttsClose" title="關閉（停止朗讀）">✕</button></div>
       <label>法規<select id="ttsLaw">${opts.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}${l.n ? `（國考引用 ${l.n}）` : ''}</option>`).join('')}</select></label>
       <label>範圍<select id="ttsScope"></select></label>
       <div class="tts-row"><label>從第<input id="ttsFrom" inputmode="text" placeholder="例 ${window.__EDITION__ === 'labor' ? '11' : '125'}"></label><label>到第<input id="ttsTo" inputmode="text" placeholder="例 ${window.__EDITION__ === 'labor' ? '24' : '147'}">條</label></div>

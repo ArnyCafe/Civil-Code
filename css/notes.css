@@ -445,3 +445,10 @@
 
 /* 手勢分工：手只上下滑動，螢光筆模式才選字 */
 @media (pointer:coarse){ body:not(.hl-mode) .article-body, body:not(.hl-mode) .ruling-body{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } /* 不設touch-action:pan-y，否則Pencil被當捲動取消不落筆 */ body.hl-mode .article-body{ -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; } }
+/* 2027-01-01 朗讀同步顯示：畫面中間出現正在朗讀的條文 */
+.tts-now{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1199;width:min(560px,calc(100vw - 32px));max-height:46vh;overflow:auto;pointer-events:none;background:var(--bg-card,#fff);color:var(--text,#222);border:2px solid #f59e0b;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:14px 18px}
+.tts-now[hidden]{display:none}
+.tts-now-head{font-weight:700;font-size:16px;margin-bottom:8px}
+.tts-now-body{font-size:17px;line-height:1.8;white-space:pre-wrap}
+.tts-now-foot{margin-top:8px;font-size:12.5px;opacity:.65;text-align:right}
+@media (max-width:720px){.tts-now-body{font-size:16px}}
