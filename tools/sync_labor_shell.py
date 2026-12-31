@@ -25,6 +25,9 @@ out = sub(r'<meta name="apple-mobile-web-app-title" content="[^"]*">',
 out = sub(r'<title>[^<]*</title>', '<title>勞動六法｜勞動法釋義全書</title>', out)
 out = sub(r'<link rel="manifest" href="[^"]*">',
           '<link rel="manifest" href="./labor/manifest.json">', out)
+# RSS autodiscovery：大六法 feed 換勞動版 feed
+out = out.replace('<link rel="alternate" type="application/rss+xml" title="六法全書每日法令新訊（大六法版）" href="./feed.xml">',
+                  '<link rel="alternate" type="application/rss+xml" title="勞動實務六法全書每日法令新訊（勞動版）" href="./labor/feed.xml">')
 out = sub(r'<link rel="icon" type="image/svg\+xml" href="[^"]*">',
           '<link rel="icon" type="image/svg+xml" href="./labor/icon.svg">', out)
 out = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>', '', out)
@@ -39,8 +42,8 @@ out = sub(r'<div class="brand" title="[^"]*">.*?</div>',
 out = out.replace('placeholder="🌐 全法典速查：民184、釋字748、關鍵字 (⌘K)" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"',
                   'placeholder="🌐 勞動六法速查：勞基11、工會35、關鍵字 (⌘K)" aria-label="勞動六法速查" title="搜尋勞動六法：條號速跳、法規名稱、條文主旨與全文"')
 # L37：顯示選單加勞動問題／考題開關（大六法殼缺時補入）
-html = html.replace('<button class="toggle-pill active" data-chip-toggle="foreign"',
- '<button class="toggle-pill active" data-chip-toggle="issues" title="顯示或隱藏條文下💡 勞動問題入口">💡 勞動問題</button>\n                  <button class="toggle-pill active" data-chip-toggle="exams" title="顯示或隱藏條文下📝 考題入口">📝 考題</button>\n                  <button class="toggle-pill active" data-chip-toggle="foreign"',1) if 'data-chip-toggle="issues"' not in html else html
+out = out.replace('<button class="toggle-pill active" data-chip-toggle="foreign"',
+ '<button class="toggle-pill active" data-chip-toggle="issues" title="顯示或隱藏條文下💡 勞動問題入口">💡 勞動問題</button>\n                  <button class="toggle-pill active" data-chip-toggle="exams" title="顯示或隱藏條文下📝 考題入口">📝 考題</button>\n                  <button class="toggle-pill active" data-chip-toggle="foreign"',1) if 'data-chip-toggle="issues"' not in out else out
 # L13：釋字開關補 data-chip-toggle（大六法殼缺此屬性，勞動版先修）
 out = out.replace('id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕"',
                   'id="btnToggleStudy" data-chip-toggle="rulings" title="顯示或隱藏憲釋晶片（釋字＋憲法法庭）"')
@@ -59,9 +62,13 @@ out = out.replace('title="RSS：重要釋令、司法新聞、精選判決"><spa
 out = out.replace('<div class="setting-label">RSS</div>', '<div class="setting-label">新聞</div>')
 out = out.replace('title="切換側邊欄 (法典/目錄/筆記)" aria-label="切換側邊欄"', 'title="切換左欄 (法典/目錄/筆記)" aria-label="切換左欄"')
 out = out.replace('title="關閉側欄" aria-label="關閉側欄"', 'title="關閉條文側欄" aria-label="關閉條文側欄"')
-# 版號：勞動六法 L 系列（與大六法 V 分開遞增）
+# 版號：保留現行 labor/index.html 的 app-build，不倒退（升版時先改 labor 殼版號再重跑）
+_dst = ROOT / "labor" / "index.html"
+_cur = re.search(r'<meta name="app-build" content="([^"]*)">',
+                 _dst.read_text(encoding="utf-8")) if _dst.exists() else None
+_build = _cur.group(1) if _cur else "勞動六法"
 out = sub(r'<meta name="app-build" content="[^"]*">',
-          '<meta name="app-build" content="勞動六法 L37（2026-12-28）">', out)
+          f'<meta name="app-build" content="{_build}">', out)
 # 版別旗標：在所有程式之前設定
 out = sub(r'(<script src="\./js/palette\.js"></script>)',
           "<script>window.__EDITION__ = 'labor';</script>\n  \\1", out)

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-theme="paper" data-font="sans">
 <head>
-  <meta name="app-build" content="v228（2026-12-24 10:55 更新）">
+  <meta name="app-build" content="v299（2026-12-27 08:00 更新）">
   <meta name="data-cutoff" content="115.12.13">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -9,23 +9,25 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="六法全書">
-  <title>六法全書｜互動學習法典（Mac / iPhone / iPad）</title>
+  <title>六法全書｜互動學習法典（Mac／iPhone／iPad）</title>
   <link rel="manifest" href="./manifest.json">
+  <link rel="alternate" type="application/rss+xml" title="六法全書每日法令新訊（大六法版）" href="./feed.xml">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png">
   <link rel="stylesheet" href="./css/app.css">
+  <link rel="stylesheet" href="./css/dashboard.css">
   <link rel="stylesheet" href="./css/notes.css">
 </head>
 <body>
   <!-- Top Bar -->
   <header class="topbar">
-    <button class="icon-btn" id="btnToggleSidebar" title="切換側邊欄 (法典/目錄/筆記)" aria-label="切換側邊欄">
+    <button class="icon-btn" id="btnToggleSidebar" title="切換側邊欄（法典／目錄／筆記）" aria-label="切換側邊欄">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
     </button>
 
     <div class="brand" title="六法全書｜終身使用・考試執業">
-      <span class="brand-shufa">六法</span><span class="brand-mid"><span>終身使用</span><span>考試執業</span></span><span class="brand-shufa">全書</span>
+      <span class="brand-badge" aria-label="六法">六法</span><span class="brand-mid"><span>終身使用</span><span>考試執業</span></span><span class="brand-shufa">全書</span>
     </div>
     <!-- Omni Search -->
     <div class="omni-search-wrap">
@@ -34,7 +36,7 @@
         type="search"
         id="omniSearch"
         class="omni-search"
-        placeholder="🌐 全法典速查：民184、釋字748、關鍵字 (⌘K)" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"
+        placeholder="🌐 全法典速查：民184、釋字748、關鍵字（⌘K）" aria-label="全法典速查" title="搜尋全部法典：條號速跳、法規名稱、條文主旨與全文"
         autocomplete="off"
         spellcheck="false"
       >
@@ -51,30 +53,40 @@
       <details class="dd" id="ddDisplay">
                   <summary class="toggle-pill" title="條文主旨、刪除條文、便利貼、判解列之顯示">顯示</summary>
                   <div class="dd-menu right">
+                  <div class="dd-menu-head"><span>顯示</span><button type="button" class="dd-close" data-dd-close aria-label="關閉顯示面板">✕ 關閉</button></div>
+                  <button class="toggle-pill" id="btnDisplayAll" title="顯示選單全部開啟">全選</button>
+                  <button class="toggle-pill" id="btnDisplayNone" title="顯示選單全部關閉">全不選</button>
                   <button class="toggle-pill active" id="btnToggleTitles" title="顯示或隱藏條文主旨">條文主旨</button>
                   <button class="toggle-pill active" id="btnToggleDeleted" title="勾選＝顯示已刪除條文">顯示刪除條文</button>
                   <button class="toggle-pill active" id="btnToggleStickies" title="顯示或隱藏便利貼">📌 便利貼</button>
-                  <button class="toggle-pill active" id="btnToggleStudy" title="顯示或隱藏判解／問題意識按鈕">⚖️ 釋字</button>
+                  <button class="toggle-pill active" data-chip-toggle="book" title="顯示或隱藏條文旁📕 判決晶片">📕 判決</button>
+<button class="toggle-pill active" data-chip-toggle="rulings" title="顯示或隱藏條文旁⚖️ 憲釋晶片">⚖️ 憲釋</button>
+<button class="toggle-pill active" data-chip-toggle="grand" title="顯示或隱藏條文旁🔨 大法庭晶片">🔨 大法庭</button>
+<button class="toggle-pill active" data-chip-toggle="interp" title="顯示或隱藏條文旁📩 函釋晶片">📩 函釋</button>
+<button class="toggle-pill active" data-chip-toggle="foreign" title="顯示或隱藏條文旁🌐 比較晶片">🌐 比較</button>
                   </div>
                 </details>
-      <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">📄 條文</button>
-      <button class="icon-btn" id="btnNews" title="RSS：重要釋令、司法新聞、精選判決"><span>🗞</span><span class="btn-lbl">RSS</span></button>
-      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
-              <span>🧠</span><span class="btn-lbl">背誦</span>
-            </button>
-      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）">🔊 朗讀</button>
+      <button class="toggle-pill" id="btnToggleCompact" title="收起所有按鈕、判解列與註解，只留條號、主旨與條文">條文</button>
       <button class="icon-btn" id="btnSettingsModal" title="顯示設定與離線快取">
               <span>Aa</span>
             </button>
-      <a class="icon-btn" href="./guide/" title="功能說明：三部對照、筆記、考題、背誦、比較法" style="text-decoration:none"><span>❓</span><span class="btn-lbl">使用說明</span></a>
       <div class="hl-mode-pill" id="hlModePill" title="開啟螢光筆模式：選取文字即自動畫上選定顏色">
               <button class="icon-btn" id="btnHlMode" style="height:28px;padding:0 6px;font-size:13px;">
                 <span>🖍</span><span class="btn-lbl">螢光筆</span>
               </button>
               <span class="dot-row" id="hlPresetDots"></span>
             </div>
-      <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
-              <span>◫</span><span class="btn-lbl">條文側欄</span>
+      
+      
+      <button class="icon-btn" id="btnDashboard" title="儀表板：近日筆記、讀書進度安排、修法、解釋、近日重要判決"><span>📊</span><span class="btn-lbl">儀表</span></button>
+      <button class="icon-btn" id="btnNews" title="新聞：重要釋令、司法新聞、精選判決"><span>📰</span><span class="btn-lbl">新聞</span></button>
+      <button class="icon-btn" id="btnReciteMode" title="開啟背誦模式與填空測驗">
+              <span>🧠</span><span class="btn-lbl">背誦</span>
+            </button>
+      <button class="toggle-pill" id="btnTTS" title="朗讀條號與條文（可選法規、編章節、條號範圍；可暫停、停止後續讀）" aria-label="朗讀">🔊</button>
+          <button class="icon-btn" id="btnGuide" title="功能說明（不換頁，關閉即回原法條）"><span>？</span></button>
+        <button class="icon-btn" id="btnToggleDrawer" title="開啟/關閉條文側欄（本條資料、法條對照與筆記）">
+              <span>▤</span><span class="btn-lbl">側欄</span>
             </button>
     </div>
   </header>
@@ -90,7 +102,7 @@
         <button class="sidebar-tab active" data-stab="laws">法典</button>
         <button class="sidebar-tab" data-stab="toc">目錄</button>
         <button class="sidebar-tab" data-stab="book" title="左欄：目前這部法全體的判決（含判例）索引；右欄：目前條文的判決">判決</button>
-        <button class="sidebar-tab" data-stab="shizi" title="左欄：目前這部法全體的憲釋索引（釋字＋憲法法庭判決及實體裁定，不含判例）；右欄：目前條文的憲釋">憲釋</button>
+        <button class="sidebar-tab" data-stab="shizi" title="左欄：目前這部法全體的憲釋索引（釋字＋憲法法庭判決及實體裁定）；右欄：目前條文的憲釋">憲釋</button>
         <button class="sidebar-tab" data-stab="grand" title="左欄：目前這部法全體的大法庭索引；右欄：目前條文的大法庭">大法庭</button>
         <button class="sidebar-tab" data-stab="study">筆記</button>
         <button class="sidebar-tab" data-stab="exams" title="未選條文：左欄本法所有考題（依年份、不分科）；選條文：左欄只該條考題（依年份）；右欄：目前條文的考題">考題</button>
@@ -110,7 +122,7 @@
           <span class="law-alias-note" id="currentLawNote" style="display:none;"></span>
         </div>
         <div class="law-controls">
-          <input type="text" id="jumpArtInput" class="jump-input" placeholder="本法跳條：184" aria-label="跳到本法條號" title="只跳到目前這部法的條號（例如 184 或 191-3），按 Enter">
+          <input type="text" id="jumpArtInput" class="jump-input" placeholder="本法跳條：條號" aria-label="跳到本法條號" title="只跳到目前這部法的條號（例如 191-3），按 Enter">
           <button class="toggle-pill" id="btnOldNew" title="全文修正前後之新舊條文對照" style="display:none;">🔁 新舊</button>
         </div>
       </div>
@@ -120,6 +132,7 @@
         <details class="dd" id="ddFilter">
           <summary class="filter-chip" title="只顯示符合條件的條文">篩選</summary>
           <div class="dd-menu">
+            <div class="dd-menu-head"><span>篩選</span><button type="button" class="dd-close" data-dd-close aria-label="關閉篩選面板">✕ 關閉</button></div>
             <button class="filter-chip active" data-art-filter="all">全部條文</button>
             <button class="filter-chip" data-art-filter="bookmarks">★ 書籤</button>
             <button class="filter-chip" data-art-filter="highlights">🖍 有畫重點</button>
@@ -128,7 +141,7 @@
             <button class="filter-chip" data-art-filter="stickies">📌 有便利貼</button>
             <button class="filter-chip" data-art-filter="attachments">🎨 有圖</button>
             <button class="filter-chip" data-art-filter="rulings">⚖️ 有釋字</button>
-            <button class="filter-chip" data-art-filter="grand">🏛 有大法庭</button>
+            <button class="filter-chip" data-art-filter="grand">🔨 有大法庭</button>
             <button class="filter-chip" data-art-filter="issues">💡 有問題</button>
           </div>
         </details>
@@ -138,6 +151,7 @@
         <details class="dd" id="ddExport" style="margin-left:auto">
           <summary class="filter-chip" title="把目前顯示（篩選後）的條文匯出">⤓ 匯出</summary>
           <div class="dd-menu right">
+            <div class="dd-menu-head"><span>匯出</span><button type="button" class="dd-close" data-dd-close aria-label="關閉匯出面板">✕ 關閉</button></div>
             <button class="filter-chip" data-export-view="md">Markdown（.md）</button>
             <button class="filter-chip" data-export-view="print">列印／存成 PDF</button>
           </div>
@@ -196,6 +210,7 @@
   <!-- iPad / Touch Fixed Bottom Highlight Bar -->
   <div class="touch-hl-bar" id="touchHlBar">
     <span class="dot-row scroll" id="touchHlDots"></span>
+    <button class="hl-popover-btn" id="btnTouchHlCopy">複製</button>
     <button class="hl-popover-btn" id="btnTouchHlNote">📝 註解</button>
     <button class="hl-popover-btn" id="btnTouchHlSticky">📌 便利貼</button>
     <button class="hl-popover-btn" id="btnTouchHlCancel">取消</button>
@@ -218,9 +233,9 @@
         <h2>Aa 設定</h2>
         <button class="icon-btn" data-close-modal="settingsModal">✕</button>
       </div>
-      <div class="setting-row"><div><div class="setting-label">同步、備份與 iPad 連線</div></div><button class="btn-secondary" id="btnSyncModal" title="同步、備份與 iPad 連線">☁️ 同步</button></div>
+      <div class="setting-row"><div><div class="setting-label">備份（筆記只存本機）</div><div class="setting-desc" id="backupStatus">筆記、畫線、★、便利貼、問題意識只存在這台裝置的瀏覽器；清除瀏覽器資料會全部刪除，請定期匯出 JSON 備份。</div></div><button class="btn-secondary" id="btnSyncModal" title="備份：匯出／匯入筆記與畫線">💾 備份</button></div>
       <div class="setting-desc" id="appVersionInfo" style="margin:-4px 0 12px;"></div>
-      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="docs/guide/index.html">📘 使用說明</a>　·　<a href="docs/fanli.html">📖 凡例</a></div>
+      <div class="setting-desc" style="margin:-6px 0 14px;"><a href="./guide/" data-guide-open>📘 使用說明</a>　·　<a href="docs/fanli.html">📖 凡例</a></div>
 
       <div class="setting-row">
         <div>
@@ -242,7 +257,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">條文字體</div>
-          <div class="setting-desc">獅尾四季春首次選用需下載</div>
+          <div class="setting-desc">獅尾四季春：首次選用需下載</div>
         </div>
         <div class="seg-group" id="segFont">
           <button class="seg-btn" data-val="sans">黑體</button>
@@ -316,10 +331,14 @@
         <button class="btn-secondary" id="btnResetColorLabels" style="margin-top:8px;">恢復預設意義</button>
       </div>
 
-      <div class="setting-row"><div><div class="setting-label">RSS</div><div class="setting-desc">開啟時跳出</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
+      <div class="setting-row"><div><div class="setting-label">新聞</div><div class="setting-desc">開啟時跳出</div></div><button class="btn-secondary" id="newsToggleBtn">切換</button></div>
+      <div class="setting-row"><div><div class="setting-label">儀表板格式</div><div class="setting-desc">使用者自選：卡片格線、清單、大字、儀表</div></div><select id="dashFormatSelect"><option value="grid">卡片</option><option value="list">清單</option><option value="large">大字</option><option value="gauge">儀表</option></select></div>
+      <div class="setting-row"><div><div class="setting-label">儀表板配色</div><div class="setting-desc">配合法典各樣配色；預設跟隨法典</div></div><select id="dashThemeSelect"><option value="follow">跟隨法典</option><option value="paper">紙張</option><option value="light">明亮</option><option value="indigo">靛藍</option><option value="forest">墨綠</option><option value="orange">暖橘</option><option value="dark">深色</option><option value="eink">墨水屏</option></select></div>
+      <div class="setting-row"><div><div class="setting-label">我的標題・集中筆記・疑問</div><div class="setting-desc">原頁首「意識」入口移至此</div></div><button class="btn-secondary" id="btnMyTitlesSettings">🧭 開啟</button></div>
+      <div class="setting-row"><div><div class="setting-label">儀表板每日推送</div><div class="setting-desc">每天開啟時跳出儀表板，關閉後當日不再提醒；非考生可關閉（預設開）</div></div><input type="checkbox" id="chkDashDaily" checked style="width:20px;height:20px;"></div>
       <div class="setting-row">
         <div>
-          <div class="setting-label">快取離線</div>
+          <div class="setting-label">離線快取</div>
           <div class="setting-desc" id="offlineCacheDesc">全部法規約 50 MB</div>
           <div class="cache-progress" id="cacheProgress"><div id="cacheProgressBar"></div></div>
           <div class="setting-desc" id="cacheStatusDesc"></div>
@@ -337,9 +356,11 @@
   <div class="modal-backdrop" id="syncModal">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>同步、備份與 iPad 使用</h2>
+        <h2>備份與 iPad 使用</h2>
         <button class="icon-btn" data-close-modal="syncModal">✕</button>
       </div>
+
+      <div id="backupWarn" style="padding:12px;border-radius:10px;background:var(--gold-bg,#fdf3d8);border:1px solid var(--gold,#c9a227);font-size:13px;line-height:1.7;margin-bottom:14px;">⚠ 筆記、畫線、★書籤、便利貼、問題意識只存在這台裝置的瀏覽器（本機），沒有雲端同步；<b>清除瀏覽器資料、換裝置或瀏覽器重置都會全部刪除</b>。請定期按下方「匯出 JSON」備份到 iCloud Drive 等處。<div id="backupLastInfo" style="font-weight:700;margin-top:4px;"></div></div>
 
       <div id="localServerBox" style="display:none;padding:12px;border-radius:10px;background:var(--accent-light);margin-bottom:14px;">
         <div style="font-weight:700;color:var(--accent);margin-bottom:6px;">📡 已連線至 Mac 本機伺服器</div>
@@ -361,7 +382,7 @@
       <div class="setting-row">
         <div>
           <div class="setting-label">匯入並智慧合併備份（JSON）</div>
-          <div class="setting-desc">保留兩邊最新畫線、註解與自訂連結，不會覆蓋遺失</div>
+          <div class="setting-desc">保留兩邊最新畫線、註解與自訂連結，不會互相覆蓋而遺失</div>
         </div>
         <div>
           <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;">
@@ -390,7 +411,7 @@
 
       <div class="setting-row">
         <div>
-          <div class="setting-label">匯出可列印複習講義（HTML / PDF）</div>
+          <div class="setting-label">匯出可列印複習講義（HTML／PDF）</div>
           <div class="setting-desc">排版精美的彩色重點講義，可直接列印或存成 PDF 匯入 iPad</div>
         </div>
         <button class="btn-secondary" id="btnExportHTML">匯出講義</button>
@@ -398,8 +419,8 @@
 
       <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-subtle);font-size:12.5px;line-height:1.7;color:var(--text-secondary);">
         <strong>📱 iPhone / iPad 安裝教學：</strong><br>
-        <b>方法一（可單獨離線使用，建議）</b>：iPad／iPhone 用 Safari 開啟 <strong style="user-select:all;">https://arnycafe.github.io/Civil-Code/</strong>，點「分享」→「<strong>加入主畫面</strong>」，再從主畫面圖示打開，點「設定」→「<strong>全部快取</strong>」。之後不必開 Mac、沒有網路也能用。<br>
-        <b>方法二（需 Mac 開著、同 Wi-Fi）</b>：在 Mac 開啟「六法全書.app」，iPhone／iPad 掃描上方 QR Code。可與 Mac 雙向同步筆記，但不能離線。<br>
+        <b>方法一（可單獨離線使用，建議）</b>：iPad／iPhone 用 Safari 開啟 <strong style="user-select:all;">https://arnycafe.github.io/Civil-Code/</strong>，點「分享」→「<strong>加入主畫面</strong>」，再從主畫面圖示打開，點「Aa」→「<strong>全部快取</strong>」。之後不必開 Mac、沒有網路也能用。<br>
+        <b>方法二（需 Mac 開著、同 Wi-Fi）</b>：在 Mac 開啟「六法全書.app」後，iPhone／iPad 掃描上方 QR Code（連上 Mac 本機伺服器時上方會顯示）。可與 Mac 雙向同步筆記，但不能離線。<br>
         <b>Windows／Android</b>：用 Chrome（Windows 也可用 Edge）開啟同一個網址，選「安裝應用程式」，再按「全部快取」。<br>
         方法一的筆記請用「匯出／匯入 JSON（存 iCloud Drive）」與 Mac 交換。
       </div>
@@ -411,11 +432,11 @@
   <div class="modal-backdrop" id="irSearchModal">
     <div class="modal-card exam-modal-card">
       <div class="modal-head exam-modal-head">
-        <div class="exam-head-inner"><b>🏛 函釋／判決／考題查詢</b> <span style="color:var(--text-muted);font-size:12px;">依年份・科別・關鍵字列出完整內容；年份可用民國（115）或西元（2026），只填起年＝該年</span></div>
+        <div class="exam-head-inner"><b>🏛 查詢（函釋／判決／憲釋／大法庭／裁決／考題）</b> <span style="color:var(--text-muted);font-size:12px;">依年份・科別・關鍵字列出完整內容；年份可用民國（115）或西元（2026），只填起年＝該年</span></div>
         <button class="icon-btn" data-close-modal="irSearchModal">✕</button>
       </div>
       <div class="ir-form">
-        <input type="search" id="irKw" placeholder="關鍵字（主旨／字號／內文／法規名稱，多字空白分隔）" aria-label="關鍵字">
+        <input type="search" id="irKw" placeholder="關鍵字（多字空白分隔）" aria-label="關鍵字">
         <input type="text" id="irYearFrom" placeholder="起年" inputmode="numeric" aria-label="起年">
         <span>–</span>
         <input type="text" id="irYearTo" placeholder="訖年" inputmode="numeric" aria-label="訖年">
@@ -459,7 +480,7 @@
         <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">方塊與畫線顏色：</span>
         <span class="dot-row" id="hlMemoDots"></span>
       </div>
-      <label class="form-label" for="hlMemoTextarea">重點說明 / 爭點筆記（留空則僅保留畫線重點，支援 [[民法:184]] 法條連結）：</label>
+      <label class="form-label" for="hlMemoTextarea">重點說明／爭點筆記（留空則僅保留畫線重點，支援 [[民法:184]] 法條連結）：</label>
       <textarea id="hlMemoTextarea" class="text-area" placeholder="輸入此畫線處的補充說明、要件記憶或實務見解..."></textarea>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button class="btn-secondary" data-close-modal="hlMemoModal">取消</button>
@@ -493,7 +514,7 @@
     <button data-insert-kind="sticky">📌 便利貼</button>
     <button data-insert-kind="drawing">✏️ 手繪圖</button>
     <button data-insert-kind="drawing-article">🖊 在條文上手寫</button>
-    <button data-insert-kind="mindmap">🧠 心智圖</button>
+    <button data-insert-kind="mindmap">🌳 心智圖</button>
     <button data-insert-kind="mindmap-skel">🌳 以本條產生心智圖</button>
     <button data-insert-kind="image">🖼 圖片／照片</button>
     <button data-insert-kind="pdf">📄 附上 PDF（5MB 內）</button>
@@ -572,5 +593,32 @@
   <script src="./js/labor-l1.js"></script>
   <script src="./js/labor-l2.js"></script>
   <script src="./js/tts.js"></script>
+  <script src="./js/my-notes.js"></script>
+<script src="./data/dashboard-index.js"></script>
+<script src="./js/dashboard.js"></script>
+
+  <!-- 使用說明覆蓋面板：不換頁，底下法條與位置不動，關閉即回原處 -->
+  <div id="guideOverlay" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);flex-direction:column">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg,#f3ead8)">
+      <button id="btnGuideClose" class="toggle-pill" style="font-weight:700">← 回原法條</button>
+      <b>使用說明</b><span style="opacity:.7;font-size:13px">關閉後回到剛才的法條原位置</span>
+    </div>
+    <iframe id="guideFrame" title="使用說明" style="flex:1;width:100%;border:0;background:#f3ead8"></iframe>
+  </div>
+  <script>
+  (function(){
+    var ov=document.getElementById('guideOverlay'),fr=document.getElementById('guideFrame');
+    function open(e){if(e)e.preventDefault();if(!fr.src)fr.src='./guide/';ov.hidden=false;ov.style.display='flex';var d=document.getElementById('ddMore');if(d)d.removeAttribute('open');document.getElementById('btnGuideClose').focus();}
+    function close(){ov.hidden=true;ov.style.display='none';}
+    document.getElementById('btnGuide').addEventListener('click',open);
+    document.querySelectorAll('[data-guide-open]').forEach(function(a){a.addEventListener('click',open);});
+    document.getElementById('btnGuideClose').addEventListener('click',close);
+    ov.addEventListener('click',function(e){if(e.target===ov)close();});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)close();});
+    // 更多選單點選後自動收起
+    var dd=document.getElementById('ddMore');
+    if(dd)dd.addEventListener('click',function(e){if(e.target.closest('button'))dd.removeAttribute('open');});
+  })();
+  </script>
 </body>
 </html>
