@@ -97,6 +97,32 @@
     if (/^廢/.test(x.no || '')) return true;
     return /本筆資料[^:]*停止適用/.test(x.body || '');
   }
+  // 函釋重要性星等（2027-01-01 Arny 定：越新越重要；其次實務使用訊號）。
+  // 方法寫明、不造假網路次數：新近度最高 50 分（1年內50、3年42、5年34、10年24、20年14、更舊6），
+  // 使用訊號最高 50 分（掛載條數每條2分上限20、跨法10、被其他函釋內文引用每則5分上限20），
+  // 已不適用扣30分。>=55 ★★★、>=35 ★★、其餘 ★。網路被指出次數站內無可靠資料，不列入、不虛構。
+  function importance(x, mounts, laws, cites) {
+    const y = parseInt(String((x && x.date) || '').slice(0, 4), 10);
+    const age = isNaN(y) ? 99 : Math.max(0, new Date().getFullYear() - y);
+    const rec = age <= 1 ? 50 : age <= 3 ? 42 : age <= 5 ? 34 : age <= 10 ? 24 : age <= 20 ? 14 : 6;
+    const use = Math.min(mounts || 0, 10) * 2 + ((laws || 0) >= 2 ? 10 : 0) + Math.min(cites || 0, 4) * 5;
+    const score = Math.max(0, rec + use - (isObsolete(x) ? 30 : 0));
+    return { score, stars: score >= 55 ? 3 : score >= 35 ? 2 : 1 };
+  }
+  const starText = (n) => '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n);
+  const citeCache = new Map();
+  function citesFor(lid) {
+    if (citeCache.has(lid)) return citeCache.get(lid);
+    const d = data(lid); const byNum = {}; const cites = {};
+    if (d && d.docs) {
+      Object.keys(d.docs).forEach((id) => { const num = String(d.docs[id].no || '').replace(/\D/g, ''); if (num.length >= 8) byNum[num] = id; });
+      Object.keys(d.docs).forEach((id) => {
+        const toks = new Set(String(d.docs[id].body || '').replace(/\D/g, ' ').split(/\s+/).filter(Boolean));
+        toks.forEach((t) => { const tId = byNum[t]; if (tId && tId !== id) cites[tId] = (cites[tId] || 0) + 1; });
+      });
+    }
+    citeCache.set(lid, cites); return cites;
+  }
   function countsFor(lid, artId) {
     const d = data(lid);
     const ids = idsFor(lid, artId);
@@ -199,15 +225,19 @@
     const ids = idsFor(lid, artId);
     if (!d || !ids.length) return '<div class="empty-hint" style="padding:10px;">本條目前沒有行政函釋。</div>';
     const pinned = pins();
+    const mountCount = {}; Object.keys(d.arts || {}).forEach((a) => (d.arts[a] || []).forEach((i) => { mountCount[i] = (mountCount[i] || 0) + 1; }));
+    const citeCount = citesFor(lid);
     const obsCount = ids.filter((id) => isObsolete(d.docs[id])).length;
-    const items = ids.slice().sort((a, b) => (pinned.has(b) - pinned.has(a)) || String((d.docs[a]||{}).date||'').localeCompare(String((d.docs[b]||{}).date||''))).map((id) => {
+    const impOf = (id) => importance(d.docs[id] || {}, mountCount[id] || 0, 1, citeCount[id] || 0);
+    const items = ids.slice().sort((a, b) => (pinned.has(b) - pinned.has(a)) || (impOf(b).score - impOf(a).score) || String((d.docs[b]||{}).date||'').localeCompare(String((d.docs[a]||{}).date||''))).map((id) => {
       const x = d.docs[id] || {};
       const obs = isObsolete(x);
       const body = esc(x.body ? joinPara(x.body) : '（無內容，請按原文連結）').replace(/\n/g, '<br>');
       const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
       const pin = pinned.has(id);
-      return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-hay="${hay}">
-        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
+      const imp = impOf(id);
+      return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-score="${imp.score}" data-hay="${hay}">
+        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span> <span class="ip-stars" title="重要性 ${starText(imp.stars)}（${imp.score}分）：越新越重要，另計掛載條數與被其他函釋引用；已不適用扣分">${starText(imp.stars)}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
           <div class="ip-subj">${esc(joinPara(x.subject || ''))}${IS_LABOR && /1010088029/.test(x.no || '') ? '<div class="ip-note">編註：要旨「勞動基本法」應為勞動基準法，內文正確。</div>' : ''}${IS_LABOR && /1080130246/.test(x.no || '') ? '<div class="ip-note">編註：要旨所載「第24-1條」應為勞動基準法第24條第1項（延長工作時間之工資）；勞動基準法無第24條之1，本函說明四亦明載「第24條第1項」。</div>' : ''}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
@@ -215,19 +245,19 @@
     }).join('');
     const tools = (ids.length > 3 || obsCount) ? `<div class="ip-tools">
         <input type="search" class="ip-q" placeholder="在 ${ids.length} 份函釋中篩選（多關鍵字用空白）">
-        <select class="ip-sort"><option value="asc">舊 → 新</option><option value="desc">新 → 舊</option></select>
+        <select class="ip-sort"><option value="imp" selected>重要性 ★</option><option value="desc">新 → 舊</option><option value="asc">舊 → 新</option></select>
         ${obsCount ? `<label class="ip-show-obs"><input type="checkbox" class="ip-obs-toggle" ${showObsolete() ? 'checked' : ''}> 顯示已不適用（${obsCount}）</label>` : ''}
         <span class="ip-cnt"></span></div>` : '';
     const srcName = lid === 'copyright' ? '經濟部智慧財產局著作權解釋' : '勞動部行政函釋';
     const srcSys = lid === 'copyright' ? '智慧財產局著作權主題網解釋資料檢索' : '勞動部法令查詢系統';
-    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">${srcName}（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自${srcSys}；點開可看主旨與說明；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
+    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">${srcName}（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自${srcSys}；點開可看主旨與說明；★ 為重要性（越新越重要，另計掛載與被引用，已不適用扣分）；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
   }
 
   function arrange(wrap) {
     const list = wrap.querySelector('.ip-list');
     if (!list) return;
     const q = ((wrap.querySelector('.ip-q') || {}).value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const asc = ((wrap.querySelector('.ip-sort') || {}).value) === 'asc';
+    const sortMode = ((wrap.querySelector('.ip-sort') || {}).value) || 'imp';
     const showObs = showObsolete();
     const els = Array.from(list.children);
     let shown = 0;
@@ -237,7 +267,8 @@
       if (ok) shown++;
     }
     els.sort((a, b) => (b.classList.contains('pinned') - a.classList.contains('pinned')) ||
-      (asc ? a.dataset.date.localeCompare(b.dataset.date) : b.dataset.date.localeCompare(a.dataset.date)));
+      (sortMode === 'imp' ? ((+b.dataset.score || 0) - (+a.dataset.score || 0)) || b.dataset.date.localeCompare(a.dataset.date)
+        : sortMode === 'asc' ? a.dataset.date.localeCompare(b.dataset.date) : b.dataset.date.localeCompare(a.dataset.date)));
     els.forEach((el) => list.appendChild(el));
     const c = wrap.querySelector('.ip-cnt');
     if (c) c.textContent = q.length ? `${shown} 份符合` : '';
@@ -360,5 +391,5 @@
     return out;
   }
 
-  window.SixLawsInterp = { joinPara, load, issuesFor, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
+  window.SixLawsInterp = { joinPara, load, importance, starText, issuesFor, countFor, countsFor, isObsolete, panelHTML, loadRegs, regsCountFor, regsPanelHTML, childrenFor, childrenHTML, basisHTML, scopeCountFor, scopeLabelFor, scopeHTML, compareHTML };
 })();

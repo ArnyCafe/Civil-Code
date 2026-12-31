@@ -384,7 +384,7 @@
           var ms=mount[id]||[];
           if(seenDoc[dk]){ms.forEach(function(k){
             if(seenDoc[dk].mounts.indexOf(k)<0)seenDoc[dk].mounts.push(k);});return;}
-          var item={file:x.file,no:d.no||'',date:d.date||'',subject:d.subject||'',
+          var item={file:x.file,no:d.no||'',date:d.date||'',subject:d.subject||'',body:d.body||'',
             art:ms.length?ms[0].split(':')[1]:'',mounts:ms.slice()};
           seenDoc[dk]=item;docs.push(item);});
       });
@@ -409,39 +409,66 @@
         if(/1080130246/.test(d.no||''))d.subject=s+'（編註：「第24-1條」應為勞基法第24條第1項，勞基法無第24條之1）';
         if(d.mounts.length)d.art=d.mounts[0].split(':')[1];
       });
+      // 重要性星等：新近度為主，掛載條數／跨法／被其他函釋引用為輔（方法見 interp.js importance）
+      var byNum={};docs.forEach(function(d){var n=String(d.no||'').replace(/\D/g,'');if(n.length>=8)byNum[n]=d;});
+      docs.forEach(function(d){d.cites=0;});
+      docs.forEach(function(d){var seen={};String(d.body||'').replace(/\D/g,' ').split(/\s+/).forEach(function(t){if(t&&byNum[t]&&byNum[t]!==d&&!seen[t]){seen[t]=1;byNum[t].cites++;}});});
+      docs.forEach(function(d){
+        var laws={};(d.mounts||[]).forEach(function(k){laws[k.split(':')[0]]=1;});
+        var imp=(window.SixLawsInterp&&SixLawsInterp.importance)?SixLawsInterp.importance(d,(d.mounts||[]).length,Object.keys(laws).length,d.cites):{score:0,stars:1};
+        d.score=imp.score;d.stars=imp.stars;
+        d.hay=(d.no+' '+d.date+' '+d.subject+' '+d.body).toLowerCase();
+      });
       docs.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
       interpCache={list:list,docs:docs};return interpCache;
     });
   }
   function openInterp(){
-    open('勞動部函釋索引（全收核對）','<div class="labor-l2-empty">載入函釋索引中…</div>',function(body){
+    open('勞動部函釋搜尋（關鍵字＋重要性★）','<div class="labor-l2-empty">載入函釋中…</div>',function(body){
       loadInterp().then(function(data){
         var cm={};data.docs.forEach(function(d){var ls={};(d.mounts||[]).forEach(function(k){ls[k.split(':')[0]]=1;});Object.keys(ls).forEach(function(l){cm[l]=(cm[l]||0)+1;});});var counts=Object.keys(cm).sort(function(a,b){return cm[b]-cm[a];}).map(function(l){return lawName(l)+' '+cm[l];}).join('、');
-        body.innerHTML='<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="以字號數字搜尋，例：1150254518"></div>'+
-          '<div class="labor-l2-note">站內勞動函釋共 <b>'+data.docs.length+'</b> 則（同函掛多部法去重後；各法依掛載計、同函掛多法各計一則：'+esc(counts)+'）。查漏先查站內字號數字；搜尋引擎未索引不代表漏收。</div>'+
-          '<div class="labor-l2-list"></div>';
+        var sd={1:0,2:0,3:0};data.docs.forEach(function(d){sd[d.stars]++;});
+        body.innerHTML='<div class="labor-l2-tools"><input type="search" class="labor-l2-q" placeholder="輸入關鍵字找函釋，例：加班費 補休；或字號數字 1150254518">'+
+          '<select class="labor-l2-sort"><option value="imp" selected>重要性 ★</option><option value="desc">新 → 舊</option><option value="asc">舊 → 新</option></select></div>'+
+          '<div class="labor-l2-note">站內勞動函釋共 <b>'+data.docs.length+'</b> 則（同函掛多部法去重後：'+esc(counts)+'）。'+
+          '★ 重要性：越新越重要，另計掛載條數、跨法與被其他函釋引用，已不適用扣分（★★★ '+sd[3]+' 則、★★ '+sd[2]+' 則、★ '+sd[1]+' 則）；網路被指出次數無可靠資料，不虛構。'+
+          '例：輸入「加班費 補休」找同時提到兩者的函釋。查漏先查站內字號數字；搜尋引擎未索引不代表漏收。</div>'+
+          '<div class="labor-l2-cnt"></div><div class="labor-l2-list"></div>';
         function render(){
-          var q=body.querySelector('.labor-l2-q').value.replace(/\D/g,'');
-          var rs=q?data.docs.filter(function(d){return d.no.replace(/\D/g,'').indexOf(q)>=0;}):[];
-          body.querySelector('.labor-l2-list').innerHTML=!q?
-            '<div class="labor-l2-empty">輸入字號數字查詢是否已收錄與掛載條文。</div>':
-            (rs.length?rs.slice(0,80).map(function(d){
-              return '<div class="labor-l2-row2"><b>'+esc(d.no)+'</b> '+esc(d.date)+'<br>'+esc(d.subject.slice(0,160))+
-                ((d.mounts&&d.mounts.length)?'<br>'+d.mounts.map(function(k){return '<button type="button" class="labor-l2-chip" data-go="'+esc(k)+'">'+esc(lawLabel(k))+' ›</button>';}).join(' '):'')+'</div>';
-            }).join(''):'<div class="labor-l2-empty">站內查無此字號數字。再查勞動法令查詢系統（只用數字部分）確認後，列入待補清單。</div>');
+          var raw=body.querySelector('.labor-l2-q').value.trim().toLowerCase();
+          var terms=raw.split(/\s+/).filter(Boolean);
+          var rs=data.docs.filter(function(d){
+            return terms.every(function(t){
+              if(/^\d+$/.test(t))return d.no.replace(/\D/g,'').indexOf(t)>=0;
+              return d.hay.indexOf(t)>=0;
+            });
+          });
+          var mode=body.querySelector('.labor-l2-sort').value;
+          rs.sort(function(a,b){
+            if(mode==='imp')return (b.score-a.score)||String(b.date).localeCompare(String(a.date));
+            if(mode==='asc')return String(a.date).localeCompare(String(b.date));
+            return String(b.date).localeCompare(String(a.date));
+          });
+          body.querySelector('.labor-l2-cnt').textContent=(terms.length?('符合 '+rs.length+' 則'):'全部 '+rs.length+' 則')+(rs.length>80?'，先顯示前 80 則，請加關鍵字縮小':'');
+          var star=function(n){return '★★★'.slice(0,n)+'☆☆☆'.slice(0,3-n);};
+          body.querySelector('.labor-l2-list').innerHTML=rs.length?rs.slice(0,80).map(function(d){
+            return '<div class="labor-l2-row2"><span title="重要性 '+star(d.stars)+'（'+d.score+'分）">'+star(d.stars)+'</span> <b>'+esc(d.no)+'</b> '+esc(d.date)+'<br>'+esc(d.subject.slice(0,160))+
+              ((d.mounts&&d.mounts.length)?'<br>'+d.mounts.map(function(k){return '<button type="button" class="labor-l2-chip" data-go="'+esc(k)+'">'+esc(lawLabel(k))+' ›</button>';}).join(' '):'')+'</div>';
+          }).join(''):'<div class="labor-l2-empty">站內查無符合函釋。換關鍵字，或以字號數字再查勞動法令查詢系統（只用數字部分）確認後列入待補。</div>';
         }
-        body.querySelector('.labor-l2-q').addEventListener('input',render);render();
+        body.querySelector('.labor-l2-q').addEventListener('input',render);
+        body.querySelector('.labor-l2-sort').addEventListener('change',render);
+        render();
       });
     });
   }
-
   function injectBar(){
     var bar=document.getElementById('mainPane');
     if(!bar||document.getElementById('laborL2Bar'))return;
     var nav=document.createElement('nav');nav.id='laborL2Bar';nav.className='labor-l2-bar';
     nav.setAttribute('aria-label','勞動六法強化入口');
     nav.innerHTML='<span class="labor-bar-title">強化</span>'+
-      [['notes','📝 筆記總覽'],['issues','💡 問題意識'],['terms','📖 名詞解釋'],['cases','⚖️ 判決關鍵字'],['interp','🏛 函釋索引'],['stage','🎯 考前縮小'],['judge','⚖ 蓋住主文先判'],['chapter','📤 挑一章匯出']]
+      [['notes','📝 筆記總覽'],['issues','💡 問題意識'],['terms','📖 名詞解釋'],['cases','⚖️ 判決關鍵字'],['interp','🏛 函釋搜尋'],['stage','🎯 考前縮小'],['judge','⚖ 蓋住主文先判'],['chapter','📤 挑一章匯出']]
       .map(function(x){return '<button type="button" data-l2="'+x[0]+'">'+x[1]+'</button>';}).join('');
     bar.insertBefore(nav,bar.firstChild);
     nav.addEventListener('click',function(e){
