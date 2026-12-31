@@ -87,7 +87,8 @@
       '<div class="news-links">' +
       '<a class="news-link" href="./feed.xml">訂閱大六法版 RSS ↗</a>' +
       '<a class="news-link" href="./labor/feed.xml">訂閱勞動版 RSS ↗</a>' +
-      '<a class="news-link" href="./rss-archive/">逐日補看 ↗</a></div>';
+      '<a class="news-link" href="./rss-archive/">逐日補看 ↗</a>' +
+      '<a class="news-link" href="./rss-archive/#how-to-subscribe">怎麼訂閱？ ↗</a></div>';
   }
   function itemsHTML(data, featured) {
     if (!data) return '<div class="empty-hint">新訊暫時載入不到，請檢查網路後關閉本視窗、再點頁首 🗞 重新開啟。</div>';
