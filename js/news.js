@@ -83,7 +83,11 @@
     return '<div class="news-editions">' +
       '<a class="news-edition" href="./"><img src="./icons/icon-192.png" alt="大六法 icon" width="48" height="48"><span>大六法筆記釋義全書</span></a>' +
       '<a class="news-edition" href="./labor/"><img src="' + LABOR_ICON + '" alt="勞動六法 icon" width="48" height="48"><span>勞動實務六法全書</span></a>' +
-      '</div>';
+      '</div>' +
+      '<div class="news-links">' +
+      '<a class="news-link" href="./feed.xml">訂閱大六法版 RSS ↗</a>' +
+      '<a class="news-link" href="./labor/feed.xml">訂閱勞動版 RSS ↗</a>' +
+      '<a class="news-link" href="./rss-archive/">逐日補看 ↗</a></div>';
   }
   function itemsHTML(data, featured) {
     if (!data) return '<div class="empty-hint">新訊暫時載入不到，請檢查網路後關閉本視窗、再點頁首 🗞 重新開啟。</div>';
