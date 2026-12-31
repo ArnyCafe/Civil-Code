@@ -2,6 +2,27 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
+   "title": "勞工檢舉超時工作，無請求主管機關裁罰的公法上請求權",
+   "caseNo": "115年度抗字第223號",
+   "court": "最高行政法院",
+   "date": "2026-12-04",
+   "gist": "華航客艙組員Duty time 13:02檢舉超時工作，訴願不受理維持：勞工無請求主管機關裁罰的公法上請求權。分析要點：勞動基準法第74條第4項調查通知義務與裁罰請求權應切開，就業歧視案的區分未論證。未終審，列觀察案件繼續追蹤。選用於2026年12月31日RSS",
+   "arts": "勞動基準法§74、行政訴訟法§4",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPAA,115,%E6%8A%97,223,20261204,1",
+   "labor": true,
+   "ai": true,
+   "category": "精選判決",
+   "rssDate": "2026-12-31",
+   "edition": "both",
+   "rssOrder": 3,
+   "links": [
+    {
+     "label": "最高行政法院115年度抗字第223號裁定",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPAA,115,%E6%8A%97,223,20261204,1"
+    }
+   ]
+  },
+  {
    "title": "同一工作規則留任獎金，兩判決結論相反（默示同意認定一否一肯）",
    "caseNo": "115年度勞訴字第8號／115年度勞簡字第12號",
    "court": "臺灣臺北地方法院",
