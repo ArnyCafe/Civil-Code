@@ -2,6 +2,106 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
+   "title": "最高行政法院115年度上字第180號：遺產先付併計持有期間",
+   "caseNo": "115年度上字第180號",
+   "court": "最高行政法院",
+   "date": "2026-12-31",
+   "gist": "最高行政法院115年度上字第180號：遺產先付併計持有期間。選用於2026-12-31RSS，AI選入",
+   "arts": "",
+   "url": "https://www.cna.com.tw/news/asoc/202612170342.aspx",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-31",
+   "edition": "full",
+   "rssOrder": 1,
+   "links": [
+    {
+     "label": "115年度上字第180號",
+     "url": "https://www.cna.com.tw/news/asoc/202612170342.aspx"
+    }
+   ]
+  },
+  {
+   "title": "智商法院115年度民著訴字第70號：幼童照片著作權與個資",
+   "caseNo": "115年度民著訴字第70號",
+   "court": "智慧財產及商業法院",
+   "date": "2026-12-29",
+   "gist": "智商法院115年度民著訴字第70號：幼童照片著作權與個資。選用於2026-12-29RSS，AI選入",
+   "arts": "",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=IPCV%2c115%2c%e6%b0%91%e8%91%97%e8%a8%b4%2c70%2c20261210%2c1&ot=in",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-29",
+   "edition": "full",
+   "rssOrder": 1,
+   "links": [
+    {
+     "label": "115年度民著訴字第70號",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=IPCV%2c115%2c%e6%b0%91%e8%91%97%e8%a8%b4%2c70%2c20261210%2c1&ot=in"
+    }
+   ]
+  },
+  {
+   "title": "臺北地院115年度金訴字第23號：訊舟內線交易",
+   "caseNo": "115年度金訴字第23號",
+   "court": "臺灣臺北地方法院",
+   "date": "2026-12-29",
+   "gist": "臺北地院115年度金訴字第23號：訊舟內線交易。選用於2026-12-29RSS，AI選入",
+   "arts": "",
+   "url": "https://mops.twse.com.tw/mops/web/t05st02?enterDate=1151228&companyId=3047&serialNumber=1&marketKind=sii",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-29",
+   "edition": "full",
+   "rssOrder": 1,
+   "links": [
+    {
+     "label": "115年度金訴字第23號",
+     "url": "https://mops.twse.com.tw/mops/web/t05st02?enterDate=1151228&companyId=3047&serialNumber=1&marketKind=sii"
+    }
+   ]
+  },
+  {
+   "title": "臺灣高等法院115年度重上更一字第40號：股票未交付仍得合意轉讓",
+   "caseNo": "115年度重上更一字第40號",
+   "court": "臺灣高等法院",
+   "date": "2026-12-28",
+   "gist": "臺灣高等法院115年度重上更一字第40號：股票未交付仍得合意轉讓。選用於2026-12-28RSS，AI選入",
+   "arts": "",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV%2c115%2c%e9%87%8d%e4%b8%8a%e6%9b%b4%e4%b8%80%2c40%2c20261208%2c1&ot=in",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-28",
+   "edition": "full",
+   "rssOrder": 1,
+   "links": [
+    {
+     "label": "115年度重上更一字第40號",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPHV%2c115%2c%e9%87%8d%e4%b8%8a%e6%9b%b4%e4%b8%80%2c40%2c20261208%2c1&ot=in"
+    }
+   ]
+  },
+  {
+   "title": "智商法院115年度刑智上訴字第10號：仿冒CHANEL包網路販售",
+   "caseNo": "115年度刑智上訴字第10號",
+   "court": "智慧財產及商業法院",
+   "date": "2026-12-28",
+   "gist": "智商法院115年度刑智上訴字第10號：仿冒CHANEL包網路販售。選用於2026-12-28RSS，AI選入",
+   "arts": "",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=IPCM%2c115%2c%e5%88%91%e6%99%ba%e4%b8%8a%e8%a8%b4%2c10%2c20261210%2c1",
+   "labor": false,
+   "category": "精選判決",
+   "rssDate": "2026-12-28",
+   "edition": "full",
+   "rssOrder": 1,
+   "links": [
+    {
+     "label": "115年度刑智上訴字第10號",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=IPCM%2c115%2c%e5%88%91%e6%99%ba%e4%b8%8a%e8%a8%b4%2c10%2c20261210%2c1"
+    }
+   ]
+  },
+  {
    "title": "勞工檢舉超時工作，無請求主管機關裁罰的公法上請求權",
    "caseNo": "115年度抗字第223號",
    "court": "最高行政法院",

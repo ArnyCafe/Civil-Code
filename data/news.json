@@ -1,10 +1,181 @@
 {
- "updatedAt": "2026-12-31 09:00",
+ "updatedAt": "2027-01-01 04:52",
  "sources": [
   {
    "id": "judicial",
    "name": "司法院裁判書",
    "items": [
+    {
+     "title": "商標規費收費標準修正，2027-01-01施行",
+     "date": "2026-12-31",
+     "url": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032238/ch04/type1/gov31/num6/images/AA.pdf",
+     "summary": "第35至45類規費調整。選用於2026年12月31日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-31",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032238/ch04/type1/gov31/num6/images/AA.pdf"
+      }
+     ]
+    },
+    {
+     "title": "最高行政法院政治檔案案：19筆移歸確定、3173筆發回",
+     "date": "2026-12-31",
+     "url": "https://www.cna.com.tw/news/asoc/202612300292.aspx",
+     "summary": "政治檔案認定無判斷餘地。選用於2026年12月31日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "司法新聞",
+     "rssDate": "2026-12-31",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.cna.com.tw/news/asoc/202612300292.aspx"
+      }
+     ]
+    },
+    {
+     "title": "BAG 1 ABR 4/26：晚選企業職工會仍可要求社會計畫",
+     "date": "2026-12-30",
+     "url": "https://www.bundesarbeitsgericht.de/en/presse/sozialplan-zeitpunkt-der-betriebsratswahl/",
+     "summary": "宣布不等於實施。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "司法新聞",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.bundesarbeitsgericht.de/en/presse/sozialplan-zeitpunkt-der-betriebsratswahl/"
+      }
+     ]
+    },
+    {
+     "title": "BGH V ZR 7/25：維修決議不以三份比價為必要",
+     "date": "2026-12-30",
+     "url": "https://www.bundesgerichtshof.de/SharedDocs/Pressemitteilungen/DE/2026/2026057.html",
+     "summary": "看資訊是否充分。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "司法新聞",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.bundesgerichtshof.de/SharedDocs/Pressemitteilungen/DE/2026/2026057.html"
+      }
+     ]
+    },
+    {
+     "title": "公保法育孫改附帶決議",
+     "date": "2026-12-30",
+     "url": "https://www.ctee.com.tw/news/20261230701098-431401",
+     "summary": "官方協商結論全文未尋獲，以報導為準。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.ctee.com.tw/news/20261230701098-431401"
+      }
+     ]
+    },
+    {
+     "title": "智慧局商品及服務個數計算原則修正預告",
+     "date": "2026-12-30",
+     "url": "https://www.tipo.gov.tw/",
+     "summary": "意見期限2026-12-30。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.tipo.gov.tw/"
+      }
+     ]
+    },
+    {
+     "title": "就業服務法第5條薪資揭露門檻修正草案預告",
+     "date": "2026-12-30",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102935/post",
+     "summary": "門檻4萬改中央規定，估5萬。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.mol.gov.tw/1607/1632/1633/102935/post"
+      }
+     ]
+    },
+    {
+     "title": "政府採購法修正草案送行政院，增刪修56條",
+     "date": "2026-12-29",
+     "url": "https://www.cna.com.tw/postwrite/chi/454197",
+     "summary": "取消首次公開招標3家門檻等。選用於2026年12月29日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-29",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.cna.com.tw/postwrite/chi/454197"
+      }
+     ]
+    },
+    {
+     "title": "智慧局函釋：AI生成音樂，人類創意投入部分受著作權保護",
+     "date": "2026-12-28",
+     "url": "https://www.tipo.gov.tw/tw/copyright/692-105770.html?highlight=d197058704fb83b5ec27f8ca64ee381e",
+     "summary": "完全AI生成不受保護，公開演出授權與舉證。選用於2026年12月28日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-28",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.tipo.gov.tw/tw/copyright/692-105770.html?highlight=d197058704fb83b5ec27f8ca64ee381e"
+      }
+     ]
+    },
     {
      "title": "家事移工納勞基法，勞動部長洪申翰稱現階段有困難、先推公共長照進家庭",
      "date": "2026-12-30",
