@@ -14,6 +14,7 @@
   const LABOR_LAWS = { labor_std: ['労働基準法','jp','JP'], labor_union: ['労働組合法','jp_union','JP_UNION'], coll_agree: ['労働関係調整法','jp_coll','JP_COLL'], labor_inc: ['労働審判法','jp_tribunal','JP_TRIBUNAL'], labor_disp: ['労働組合法','jp_union','JP_UNION'], gender_work: ['労働組合法','jp_union','JP_UNION'] };
   let MAP = null, FULL = null, fullP = null, mapP = null, CH = null, chP = null;
   let LMAP = null, lmapP = null, JK = null, jkP = null, CORE = null, coreP = null;
+  let ADD = null, addP = null;
 
   function loadScript(src) {
     return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -26,15 +27,32 @@
     await loadScript(`${DB}compare/${name}.js`);
     return window[g];
   }
+  function loadAdd() {
+    if (ADD) return Promise.resolve(ADD);
+    if (!addP) addP = get('foreign_add', '__FOREIGN_ADD__').then((d) => (ADD = d || {})).catch(() => (ADD = {}));
+    return addP;
+  }
   function loadMap(lid) {
     if (LABOR_LAWS[lid]) return loadLaborMap();
     if (MAP) return Promise.resolve(MAP);
-    if (!mapP) mapP = get('foreign_map', '__FOREIGN_MAP__').then((d) => (MAP = d || { map: {}, rel: {} })).catch(() => (MAP = { map: {}, rel: {} }));
+    if (!mapP) mapP = Promise.all([get('foreign_map', '__FOREIGN_MAP__'), loadAdd()]).then(([d, add]) => {
+      MAP = d || { map: {}, rel: {} };
+      // 補充對照（foreign_add）：德國 BGB 掛載直接併入，面板開啟即列出，不必再選 BGB 查閱
+      if (add && add.map) for (const [aid, list] of Object.entries(add.map)) {
+        const cur = MAP.map[aid] || (MAP.map[aid] = []);
+        for (const e of list) if (!cur.some((x) => x.s === e.s && JSON.stringify(x.r) === JSON.stringify(e.r))) cur.unshift(e);
+      }
+      return MAP;
+    }).catch(() => (MAP = { map: {}, rel: {} }));
     return mapP;
   }
   function loadFull() {
     if (FULL) return Promise.resolve(FULL);
-    if (!fullP) fullP = get('foreign', '__FOREIGN__').then((d) => (FULL = d)).catch(() => { fullP = null; return null; });
+    if (!fullP) fullP = Promise.all([get('foreign', '__FOREIGN__'), loadAdd()]).then(([d, add]) => {
+      FULL = d;
+      if (FULL && FULL.bgb && add && add.bgb_zh) for (const [k, z] of Object.entries(add.bgb_zh)) if (FULL.bgb[k] && !FULL.bgb[k].z) FULL.bgb[k].z = z;
+      return FULL;
+    }).catch(() => { fullP = null; return null; });
     return fullP;
   }
   function loadCH() {
@@ -262,7 +280,7 @@
         ${[['both', '原文與譯文對照'], ['zh', '只顯示翻譯'], ['de', '只顯示原文']].map(([v, l]) => `<button class="seg-btn${m === v ? ' active' : ''}" data-fx-mode="${v}">${l}</button>`).join('')}
       </div></div>`;
     if (!list.length) {
-      return wrap(head + `<div class="empty-hint">本條目前沒有整理比較法對照。<br>可於下方輸入條號直接查閱德國或瑞士法原文。</div>` + jumpHTML());
+      return wrap(head + `<section class="fx-entry"><div class="fx-meta"><span class="fx-sys">🇩🇪 德國民法</span></div><div class="empty-hint">此條無相關條文可對照。</div></section><div class="empty-hint">本條目前沒有整理其他國家比較法對照。<br>可於下方輸入條號直接查閱德國或瑞士法原文。</div>` + jumpHTML());
     }
     const needCH = list.some((e) => e.s === 'OR' || e.s === 'ZGB');
     const [full, ch] = await Promise.all([list.some((e) => e.s === 'BGB') ? loadFull() : Promise.resolve(FULL || true), needCH ? loadCH() : Promise.resolve(CH || true)]);
@@ -270,7 +288,9 @@
     if (list.some((e) => e.s === 'JP_CIVIL')) await loadCore();
     const rel = (MAP && MAP.rel) || {};
     const sysName = { BGB: '🇩🇪 德國民法', OR: '🇨🇭 瑞士債務法', ZGB: '🇨🇭 瑞士民法', JP_CIVIL: '🇯🇵 日本民法（債權編）' };
-    const body = list.map((e) => {
+    const ordered = [...list].sort((a, b) => (a.s === 'BGB' ? 0 : 1) - (b.s === 'BGB' ? 0 : 1));
+    const noBGB = list.some((e) => e.s === 'BGB') ? '' : `<section class="fx-entry"><div class="fx-meta"><span class="fx-sys">🇩🇪 德國民法</span></div><div class="empty-hint">此條無相關條文可對照。</div></section>`;
+    const body = noBGB + ordered.map((e) => {
       const refs = e.s === 'BGB' ? e.r.map((k) => bgbHTML(k, m)).join('') : e.s === 'JP_CIVIL' ? coreEntryHTML(e, m) : e.r.map((r) => swissHTML(e.s, r, m)).join('');
       const nums = e.s === 'BGB' ? e.r.map((k) => '§ ' + esc(k)).join('、') : e.s === 'JP_CIVIL' ? e.r.map((k) => '第' + esc(k) + '条').join('、') : e.r.map(esc).join('、');
       return `<section class="fx-entry">
