@@ -110,7 +110,7 @@ function openAggregate(){
     onOpenLink:link=>{const[l,a]=link.split(':');window.SixLawsApp&&SixLawsApp.openLaw(l,a);}});
 }
 /* ---- 錄音 ---- */
-let recorder=null,chunks=[],recKey=null,recStart=0;
+let recorder=null,chunks=[],recKey=null,recStart=0,recog=null,transcript='';
 async function toggleRecord(key,btn){
   if(recorder&&recorder.state==='recording'){recorder.stop();return;}
   if(!navigator.mediaDevices||!window.MediaRecorder){(window.__toast||alert)('此瀏覽器不支援錄音');return;}
@@ -123,13 +123,18 @@ async function toggleRecord(key,btn){
     recorder.onstop=async()=>{
       stream.getTracks().forEach(t=>t.stop());
       const blob=new Blob(chunks,{type:recorder.mimeType||'audio/mp4'});
-      const title=prompt('錄音標題（一句想法）','')||'問題意識錄音';
+      try{recog&&recog.stop();}catch(e){} recog=null;
+      const title=prompt('錄音標題（一句想法）',transcript.slice(0,40))||'問題意識錄音';
       const dataUrl=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(blob);});
-      const meta=S().addTo('attachments',recKey,{type:'audio',title,seconds:Math.round((Date.now()-recStart)/1000),bytes:blob.size});
+      const meta=S().addTo('attachments',recKey,{type:'audio',title,transcript,seconds:Math.round((Date.now()-recStart)/1000),bytes:blob.size});
       await window.SixLawsAttach.put(meta.id,{type:'audio',data:dataUrl,mime:blob.type});
       toast('錄音已存：'+title);location.reload();
     };
-    recorder.start();btn.textContent='⏹ 停止錄音';toast('錄音中，再按一次停止');
+    transcript='';const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(SR){try{recog=new SR();recog.lang='zh-TW';recog.continuous=true;recog.interimResults=false;
+      recog.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)transcript+=e.results[i][0].transcript;};
+      recog.onerror=()=>{};recog.start();}catch(e){recog=null;}}
+    recorder.start();btn.textContent='⏹ 停止錄音';toast(recog?'錄音中（同步轉文字），再按一次停止':'錄音中，再按一次停止');
   }catch(e){(window.__toast||alert)('無法開啟麥克風：'+e.message);}
 }
 async function playAudio(id,btn){

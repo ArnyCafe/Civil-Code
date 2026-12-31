@@ -2325,7 +2325,7 @@
     if (app.drawerOpen && app.drawerTab === 'note' && app.activeInspectorKey === key) {
       renderDrawer();
     }
-    showToast(`已畫上${(COLOR_META[color] || COLOR_META.yellow).name}重點`);
+    showToast(`已畫上${(COLOR_META[color] || COLOR_META.yellow).name}`);
 
     if (openMemoAfter && created) {
       openHighlightMemoModal(key, created.id);
@@ -3040,8 +3040,8 @@
       <div class="snippet-bar">
         <button class="snippet-btn" data-insert="【爭點】">＋爭點</button>
         <button class="snippet-btn" data-insert="【實務見解】">＋實務</button>
-        <button class="snippet-btn" data-insert="【學說】">+學說</button>
-        <button class="snippet-btn" data-insert="【構成要件】">+要件</button>
+        <button class="snippet-btn" data-insert="【學說】">＋學說</button>
+        <button class="snippet-btn" data-insert="【構成要件】">＋要件</button>
         <button class="snippet-btn" data-insert="[[民法:]]">＋插入法條</button>
       </div>
       <textarea id="drawerNoteArea" class="text-area" placeholder="寫下您對本條的筆記、考點、實務字號或比較條文...">${Engine.escapeHTML(note ? note.content : '')}</textarea>

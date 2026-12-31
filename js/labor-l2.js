@@ -441,12 +441,12 @@
     var nav=document.createElement('nav');nav.id='laborL2Bar';nav.className='labor-l2-bar';
     nav.setAttribute('aria-label','勞動六法強化入口');
     nav.innerHTML='<span class="labor-bar-title">強化</span>'+
-      [['notes','📝 筆記總覽'],['issues','💡 問題意識'],['terms','📖 名詞解釋'],['cases','⚖️ 判決關鍵字'],['interp','🏛 函釋索引']]
+      [['notes','📝 筆記總覽'],['issues','💡 問題意識'],['terms','📖 名詞解釋'],['cases','⚖️ 判決關鍵字'],['interp','🏛 函釋索引'],['stage','🎯 考前縮小'],['judge','⚖ 蓋住主文先判'],['chapter','📤 挑一章匯出']]
       .map(function(x){return '<button type="button" data-l2="'+x[0]+'">'+x[1]+'</button>';}).join('');
     bar.insertBefore(nav,bar.firstChild);
     nav.addEventListener('click',function(e){
       var b=e.target.closest('[data-l2]');if(!b)return;
-      ({notes:openNotes,issues:openIssues,terms:openTerms,cases:openCases,interp:openInterp})[b.dataset.l2]();
+      ({notes:openNotes,issues:openIssues,terms:openTerms,cases:openCases,interp:openInterp,stage:openStage,judge:openJudgeFirst,chapter:exportChapter})[b.dataset.l2]();
     });
   }
   function boot(){
