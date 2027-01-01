@@ -75,6 +75,34 @@ def load_exclusions():
 
 EXCLUSIONS = load_exclusions()
 
+
+def load_additions():
+    """編者新增清單 tools/ruling_additions.json：{(law, art): [entry, ...]}。
+
+    定性新增掛載（如民法§8-10釋字330、§2釋字728、憲法§15釋字469）
+    全國法規資料庫判解未掛此條；重抓/重建時若缺此掛載一律補回，
+    已有同字號掛載則不重複。
+    """
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ruling_additions.json")
+    if not os.path.exists(p):
+        print("警告：找不到 tools/ruling_additions.json，新增清單未套用，定性掛載可能遺失")
+        return {}
+    with open(p, encoding="utf-8") as f:
+        data = json.load(f)
+    out = {}
+    for e in data.get("add", []):
+        out.setdefault((e["law"], str(e["art"])), []).append(e["entry"])
+    return out
+
+
+ADDITIONS = load_additions()
+
+# 編者補掛之大法庭條文（2027-01-01 定性）
+GRAND_ARTS_ADD = {
+    "112年度台上大字第1305號": ["civil:125", "civil:197"],
+    "110年度台上大字第1153號": ["civil:125"],
+}
+
 def norm(s):
     s = (s or "").replace("\xa0", " ").replace("　", " ")
     return re.sub(r"[ \t]+", "", s)
@@ -194,6 +222,10 @@ def main():
         grand = process_grand(raw, aliases, valid)
     else:
         grand = jload(os.path.join(D, "grand.json"), [])
+    for g in grand:
+        for key in GRAND_ARTS_ADD.get(g.get("short"), []):
+            if key not in g.setdefault("arts", []):
+                g["arts"].append(key)
     jsave(os.path.join(D, "grand.json"), grand, "__GRAND__")
     grand_by_art = {}
     for g in grand:
@@ -219,6 +251,16 @@ def main():
                 rul[aid] = kept
             if n_ex:
                 print(f"{lid}: 排除清單剔除 {n_ex} 處誤掛")
+        # 編者新增清單：定性新增掛載重建時補回（已有同字號不重複）
+        for (alid, aid), entries in ADDITIONS.items():
+            if alid != lid:
+                continue
+            lst = rul.setdefault(aid, [])
+            have = {(r.get("ty"), re.sub(r"\s", "", r.get("no", ""))) for r in lst}
+            for e in entries:
+                if (e.get("ty"), re.sub(r"\s", "", e.get("no", ""))) not in have:
+                    lst.insert(0, dict(e))
+                    print(f"{lid}:{aid}: 新增清單補回 {e.get('no')}")
         for key, gl in grand_by_art.items():
             gl_lid, aid = key.split(":", 1)
             if gl_lid != lid:
