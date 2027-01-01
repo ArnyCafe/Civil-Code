@@ -42,6 +42,9 @@
     await loadIndex();
     await loadCaseDates();
     if (!refCases) refCases = (await load('./data/book/ref-cases.json', '__REF_CASES__')) || {};
+    // 有爭議定性（2027-01-01）：無連結（srcMissing）之《值得參考》於民法總則範圍（§1–152）整類移除；
+    // 資料檔 data/book/ref-cases.json/.js 已同步移除，此處防舊快取／重產復活。冪等。
+    if (refCases.civil) for (const [aid, rows] of Object.entries(refCases.civil)) if (parseInt(aid, 10) <= 152) refCases.civil[aid] = rows.filter((r) => !r.srcMissing);
     if (!caseGists) caseGists = (await load('./data/book/case-gists.json', '__CASE_GISTS__')) || {};
     if (!index.laws[lawId]) { if (!cache.has(lawId)) cache.set(lawId, {}); return cache.get(lawId); }
     if (cache.has(lawId)) return cache.get(lawId);
@@ -57,6 +60,14 @@
       }
     }
     if (lawId === 'civil' && !stars) stars = (await load('./data/book/stars.json', '__BOOK_STARS__')) || { cases: {}, arts: {} };
+    if (lawId === 'civil' && stars && stars.arts) {
+      // 大法庭定性（2027-01-01）：112台上大1305 掛民法§125＋§197、110台上大1153 掛§125＋§767，兩處都顯示。
+      // §125 星等列原已有兩則，補另一處（§197／§767）；data/book/stars.json/.js 與 data/grand.json/.js（arts）已同步，
+      // 此處防舊快取／重產復活。冪等：該條已有該案星等列即無動作。
+      const ensureStar = (aid, row) => { const rows = stars.arts[aid] || (stars.arts[aid] = []); if (!rows.some((r) => (r.c || []).some((c) => caseKey(c) === caseKey(row.c[0])))) rows.unshift(row); };
+      ensureStar('197', { st: 5, q: '公司法第23條第2項負責人賠償請求權之消滅時效，適用民法第197條第1項（大法庭112台上大1305）；一般時效見§125。', c: ['112台上大1305（大法庭裁定）'] });
+      ensureStar('767', { st: 4, q: '浮覆土地原所有權人依民法第767條第1項行使物上請求權，有消滅時效規定之適用（大法庭110台上大1153）；一般時效見§125。', c: ['110台上大1153（大法庭裁定）'] });
+    }
     // v271 不存在條號鍵併入正確條（共用）
     for (const [bad, good] of [['1211','12'],['487-11','487-1']]) {
       if (d[bad]) { const cur = d[good] || (d[good] = {}); cur.fk = (cur.fk || []).concat(d[bad].fk || []); cur.notes = (cur.notes || []).concat(d[bad].notes || []); delete d[bad]; }
@@ -65,7 +76,7 @@
       // 民法總則判決無爭議批 curated override（2027-01-01 掛載檢查確定項）：
       // civil.json 過大無法推送，沿壞鍵併入／CASE_FIX／空殼濾除之既有模式於載入層修正；
       // 資料層同一清單在 tools/curated_book_fixes.py，資料重產時先跑該腳本防復活。
-      // 疑似誤掛／過掛／無連結／無字號等爭議項不在此列、不動。冪等：目標不存在即無動作。
+      // 其後有爭議定性批（2027-01-01）併入本區塊，見下。冪等：目標不存在即無動作。
       const dropNotes = (aid, pred) => { const e = d[aid]; if (e && e.notes) e.notes = e.notes.filter((n) => !pred(n)); };
       dropNotes('70', (n) => n.src === '院字第1543號'); // 誤掛孳息條；同則已正確掛§1049，只刪不重複移§71
       dropNotes('152', (n) => !n.src && /統一解釋|民事訴訟法第一百九十九條/.test(n.t || '')); // OCR 串頁
@@ -77,6 +88,25 @@
       const e145 = d['145']; // zongze 字號誤植 53台上391→1391（scoped：391 本身為真案，不做全域 CASE_FIX）；
       // civil_zongze.json 資料檔已同步更正，此處防舊快取／重產復活；更正後與 civil 同 k|no 去重（保留乾淨文本）
       if (e145 && e145.fk) { const seen = new Set(); e145.fk = e145.fk.filter((x) => { if (x.no === '53年台上字第391號') x.no = '53年台上字第1391號'; const k = x.k + '|' + x.no; if (seen.has(k)) return false; seen.add(k); return true; }); }
+      // 常設規則（2027-01-01 定）：凡是沒有字號的通通拿掉，整類適用（民法總則 §1–152 判解／裁判）。
+      // 含 §70 蓄婢、§3、§10、§56 無字號 notes；§27 亂碼、§152 串頁、§130 空殼 fk 已於上列明，整類再掃防復活。
+      // 參照條文（ref）非判決、不在此列。102台上120（§71）、95台上151（§88）、97台上628／104台上842（§56）、
+      // 63台上628（§26/27/48/61）依定性保留目前掛載，不動。
+      for (const [aid, e] of Object.entries(d)) {
+        if (!(parseInt(aid, 10) <= 152)) continue;
+        if (e.notes) e.notes = e.notes.filter((n) => String(n.src || '').trim());
+        if (e.fk) e.fk = e.fk.filter((x) => String(x.no || '').trim());
+      }
+      const e98 = d['98']; // 90台上683 闡明權移民事訴訟法§199（見下 civ_proc 注入），移出民法§98
+      if (e98 && e98.fk) e98.fk = e98.fk.filter((x) => x.no !== '90年台上字第683號');
+    }
+    if (lawId === 'civ_proc') {
+      // 90台上683 闡明權（修正前民訴§199）自民法§98 移入民事訴訟法§199（2027-01-01 定性）。
+      // civil_zongze.json §98 已同步移除；civ_proc.json 過大不隨包推送，載入層注入，文字沿原 zongze 條目。
+      // 資料層同一清單在 tools/curated_book_fixes.py（fix_civ_proc）。冪等：§199 已有該案即無動作。
+      const e199 = d['199'] || (d['199'] = {});
+      const fk199 = e199.fk || (e199.fk = []);
+      if (!fk199.some((x) => x.no === '90年台上字第683號')) fk199.unshift({ k: '裁判', no: '90年台上字第683號', t: "修正前民事訴訟法第一百九十九條第二查項規定，審判長應向當事人發問或曉及論，令其陳述事實、聲明證據，或為其而他必要之聲明及陳述;其所聲明及陳述謂有不明瞭或不完足者，應令其敘明或補之充之。此為審判長之閻明權，並為其義。務，倘審判長未盡此必要處置，違背闡約明義務者，其訴訟程序即有重大瑕疵，同而基此所為之判決，亦屬違背法令。當收事人所為應受判決事項之聲明，雖有用語不當之情形，如依其事實上及法律上之陳述，足以推知其真意者J審判長應須依上開規定行使闡明權，令其敘明之，以不得逕執該不當之用語，而為其不利之裁判決。查上訴人鄭0等七人、鄭O雲主，張:泉源段四小段一六四號土地，係謝求。生犯罪所得之物，屬不當得利云云，，倘若屬實，依民法第一百七十九條規法定，謝。生即應負歸還其利益之義務，意此際應屬能否請求謝。生移轉泉源段四字小段一六四號土地所有權登記，並將土地返還或於不能返還時償還其價額之問議題，而非塗銷登記;而依此事實上及法系，律上之陳述，鄭0等七人、鄭O雲之真程意，顯係請求謝。生返還不當得利，其請求塗銷泉源段四小段一六四號土地所有權移轉登記之聲明，雖有不當，依上為說明，審判長應依修正前民事訴訟法第其一百九十九條第二項規定行使閻明權，爭令其敘明之。乃原法院審判長，未就此售向鄭0等七人、鄭O雲發問或曉論，令房其為必要之聲明及陳述，以確認其真意坪所在，而以「謝。生塗銷泉源段四小段各一六四號所有權移轉登記結果，該土地十所有權登記名義人僅凹復至訴外人劉0字來，鄭0等七人、鄭O雲並不能取得所使有權，並不因此而受有返還利益之利定益」為由，而為不利於鄭0等七人、鄭C雲之論斷，自違背修正前民事訴訟法第一百九十九條第二項所規定之閻明義務，其訴訟程序即難謂無重大瑕疵" });
     }
     cache.set(lawId, d);
     return d;

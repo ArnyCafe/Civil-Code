@@ -3,7 +3,7 @@
 "104-2-0405#1": [
 "labor_std:9",
 "labor_std_rules:6",
-"civil:71"
+"-civil:71"
 ],
 "104-2-0405#2": [
 "labor_std:30",
@@ -241,10 +241,11 @@
 "labor_union:35"
 ],
 "114-2-0103#3": [
-"civil:72",
+"-civil:72",
 "labor_std:9-1",
 "fair_trade:15",
-"const:15"
+"const:15",
+"+fair_trade:14"
 ],
 "115-2-0103#1": [
 "osha:2",
@@ -411,7 +412,8 @@
 "company:223",
 "company:369-1",
 "company:369-4",
-"-civil:59"
+"-civil:59",
+"-civil:26"
 ],
 "115-2-0404#2": [
 "insurance:90",
@@ -2109,7 +2111,8 @@
 "company:221",
 "company:223",
 "securities:157-1",
-"-civil:59"
+"-civil:59",
+"-civil:26"
 ],
 "106-2-0403#2": [
 "insurance:64",
@@ -2278,7 +2281,8 @@
 "company:27",
 "company:222",
 "securities:26-3",
-"-civil:59"
+"-civil:59",
+"-civil:26"
 ],
 "103-2-0102#1": [
 "const:7",
@@ -16627,7 +16631,9 @@
 ],
 "sp111-150-5010805#4": [
 "-civil:25",
-"-civil:26"
+"-civil:26",
+"-civil:27",
+"+crim:132"
 ],
 "sp104-120-1010501#1": [
 "-civil:85",
