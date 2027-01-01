@@ -13,7 +13,7 @@
    ========================================================================== */
 (function () {
   'use strict';
-  const BUILD = 'm40';
+  const BUILD = 'MV1';
   const LM_BUILD = 'lm1'; // 勞動小六法版號（2026-12-30 台北時間）
   const MODE = (window.__EDITION__ === 'labor-small' || /\/ml(\/|$)/.test(location.pathname)) ? 'labor' : 'small';
   const IS_LABOR = MODE === 'labor';
@@ -33,6 +33,7 @@
   if (!U.highlights || typeof U.highlights !== 'object') U.highlights = {};
   for (const k of ['noteAt', 'flags', 'hidden', 'customArts', 'customNew', 'photos', 'backup', 'practice', 'starOv', 'pdfs', 'audios', 'hiddenLaws', 'addedLaws']) if (!U[k] || typeof U[k] !== 'object') U[k] = {};
   if (!Array.isArray(U.inbox)) U.inbox = [];
+  U.set.syncSel = Object.assign({ notes: true, highlights: true, marks: true }, U.set.syncSel || {});
   U.set = Object.assign({ fs: 17, theme: 'light', ti: true, hideAb: true, all: false, lawSort: 'cat', photoOrig: false, font: 'sans', emph: false, showForeign: false, showReason: false, showJudgments: false }, U.set);
   // 螢光筆五色（v253 與大六法統一同一套意義，儲存色值不動）：橘＝例外、綠＝要件、粉＝爭點、黃＝重點、橘黃＝分類。
   // 原第六自訂色已移除選項；舊第六色畫線資料不刪、仍顯示（HL_EXTRA 只供舊色標籤與底色查表）。
@@ -126,18 +127,18 @@
       };
       const beforeU = JSON.stringify([U.highlights, U.notes, U.marks]);
       const beforeD = JSON.stringify([desk.highlights, desk.notes, desk.bookmarks]);
-      mergeHl(U.highlights, desk.highlights); mergeHl(desk.highlights, U.highlights);
-      for (const [k, v] of Object.entries(desk.notes)) {
+      if (U.set.syncSel.highlights) { mergeHl(U.highlights, desk.highlights); mergeHl(desk.highlights, U.highlights); }
+      for (const [k, v] of Object.entries(U.set.syncSel.notes ? desk.notes : {})) {
         const content = typeof v === 'string' ? v : v && v.content; if (!content) continue;
         const t = (v && v.updatedAt) || 0;
         if (!U.notes[k] || t > (U.noteAt[k] || 0)) { U.notes[k] = content; U.noteAt[k] = t || Date.now(); }
       }
-      for (const [k, v] of Object.entries(U.notes)) {
+      for (const [k, v] of Object.entries(U.set.syncSel.notes ? U.notes : {})) {
         const ex = desk.notes[k], t = U.noteAt[k] || 0;
         if (!ex || t > ((ex && ex.updatedAt) || 0)) desk.notes[k] = { ...(typeof ex === 'object' ? ex : {}), content: v, updatedAt: t || Date.now() };
       }
-      for (const k of Object.keys(desk.bookmarks)) if (!U.marks[k]) U.marks[k] = { t: (desk.bookmarks[k] || {}).updatedAt || Date.now() };
-      for (const [k, v] of Object.entries(U.marks)) if (!desk.bookmarks[k]) desk.bookmarks[k] = { updatedAt: v.t || Date.now() };
+      for (const k of Object.keys(U.set.syncSel.marks ? desk.bookmarks : {})) if (!U.marks[k]) U.marks[k] = { t: (desk.bookmarks[k] || {}).updatedAt || Date.now() };
+      for (const [k, v] of Object.entries(U.set.syncSel.marks ? U.marks : {})) if (!desk.bookmarks[k]) desk.bookmarks[k] = { updatedAt: v.t || Date.now() };
       changed = JSON.stringify([U.highlights, U.notes, U.marks]) !== beforeU;
       deskChanged = JSON.stringify([desk.highlights, desk.notes, desk.bookmarks]) !== beforeD;
       if (changed) { try { localStorage.setItem(LS, JSON.stringify(U)); } catch (_) {} if (curHash && curHash.startsWith('law/')) { view.dataset.law = ''; route(); } }
@@ -385,7 +386,7 @@
     html += (llid && S.lawMap.has(llid))
       ? `<button class="row" data-go="law/${llid}/${lart}"><div class="main"><div class="nm">▶ 續讀 ${esc(artLabel(llid, lart))}</div><div class="sub">${esc(lawName(llid))}${U.lastRead && U.lastRead.t ? '・' + fmtTime(U.lastRead.t) : ''}</div></div><span class="chev">›</span></button>`
       : '<div class="row"><div class="main"><div class="nm">▶ 續讀</div><div class="sub">尚無閱讀紀錄，點下方法規開始</div></div></div>';
-    html += '</div><div class="home-grid">'
+    html += '</div>' + (IS_LABOR ? '' : '<div class="hint">一一一一：平日筆記做在法典；最後一個月讀懂法典並檢查筆記無疑問，最後一天第三次，最後一小時看條文結構第四次。疑問與我的標題在複習頁逐條清掉，重點回歸大六法。</div>') + '<div class="home-grid">'
       + `<button class="home-card" data-go="marks/imp"><span class="home-num">${impN}</span><span>★ 重要</span></button>`
       + `<button class="home-card" data-go="marks/weak"><span class="home-num">${weakN}</span><span>不熟</span></button>`
       + `<button class="home-card" data-go="marks/hl"><span class="home-num">${hlN}</span><span>🖍 五色複習</span></button>`
@@ -2468,6 +2469,9 @@
         ${HL_FIXED.map((c) => `<div class="set-row"><span><span class="hl-chip" style="background:${c.bg}">${esc(c.label)}</span></span><span class="sub">${esc(c.name)}色</span></div>`).join('')}
         <div class="set-row"><span class="sub">五色定版；舊第六色畫線仍顯示、不遺失（複習頁可依舊色篩選）</span></div>
       </div>
+      <div class="sec-h">大小六法同步（使用者勾選）</div>
+      <div class="hint">只同步勾選項目；未勾選只留本版，不刪資料。筆記重點最終回歸大六法。</div>
+      <div class="list">${[['notes','筆記'],['highlights','畫線重點'],['marks','書籤']].map(([k,t])=>`<div class="set-row"><span>${t}</span><button class="pill" data-syncsel="${k}">${U.set.syncSel[k]?'☑ 同步':'☐ 不同步'}</button></div>`).join('')}</div>
       <div class="sec-h">同步備份（筆記・畫線・照片・標記・自訂條文）</div>
       <div class="hint">靜態站無即時雲端同步：點「一鍵分享備份檔」存到 iCloud Drive／檔案，另一裝置（手機/桌機版）匯入即同步；匯入採合併，不覆蓋既有資料。有未備份變更時開啟會提醒（可今日不再提醒），續讀分頁顯示紅點。</div>
       <div class="list"><div class="set-row"><span>備份狀態</span><span class="sub" id="backupStatus">${esc(backupStatusText())}</span></div></div>
@@ -2501,6 +2505,7 @@
         showMore();
       };
     });
+    view.querySelectorAll('[data-syncsel]').forEach((b)=>{ b.onclick=()=>{ const k=b.dataset.syncsel; U.set.syncSel[k]=!U.set.syncSel[k]; saveNow(); showMore(); toast(U.set.syncSel[k]?'已勾選同步':'已取消同步（資料保留）'); }; });
     view.querySelectorAll('[data-unhide-law-set]').forEach((b) => {
       b.onclick = () => { delete U.hiddenLaws[b.dataset.unhideLawSet]; saveNow(); computeSet(); view.dataset.law = ''; showMore(); toast('已還原顯示該法規'); };
     });
