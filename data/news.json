@@ -1,10 +1,29 @@
 {
- "updatedAt": "2027-01-01 04:52",
+ "updatedAt": "2027-01-01 09:37",
  "sources": [
   {
    "id": "judicial",
    "name": "司法院裁判書",
    "items": [
+    {
+     "title": "最高法院115年度台簡上字第40號：職災補償抵充只及雇主，肇事第三人不得減免",
+     "date": "2026-12-09",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1",
+     "summary": "營業大貨車追撞致勞工重傷，原審判賠1,152,365元。最高法院廢棄駁回薪資損失405,100、勞動能力減損3,607,027、精神慰撫金1,489,204部分發回：鑑定近3年達最佳醫療改善減損15%未說明不採理由；勞基法第60條抵充只在雇主補償與其賠償間，第三人不得執職災補償與勞保給付抵充減免。選用於2027年1月1日RSS，用戶指定即時推送",
+     "labor": true,
+     "manual": true,
+     "source": "最高法院",
+     "category": "司法新聞",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "最高法院115年度台簡上字第40號判決",
+       "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1"
+      }
+     ]
+    },
     {
      "title": "商標規費收費標準修正，2027-01-01施行",
      "date": "2026-12-31",
