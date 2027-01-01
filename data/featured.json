@@ -2,6 +2,92 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
+   "title": "勞基法第60條抵充僅及雇主自身賠償",
+   "caseNo": "115年度台簡上字第40號",
+   "court": "最高法院",
+   "date": "2026-12-09",
+   "gist": "事實為職災補償與賠償抵充爭議；法院認抵充僅處理雇主補償與雇主自身賠償，其他賠償義務人不得援用，勞保職傷給付不喪失對侵權行為人之請求。廢棄發回臺中地院。選用於2027年1月1日RSS",
+   "arts": "勞動基準法§60",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2027-01-01",
+   "edition": "both",
+   "rssOrder": 8,
+   "links": [
+    {
+     "label": "最高法院115年度台簡上字第40號",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1"
+    }
+   ]
+  },
+  {
+   "title": "【霸凌特別欄】調解拋棄涵蓋霸凌請求，80萬元駁回",
+   "caseNo": "115年度勞訴字第44號",
+   "court": "臺灣桃園地方法院",
+   "date": "2026-12-09",
+   "gist": "調解筆錄拋棄僱傭期間所有民事請求權，霸凌請求亦在一次解決範圍，縱非前案訴訟標的；且逾時效、法院認不構成霸凌。選用於2027年1月1日RSS",
+   "arts": "勞動基準法、民法§737",
+   "url": "https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/data.aspx?ty=JD&id=TYDV%2c115%2c%e5%8b%9e%e8%a8%b4%2c44%2c20261209%2c1&ot=in",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2027-01-01",
+   "edition": "both",
+   "rssOrder": 9,
+   "links": [
+    {
+     "label": "臺灣桃園地方法院115年度勞訴字第44號",
+     "url": "https://judgment.judicial.gov.tw/LAW_Mobile_FJUD/FJUD/data.aspx?ty=JD&id=TYDV%2c115%2c%e5%8b%9e%e8%a8%b4%2c44%2c20261209%2c1&ot=in"
+    }
+   ],
+   "tags": [
+    "霸凌特別欄"
+   ]
+  },
+  {
+   "title": "核一乾貯24小時專案輪值屬輪班制，台電罰5萬元維持",
+   "caseNo": "114年度簡字第487號",
+   "court": "臺北高等行政法院地方行政訴訟庭",
+   "date": "2026-11-30",
+   "gist": "行政訴訟：轉入、轉出均屬勞基法第34條更換班次，須連續11小時休息，駁回台電撤銷罰鍰之訴。立法爭議：2016一例一休增訂11小時，2017行政院版擬經協議縮8小時引爭議，2018定版原則11小時、例外公告加同意得縮至8小時。選用於2027年1月1日RSS",
+   "arts": "勞動基準法§34",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPTA,114,%E7%B0%A1,487,20261130,1",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2027-01-01",
+   "edition": "both",
+   "rssOrder": 10,
+   "links": [
+    {
+     "label": "臺北高等行政法院地方行政訴訟庭114年度簡字第487號",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPTA,114,%E7%B0%A1,487,20261130,1"
+    }
+   ],
+   "tags": [
+    "行政訴訟"
+   ]
+  },
+  {
+   "title": "央廣泰語主持人轉委製近20年，承攬非僱傭",
+   "caseNo": "115年度勞訴字第19號",
+   "court": "臺灣臺北地方法院",
+   "date": "2026-09-30",
+   "gist": "離職後改委製，無固定工時、不適用出勤考核兼職規定、報酬按年度成果總額，法院否定從屬性，駁回請求。選用於2027年1月1日RSS",
+   "arts": "勞動基準法§2、民法§482",
+   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV%2C115%2C%E5%8B%9E%E8%A8%B4%2C19%2C20260930%2C2",
+   "labor": true,
+   "category": "精選判決",
+   "rssDate": "2027-01-01",
+   "edition": "both",
+   "rssOrder": 11,
+   "links": [
+    {
+     "label": "臺灣臺北地方法院115年度勞訴字第19號",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPDV%2C115%2C%E5%8B%9E%E8%A8%B4%2C19%2C20260930%2C2"
+    }
+   ]
+  },
+  {
    "title": "最高行政法院115年度上字第180號：遺產先付併計持有期間",
    "caseNo": "115年度上字第180號",
    "court": "最高行政法院",
