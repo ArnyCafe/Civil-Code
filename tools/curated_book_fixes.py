@@ -240,6 +240,15 @@ def _process(path, fixer, fmt, write, label):
 def main():
     write = "--write" in sys.argv
     total = {}
+
+CRIM_NO_NUMBER=[("1","53台上"),("10","22上"),("10","28上"),("13","45台上"),("19","48台上"),("25","69台上"),("28","20非"),("29","55台上"),("38","78台非"),("50","71台上"),("55","79台上"),("80","70台上"),("121","74台上"),("131","31上"),("168","44台上"),("169","19上"),("171","29上"),("227","67台上"),("233","64台上")]
+def fix_crim(d):
+    n=0
+    for art,no in CRIM_NO_NUMBER:
+        fk=d.get(art,{}).get("fk",[]); kept=[x for x in fk if x.get("no")!=no]; n+=len(fk)-len(kept)
+        if art in d: d[art]["fk"]=kept
+    return {"刑法無字號fk移除":n}
+
     jobs = [
         ("data/book/civil.json", fix_civil, "compact",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil"]=', False),
@@ -253,6 +262,8 @@ def main():
          "window.__BOOK_STARS__=", False),
         ("data/grand.json", fix_grand, "compact",
          "window.__GRAND__=", False),
+        ("data/book/crim.json", fix_crim, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim"]=', False),
     ]
     for rel, fixer, fmt, prefix, js_separate in jobs:
         path = ROOT / rel
