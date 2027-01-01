@@ -1,10 +1,35 @@
 {
- "updatedAt": "2027-01-01 09:41 勞動六法 AG10 每日法令新訊（2027-01-01 元旦例外出刊，Arny 指定 11 則，含大六法 R3 即時推送最高法院115台簡上40合併）",
+ "updatedAt": "2027-01-01 大六法 R6 即時推送 BGH VI ZR 358/25（用戶指定，比較法掛民法184/213/294/299）",
  "sources": [
   {
    "id": "judicial",
    "name": "司法院裁判書",
    "items": [
+    {
+     "title": "德國聯邦最高法院VI ZR 358/25：全面讓與連潛在律師費請求一併移轉，必要性看每一手",
+     "date": "2026-11-30",
+     "url": "https://testphase.rechtsinformationen.bund.de/gerichtsentscheidungen/KORE301102026",
+     "summary": "A94高速公路追撞路面損害5,147.63歐元，聯邦經項目公司讓與營運公司，保險賠物損拒付訴前律師費627.13歐元。BGH廢棄LG Landshut發回：事故時已潛在形成之權利追訴費用賠償權，全面契約讓與時一併移轉；但受讓人自行委任律師，須從受讓人與每一手讓與人角度均必要適當。原審只看原告、套用車損複雜一般論，未查責任金額是否簡單明確。台灣對照民法第184、213至215、294、299條，訴前律師費原則非損害。選用於2027年1月1日RSS，用戶指定即時推送，比較法研究掛民法第184、213、294、299條",
+     "labor": false,
+     "manual": true,
+     "source": "德國聯邦最高法院",
+     "category": "司法新聞",
+     "rssDate": "2027-01-01",
+     "edition": "full",
+     "rssOrder": 9,
+     "links": [
+      {
+       "label": "BGH VI ZR 358/25判決全文",
+       "url": "https://testphase.rechtsinformationen.bund.de/gerichtsentscheidungen/KORE301102026"
+      }
+     ],
+     "tags": [
+      "比較法",
+      "德國民法",
+      "債權讓與",
+      "損害賠償"
+     ]
+    },
     {
      "title": "最高法院115年度台簡上字第40號：職災補償抵充只及雇主，肇事第三人不得減免",
      "date": "2026-12-09",
