@@ -1,10 +1,229 @@
 {
- "updatedAt": "2026-12-31 09:00",
+ "updatedAt": "2027-01-01 08:59 勞動六法 AG10 每日法令新訊（2027-01-01 元旦例外出刊，Arny 指定 11 則）",
  "sources": [
   {
    "id": "judicial",
    "name": "司法院裁判書",
    "items": [
+    {
+     "title": "美光桃園工會2,072人退會，公司稱季度獎金資格依桃園市政府勞動局調解成立紀錄及法令辦理",
+     "date": "2026-12-31",
+     "url": "https://www.taisounds.com/news/content/76/318143",
+     "summary": "集體勞動爭議：工會交退會名冊供調解核對身分；爭點在退會與獎金資格連結是否構成不當勞動行為，列集體爭議專欄追蹤。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "太報",
+     "category": "司法新聞",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 6,
+     "employerAction": "無新制；雇主以退會與否差別給付獎金，須留意工會法第35條。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.taisounds.com/news/content/76/318143"
+      }
+     ],
+     "tags": [
+      "集體爭議",
+      "工會",
+      "團體協約"
+     ]
+    },
+    {
+     "title": "清潔公司容留2名失聯移工，訴願駁回維持罰15萬元（訴願決定原文未尋獲）",
+     "date": "2026-12-31",
+     "url": "https://udn.com/news/story/7241/9964361",
+     "summary": "行政訴訟：領班以通訊軟體指派清掃、月領32,000／30,000元由台籍人員轉交；就業服務法第44條容留不以正式聘僱或支付薪資為要件，領班過失推定法人過失。訴願決定原文未尋獲，附新聞連結。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "聯合新聞網",
+     "category": "司法新聞",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 7,
+     "employerAction": "無新制；承攬、派遣現場用人須查核身分，領班行為歸責公司。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://udn.com/news/story/7241/9964361"
+      }
+     ],
+     "tags": [
+      "行政訴訟"
+     ]
+    },
+    {
+     "title": "商標規費收費標準修正，2027-01-01施行",
+     "date": "2026-12-31",
+     "url": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032238/ch04/type1/gov31/num6/images/AA.pdf",
+     "summary": "第35至45類規費調整。選用於2026年12月31日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-31",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg032238/ch04/type1/gov31/num6/images/AA.pdf"
+      }
+     ]
+    },
+    {
+     "title": "最高行政法院政治檔案案：19筆移歸確定、3173筆發回",
+     "date": "2026-12-31",
+     "url": "https://www.cna.com.tw/news/asoc/202612300292.aspx",
+     "summary": "政治檔案認定無判斷餘地。選用於2026年12月31日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "司法新聞",
+     "rssDate": "2026-12-31",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.cna.com.tw/news/asoc/202612300292.aspx"
+      }
+     ]
+    },
+    {
+     "title": "BAG 1 ABR 4/26：晚選企業職工會仍可要求社會計畫",
+     "date": "2026-12-30",
+     "url": "https://www.bundesarbeitsgericht.de/en/presse/sozialplan-zeitpunkt-der-betriebsratswahl/",
+     "summary": "宣布不等於實施。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "司法新聞",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.bundesarbeitsgericht.de/en/presse/sozialplan-zeitpunkt-der-betriebsratswahl/"
+      }
+     ]
+    },
+    {
+     "title": "BGH V ZR 7/25：維修決議不以三份比價為必要",
+     "date": "2026-12-30",
+     "url": "https://www.bundesgerichtshof.de/SharedDocs/Pressemitteilungen/DE/2026/2026057.html",
+     "summary": "看資訊是否充分。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "司法新聞",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.bundesgerichtshof.de/SharedDocs/Pressemitteilungen/DE/2026/2026057.html"
+      }
+     ]
+    },
+    {
+     "title": "公保法育孫改附帶決議",
+     "date": "2026-12-30",
+     "url": "https://www.ctee.com.tw/news/20261230701098-431401",
+     "summary": "官方協商結論全文未尋獲，以報導為準。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.ctee.com.tw/news/20261230701098-431401"
+      }
+     ]
+    },
+    {
+     "title": "智慧局商品及服務個數計算原則修正預告",
+     "date": "2026-12-30",
+     "url": "https://www.tipo.gov.tw/",
+     "summary": "意見期限2026-12-30。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.tipo.gov.tw/"
+      }
+     ]
+    },
+    {
+     "title": "就業服務法第5條薪資揭露門檻修正草案預告",
+     "date": "2026-12-30",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102935/post",
+     "summary": "門檻4萬改中央規定，估5萬。選用於2026年12月30日RSS，用戶增加",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-30",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.mol.gov.tw/1607/1632/1633/102935/post"
+      }
+     ]
+    },
+    {
+     "title": "政府採購法修正草案送行政院，增刪修56條",
+     "date": "2026-12-29",
+     "url": "https://www.cna.com.tw/postwrite/chi/454197",
+     "summary": "取消首次公開招標3家門檻等。選用於2026年12月29日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-29",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.cna.com.tw/postwrite/chi/454197"
+      }
+     ]
+    },
+    {
+     "title": "智慧局函釋：AI生成音樂，人類創意投入部分受著作權保護",
+     "date": "2026-12-28",
+     "url": "https://www.tipo.gov.tw/tw/copyright/692-105770.html?highlight=d197058704fb83b5ec27f8ca64ee381e",
+     "summary": "完全AI生成不受保護，公開演出授權與舉證。選用於2026年12月28日RSS，AI選入",
+     "labor": false,
+     "manual": true,
+     "source": "官方／中央社",
+     "category": "法規新訊",
+     "rssDate": "2026-12-28",
+     "edition": "full",
+     "rssOrder": 1,
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.tipo.gov.tw/tw/copyright/692-105770.html?highlight=d197058704fb83b5ec27f8ca64ee381e"
+      }
+     ]
+    },
     {
      "title": "家事移工納勞基法，勞動部長洪申翰稱現階段有困難、先推公共長照進家庭",
      "date": "2026-12-30",
@@ -141,6 +360,110 @@
    "fetchedAt": "2026-12-21 23:47",
    "error": "",
    "items": [
+    {
+     "title": "失業給付改自求職登記第八日起算（就業保險法第11條、第20條修正，2027-01-01施行）",
+     "date": "2027-01-01",
+     "url": "https://law.moj.gov.tw/LawClass/LawParaDeatil.aspx?pcode=N0050021&bp=4",
+     "summary": "請領條件改為求職登記起七日內仍無法推介就業或安排職業訓練；失業給付自求職登記第八日起算。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "全國法規資料庫",
+     "category": "法規新訊",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 1,
+     "employerAction": "2027-01-01施行；雇主無新義務，離職員工請領時點提前，資遣通報與離職證明仍須及時辦。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://law.moj.gov.tw/LawClass/LawParaDeatil.aspx?pcode=N0050021&bp=4"
+      }
+     ],
+     "effectiveDate": "2027-01-01"
+    },
+    {
+     "title": "外送員每筆訂單基本報酬保障47.1元（勞動部2026-11-03勞動關2字第1150144551號公告，2027-01-01生效）",
+     "date": "2026-11-03",
+     "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=169231",
+     "summary": "47.1元為下限，按服務期間每小時最低工資1.25倍換算較高者從其高。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "行政院公報",
+     "category": "法規新訊",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 2,
+     "employerAction": "2027-01-01生效；外送平台每筆報酬不得低於47.1元與時薪換算額之較高者。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://gazette.nat.gov.tw/egFront/detail.do?metaid=169231"
+      }
+     ],
+     "effectiveDate": "2027-01-01"
+    },
+    {
+     "title": "公務機關員工育兒每日減工時1小時不扣薪（行政院與所屬中央及地方各機關（構）學校員工育兒支持實施方案，2027-01-01實施）",
+     "date": "2026-12-31",
+     "url": "https://www.ey.gov.tw/Page/9277F759E41CCD91/f425e4d4-9a18-43a5-b98b-fc2f1d08c6c2",
+     "summary": "撫育12歲以下子女者每日得申請免除勤務1小時不扣薪，父母雙方可分別申請，機關學校原則應同意，不得影響考績；警消、醫療等特殊輪班人員由主管機關另訂，軍職、教育人員同步另訂。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "行政院",
+     "category": "法規新訊",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 3,
+     "employerAction": "2027-01-01實施；公務機關與公立學校須規劃職務代理，民間雇主無強制義務、得參照。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.ey.gov.tw/Page/9277F759E41CCD91/f425e4d4-9a18-43a5-b98b-fc2f1d08c6c2"
+      }
+     ],
+     "effectiveDate": "2027-01-01"
+    },
+    {
+     "title": "危險作業風險評估及通報2027-01-01上路，前3個月輔導為主、未評估通報暫不罰（勞動部2026-12-29宣布）",
+     "date": "2026-12-29",
+     "url": "https://www.mol.gov.tw/1607/1632/1633/102943/",
+     "summary": "易踏穿屋頂、施工架、局限空間等危險作業前須風險評估、採安全防護並通報勞動檢查機構；寬限不及現行安全防護義務，小微型屋頂作業工程輔導期至少1年。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "勞動部",
+     "category": "法規新訊",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 4,
+     "employerAction": "2027-01-01施行；雇主作業前先評估、通報並留紀錄，安全防護照做。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://www.mol.gov.tw/1607/1632/1633/102943/"
+      }
+     ],
+     "effectiveDate": "2027-01-01"
+    },
+    {
+     "title": "2027年基層員工薪資「一定金額」草案預告（經濟部預告，草案階段未生效）",
+     "date": "2026-12-31",
+     "url": "https://join.gov.tw/policies/gazette/metaId/170184",
+     "summary": "全時月平均經常性薪資門檻6萬7,000元，部分工時月累計不逾6萬7,000元、時薪418元、日薪3,344元；草案階段未生效，現行規定未覆寫。選用於2027年1月1日RSS",
+     "labor": true,
+     "manual": true,
+     "source": "經濟部／公共政策網路參與平臺",
+     "category": "法規新訊",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 5,
+     "employerAction": "草案未施行；公司治理與薪資揭露相關申報先留意門檻定義。",
+     "links": [
+      {
+       "label": "原文",
+       "url": "https://join.gov.tw/policies/gazette/metaId/170184"
+      }
+     ]
+    },
     {
      "title": "就業服務法第5條修正草案預告：薪資揭示門檻改由中央主管機關規定（勞動部2026-12-29預告，意見徵詢至2027-01-28）",
      "date": "2026-12-29",
