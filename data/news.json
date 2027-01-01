@@ -1,10 +1,29 @@
 {
- "updatedAt": "2027-01-01 08:59 勞動六法 AG10 每日法令新訊（2027-01-01 元旦例外出刊，Arny 指定 11 則）",
+ "updatedAt": "2027-01-01 09:41 勞動六法 AG10 每日法令新訊（2027-01-01 元旦例外出刊，Arny 指定 11 則，含大六法 R3 即時推送最高法院115台簡上40合併）",
  "sources": [
   {
    "id": "judicial",
    "name": "司法院裁判書",
    "items": [
+    {
+     "title": "最高法院115年度台簡上字第40號：職災補償抵充只及雇主，肇事第三人不得減免",
+     "date": "2026-12-09",
+     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1",
+     "summary": "營業大貨車追撞致勞工重傷，原審判賠1,152,365元。最高法院廢棄駁回薪資損失405,100、勞動能力減損3,607,027、精神慰撫金1,489,204部分發回：鑑定近3年達最佳醫療改善減損15%未說明不採理由；勞基法第60條抵充只在雇主補償與其賠償間，第三人不得執職災補償與勞保給付抵充減免。選用於2027年1月1日RSS，用戶指定即時推送",
+     "labor": true,
+     "manual": true,
+     "source": "最高法院",
+     "category": "司法新聞",
+     "rssDate": "2027-01-01",
+     "edition": "both",
+     "rssOrder": 6,
+     "links": [
+      {
+       "label": "最高法院115年度台簡上字第40號判決",
+       "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1"
+      }
+     ]
+    },
     {
      "title": "美光桃園工會2,072人退會，公司稱季度獎金資格依桃園市政府勞動局調解成立紀錄及法令辦理",
      "date": "2026-12-31",
@@ -16,7 +35,7 @@
      "category": "司法新聞",
      "rssDate": "2027-01-01",
      "edition": "both",
-     "rssOrder": 6,
+     "rssOrder": 7,
      "employerAction": "無新制；雇主以退會與否差別給付獎金，須留意工會法第35條。",
      "links": [
       {
@@ -41,7 +60,7 @@
      "category": "司法新聞",
      "rssDate": "2027-01-01",
      "edition": "both",
-     "rssOrder": 7,
+     "rssOrder": 8,
      "employerAction": "無新制；承攬、派遣現場用人須查核身分，領班行為歸責公司。",
      "links": [
       {
