@@ -2,26 +2,6 @@
  "note": "精選判決：用戶提供後加入 items（title 標題、caseNo 案號、court 法院、date 日期、gist 要旨、arts 相關條文、url 連結）",
  "items": [
   {
-   "title": "勞基法第60條抵充僅及雇主自身賠償",
-   "caseNo": "115年度台簡上字第40號",
-   "court": "最高法院",
-   "date": "2026-12-09",
-   "gist": "事實為職災補償與賠償抵充爭議；法院認抵充僅處理雇主補償與雇主自身賠償，其他賠償義務人不得援用，勞保職傷給付不喪失對侵權行為人之請求。廢棄發回臺中地院。選用於2027年1月1日RSS",
-   "arts": "勞動基準法§60",
-   "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1",
-   "labor": true,
-   "category": "精選判決",
-   "rssDate": "2027-01-01",
-   "edition": "both",
-   "rssOrder": 8,
-   "links": [
-    {
-     "label": "最高法院115年度台簡上字第40號",
-     "url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?ty=JD&id=TPSV,115,%E5%8F%B0%E7%B0%A1%E4%B8%8A,40,20261209,1"
-    }
-   ]
-  },
-  {
    "title": "【霸凌特別欄】調解拋棄涵蓋霸凌請求，80萬元駁回",
    "caseNo": "115年度勞訴字第44號",
    "court": "臺灣桃園地方法院",
