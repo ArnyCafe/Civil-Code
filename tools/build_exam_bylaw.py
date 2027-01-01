@@ -8,7 +8,10 @@
 每題的條文分兩種：
   e：題目、選項或申論題【參考法條】明文引用的條文（build_exams.py 已抽出的 refs）
   c：編者逐題校訂之條文（data-src/exams/curated.json；有校訂者不再自動推定；
-     陣列首項為 "!" 者，表示題目引用條文抽取有誤，改以校訂條文完全取代）
+     陣列首項為 "!" 者，表示題目引用條文抽取有誤，改以校訂條文完全取代；
+     "-法規:條號" 為逐條排除：refs 套裝污染或推定誤掛者由此移除，重建不復活，
+     且不影響同題其他掛載；"+法規:條號" 為逐條增補校訂條文，同樣不清除推定。
+     僅有 -／+ 條目時保留自動推定；有一般校訂條目時維持原語意（不再推定）。）
   i：推定條文——依題目與選項用語，在該科目涵蓋的法律中以 BM25 比對條文內容與題旨，取分數最高者。
      題目點名某法（如「依勞動基準法規定」）時，只在該法中比對。
 
@@ -144,6 +147,7 @@ def main(evaluate=False):
     cur_f = os.path.join(ROOT, 'data-src', 'exams', 'curated.json')
     curated = {k: v for k, v in json.load(open(cur_f, encoding='utf-8')).items() if not k.startswith('_')} if os.path.exists(cur_f) else {}
     hit = tot = 0
+    refs_e = Counter()  # 各法應為 e（明文引用且未排除）之掛載數，供整類滅失檢核
     nq = ni = 0
     for m in sorted(index, key=lambda x: (-x['roc'], x['id'])):
         p = json.load(open(os.path.join(EX, m['id'] + '.json'), encoding='utf-8'))
@@ -171,19 +175,33 @@ def main(evaluate=False):
                 hit += any(k in exp for k in inf)
                 continue
             cur = curated.get(f"{m['id']}#{q['n']}")
-            if cur and cur[0] == '!':  # 題目引用條文抽取有誤：以校訂條文完全取代
+            bang = bool(cur and cur[0] == '!')
+            if bang:  # 題目引用條文抽取有誤：以校訂條文完全取代
                 exp, cur = [], cur[1:]
+            # 逐條排除／增補（-／+）：只動指名條文，不清除同題其他掛載；
+            # refs 套裝污染（如公司法題掛民法§59）以 - 排除，重跑 build 不復活。
+            excl = {tuple(r[1:].split(':', 1)) for r in (cur or []) if r.startswith('-')}
+            adds = [tuple(r[1:].split(':', 1)) for r in (cur or []) if r.startswith('+')]
+            plain = [r for r in (cur or []) if not r.startswith(('-', '+'))]
+            exp = [k for k in exp if k not in excl]
+            for k in exp: refs_e[k[0]] += 1
             arts_q = []
             for k in exp:
                 if k not in arts_q: arts_q.append((k, 'e'))
             seen = {k for k, _ in arts_q}
-            if cur is not None:
+            if plain or bang or cur == []:  # 一般校訂／!／空陣列：維持原語意，不再自動推定
                 inf = []
-                for r in cur:
+                for r in plain:
                     k = tuple(r.split(':', 1))
-                    if k not in seen: arts_q.append((k, 'c')); seen.add(k)
+                    if k not in seen and k not in excl: arts_q.append((k, 'c')); seen.add(k)
             for k in inf:
-                if k not in seen and k in valid: arts_q.append((k, 'i')); seen.add(k)
+                if k not in seen and k not in excl and k in valid: arts_q.append((k, 'i')); seen.add(k)
+            for k in adds:  # 增補校訂：已明文引用者保留 e，推定者升 c，未掛者新增 c
+                if k in excl: continue
+                if k in seen:
+                    arts_q = [(kk, 'c' if kk == k and f == 'i' else f) for kk, f in arts_q]
+                else:
+                    arts_q.append((k, 'c')); seen.add(k)
             nq += 1; ni += bool(arts_q)
             per = defaultdict(list)
             for (l, a), f in arts_q: per[l].append([a, f])
@@ -194,6 +212,13 @@ def main(evaluate=False):
     if evaluate:
         print(f'明文引用之選擇題 {tot} 題：推定條文命中至少一條 {hit} 題（{hit / max(1, tot):.1%}）')
         return
+    # 整類檢核：某法 refs 明文引用眾多卻產出 e=0，表示 bylaw 未隨 refs 重建或 flag 被降級
+    # （2027-01-01 民法 2,492 處 e 全數誤標 i 即此類），寧可停下也不要產出錯誤標示。
+    e_out = Counter(l for l, lst in bylaw.items() for _, _, arts in lst for _, f in arts if f == 'e')
+    dead = [(l, refs_e[l]) for l in refs_e if refs_e[l] >= 20 and not e_out[l]]
+    if dead: raise SystemExit(f'e flag 整類滅失，請查 refs 與重建流程：{dead}')
+    print('flag 分布：', dict(Counter(f for lst in bylaw.values() for _, _, arts in lst for _, f in arts)),
+          '；民法 e', e_out['civil'])
     out = dict(sorted(bylaw.items()))
     json.dump(out, open(os.path.join(EX, 'bylaw.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     open(os.path.join(EX, 'bylaw.js'), 'w', encoding='utf-8').write(

@@ -58,6 +58,23 @@ def jsave(path, obj, js_global=None, js_key=None):
                 f.write(f"window.{js_global}={txt};")
 
 
+def load_exclusions():
+    """編者排除清單 tools/ruling_exclusions.json：{(law, art, ty, 字號去空白)}。
+
+    重建時剔除清單內掛載（連帶 ruling-index 與 rc/ri 計數），
+    使已移出之誤掛（如民法總則憲判明顯誤掛 47 處）不因重抓/重建復活。
+    """
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ruling_exclusions.json")
+    if not os.path.exists(p):
+        print("警告：找不到 tools/ruling_exclusions.json，排除清單未套用，誤掛可能復活")
+        return set()
+    data = jload(p, {}) or {}
+    return {(e["law"], str(e["art"]), e["ty"], re.sub(r"\s", "", e["no"]))
+            for e in data.get("exclude", [])}
+
+
+EXCLUSIONS = load_exclusions()
+
 def norm(s):
     s = (s or "").replace("\xa0", " ").replace("　", " ")
     return re.sub(r"[ \t]+", "", s)
@@ -88,6 +105,14 @@ def cite_arts(text, aliases, valid):
         law = None
         for a, lid in aliases:
             if pre.endswith(a):
+                # 子字串防護（整類）：別名只是較長法名之後綴時不掛。
+                # 例「入出國及移民法第38條」之「民法」前為「移」，是移民法
+                # 之尾，不是民法；不得掛 civil:38。別名前一字若為漢字且
+                # 非連接/介詞等功能字，視為較長法名之一部，整串不採
+                # （更短別名同為其後綴，亦不採）。
+                before = pre[:len(pre) - len(a)]
+                if before and "\u4e00" <= before[-1] <= "\u9fff" and before[-1] not in "依按就與及和或之為於對將被使令請參照援引適用準違反牴觸求另亦並但若如因所其該本此等":
+                    break
                 law = lid
                 break
         if not law:
@@ -184,6 +209,16 @@ def main():
         # strip previously injected grand rulings, then re-inject
         for aid in list(rul.keys()):
             rul[aid] = [r for r in rul[aid] if r.get("ty") != "G"]
+        # 編者排除清單：已移出之誤掛重建不復活（ruling-index/rc 一併不計）
+        if EXCLUSIONS:
+            n_ex = 0
+            for aid in list(rul.keys()):
+                kept = [r for r in rul[aid]
+                        if (lid, aid, r.get("ty"), re.sub(r"\s", "", r.get("no", ""))) not in EXCLUSIONS]
+                n_ex += len(rul[aid]) - len(kept)
+                rul[aid] = kept
+            if n_ex:
+                print(f"{lid}: 排除清單剔除 {n_ex} 處誤掛")
         for key, gl in grand_by_art.items():
             gl_lid, aid = key.split(":", 1)
             if gl_lid != lid:

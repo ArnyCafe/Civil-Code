@@ -60,6 +60,25 @@ def work(pcode, lid, aid):
             res.extend(parse(rt, ty))
     return res
 
+def load_exclusions():
+    """編者排除清單 tools/ruling_exclusions.json（與本腳本同目錄）。
+
+    全國法規資料庫「相關判解」含關鍵字/主題擴張掛載；已判定誤掛並
+    移出者（如民法總則憲判明顯誤掛 47 處，含「移民法第38條」子字串
+    誤掛 civil:38）重抓時一律剔除，不復活。比對鍵 law+art+ty+字號去空白。
+    """
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ruling_exclusions.json")
+    if not os.path.exists(p):
+        print("警告：找不到 tools/ruling_exclusions.json，排除清單未套用，誤掛可能復活")
+        return set()
+    with open(p, encoding="utf-8") as f:
+        data = json.load(f)
+    return {(e["law"], str(e["art"]), e["ty"], re.sub(r"\s", "", e["no"]))
+            for e in data.get("exclude", [])}
+
+
+EXCLUSIONS = load_exclusions()
+
 PRI = os.environ.get("PRI", "").split(",")
 def _k(f):
     b = os.path.basename(f)[:-5]
@@ -81,6 +100,18 @@ for f in sorted(glob.glob(os.path.join(WEB, "data/laws/*.json")), key=_k):
                 if r: result[a] = r
             except Exception:
                 failed.append(a)
+    if EXCLUSIONS:
+        n_ex = 0
+        for aid in list(result.keys()):
+            kept = [r for r in result[aid]
+                    if (lid, aid, r.get("ty"), re.sub(r"\s", "", r.get("no", ""))) not in EXCLUSIONS]
+            n_ex += len(result[aid]) - len(kept)
+            if kept:
+                result[aid] = kept
+            else:
+                del result[aid]
+        if n_ex:
+            print(f"{lid}: 排除清單剔除 {n_ex} 處誤掛（不復活）")
     json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"{lid} {law['name']}: {len(ids)} 條, 有判解 {len(result)} 條, 共 {sum(len(v) for v in result.values())} 筆, 失敗 {failed[:10]}", flush=True)
 print("ALL DONE", flush=True)

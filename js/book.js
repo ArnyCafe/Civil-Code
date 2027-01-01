@@ -61,6 +61,23 @@
     for (const [bad, good] of [['1211','12'],['487-11','487-1']]) {
       if (d[bad]) { const cur = d[good] || (d[good] = {}); cur.fk = (cur.fk || []).concat(d[bad].fk || []); cur.notes = (cur.notes || []).concat(d[bad].notes || []); delete d[bad]; }
     }
+    if (lawId === 'civil') {
+      // 民法總則判決無爭議批 curated override（2027-01-01 掛載檢查確定項）：
+      // civil.json 過大無法推送，沿壞鍵併入／CASE_FIX／空殼濾除之既有模式於載入層修正；
+      // 資料層同一清單在 tools/curated_book_fixes.py，資料重產時先跑該腳本防復活。
+      // 疑似誤掛／過掛／無連結／無字號等爭議項不在此列、不動。冪等：目標不存在即無動作。
+      const dropNotes = (aid, pred) => { const e = d[aid]; if (e && e.notes) e.notes = e.notes.filter((n) => !pred(n)); };
+      dropNotes('70', (n) => n.src === '院字第1543號'); // 誤掛孳息條；同則已正確掛§1049，只刪不重複移§71
+      dropNotes('152', (n) => !n.src && /統一解釋|民事訴訟法第一百九十九條/.test(n.t || '')); // OCR 串頁
+      dropNotes('27', (n) => !n.src && String(n.t || '').includes('疹見頁拐')); // 空殼亂碼
+      const e127 = d['127']; // 31年上字第1205號同字號同全文重複，保留第一則
+      if (e127 && e127.notes) { let kept = false; e127.notes = e127.notes.filter((n) => { if (n.src !== '31年上字第1205號') return true; if (kept) return false; kept = true; return true; }); }
+      const e130 = d['130']; // 空殼 fk（deduped 已濾除，載入層亦刪使資料與計數一致）
+      if (e130 && e130.fk) e130.fk = e130.fk.filter((x) => String(x.no || '').trim() || String(x.t || '').trim());
+      const e145 = d['145']; // zongze 字號誤植 53台上391→1391（scoped：391 本身為真案，不做全域 CASE_FIX）；
+      // civil_zongze.json 資料檔已同步更正，此處防舊快取／重產復活；更正後與 civil 同 k|no 去重（保留乾淨文本）
+      if (e145 && e145.fk) { const seen = new Set(); e145.fk = e145.fk.filter((x) => { if (x.no === '53年台上字第391號') x.no = '53年台上字第1391號'; const k = x.k + '|' + x.no; if (seen.has(k)) return false; seen.add(k); return true; }); }
+    }
     cache.set(lawId, d);
     return d;
   }
