@@ -251,6 +251,23 @@ def main():
                 rul[aid] = kept
             if n_ex:
                 print(f"{lid}: 排除清單剔除 {n_ex} 處誤掛")
+        # 同條同字號同要旨重複整類去重（保留第一則）：如民法§184 之
+        # 70年台抗字第406號 JC=A/B 各一則（2027-01-01 債編掛載檢查確定項），
+        # 重抓/重建不復活；同字號不同要旨（判例多點）不刪。
+        n_dup = 0
+        for aid in list(rul.keys()):
+            seen_dup, kept_dup = set(), []
+            for r in rul[aid]:
+                k = (r.get("ty"), re.sub(r"\s", "", r.get("no", "")),
+                     json.dumps(r.get("parts"), ensure_ascii=False))
+                if k in seen_dup:
+                    n_dup += 1
+                    continue
+                seen_dup.add(k)
+                kept_dup.append(r)
+            rul[aid] = kept_dup
+        if n_dup:
+            print(f"{lid}: 同字號同要旨重複去重 {n_dup} 則")
         # 編者新增清單：定性新增掛載重建時補回（已有同字號不重複）
         for (alid, aid), entries in ADDITIONS.items():
             if alid != lid:
@@ -267,6 +284,11 @@ def main():
                 continue
             rul.setdefault(aid, [])
             for g in gl:
+                # 去重：additions 已補回之大法庭掛載（如112台上大1305@civil:197）
+                # 不因 grand arts 注入而重複。
+                if any(r.get("ty") == "G" and re.sub(r"\s", "", r.get("no", "")) == re.sub(r"\s", "", g["no"])
+                       for r in rul[aid]):
+                    continue
                 rul[aid].insert(0, {"ty": "G", "no": g["no"], "date": g["date"], "url": g["url"], "main": g["main"], "issue": g["issue"]})
         for aid, lst in list(rul.items()):
             if not lst:

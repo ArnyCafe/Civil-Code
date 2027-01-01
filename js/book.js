@@ -45,6 +45,9 @@
     // 有爭議定性（2027-01-01）：無連結（srcMissing）之《值得參考》於民法總則範圍（§1–152）整類移除；
     // 資料檔 data/book/ref-cases.json/.js 已同步移除，此處防舊快取／重產復活。冪等。
     if (refCases.civil) for (const [aid, rows] of Object.entries(refCases.civil)) if (parseInt(aid, 10) <= 152) refCases.civil[aid] = rows.filter((r) => !r.srcMissing);
+    // 債編確定誤掛（2027-01-01）：115台上1333 為承攬瑕疵§514短期時效，只刪§227-2處、§514保留；
+    // ref-cases 資料檔已同步移除，此處防舊快取／重產復活。冪等。
+    if (refCases.civil && refCases.civil['227-2']) refCases.civil['227-2'] = refCases.civil['227-2'].filter((r) => !String(r.no || '').includes('115年度台上字第1333號'));
     if (!caseGists) caseGists = (await load('./data/book/case-gists.json', '__CASE_GISTS__')) || {};
     if (!index.laws[lawId]) { if (!cache.has(lawId)) cache.set(lawId, {}); return cache.get(lawId); }
     if (cache.has(lawId)) return cache.get(lawId);
@@ -97,6 +100,31 @@
         if (e.notes) e.notes = e.notes.filter((n) => String(n.src || '').trim());
         if (e.fk) e.fk = e.fk.filter((x) => String(x.no || '').trim());
       }
+      // 民法債編判決無爭議批 curated override（2027-01-01 債編掛載檢查 01-判決確定項）：
+      // 範圍 §153–756；有爭議定性表格 21 例不動，ref 無連結 18 則（除§227-2誤掛）、
+      // fk 無要旨 8 則、刪除條掛載不在本批。資料層同一清單在 tools/curated_book_fixes.py
+      // （fix_zhai_book／fix_zhaibian／fix_ref_cases），資料重產時先跑該腳本防復活。冪等。
+      const inZhai = (aid) => { const n = parseInt(aid, 10); return n >= 153 && n <= 756; };
+      // 字號異常更正（scoped，逐則查證全國法規資料庫判例要旨／引用判決）：
+      // §258 參見第249條＝43年台上字第607號；§709-1 參見第71條＝47年台上字第1808號；
+      // §700 隱名合夥要旨＝18年上字第1722號。
+      for (const [aid, bad, good] of [['258', '43年台上太字第07號', '43年台上字第607號'], ['709-1', '47年台上[字第808號', '47年台上字第1808號'], ['700', '18年上二太字第58號', '18年上字第1722號']]) {
+        const e = d[aid]; if (e && e.notes) for (const x of e.notes) if (x.src === bad) x.src = good;
+      }
+      dropNotes('440', (n) => n.src === '18年上二o字第051號'); // 與 fk 18上2051 同案同要旨，刪 OCR notes、保留 fk 乾淨版
+      const e247 = d['247-1']; // fk 94年度台上字第0號→652號（CASE_FIX 顯示層已有，載入層亦改使計數／去重一致）
+      if (e247 && e247.fk) { const seen = new Set(); e247.fk = e247.fk.filter((x) => { if (x.no === '94年度台上字第0號') x.no = '94年度台上字第652號'; const k = x.k + '|' + x.no; if (seen.has(k)) return false; seen.add(k); return true; }); }
+      dropNotes('681', (n) => n.src === '18年上字第2264號' && String(n.t || '').startsWith('夥人之退夥')); // 確定誤掛：退夥表示應掛§686，只刪第二則、第一則合夥債務保留
+      dropNotes('184', (n) => n.src === '58年台上字第1421號' && n.t === '侵權行為固以故意或過失侵害他人之權利為成立要件'); // 重複：截斷首則刪，完整次則保留
+      // 無字號整類：債編 notes 無 src 19 則全移除（常設規則）；fk 字號不完整 2 則移除
+      // （§179「台上55」、§184「台上2092」；緊湊判例字號如 17上906 為完整字號、不在此列）。
+      for (const [aid, e] of Object.entries(d)) {
+        if (!inZhai(aid)) continue;
+        if (e.notes) e.notes = e.notes.filter((n) => String(n.src || '').trim());
+        if (e.fk) e.fk = e.fk.filter((x) => !(aid === '179' && x.no === '台上55') && !(aid === '184' && x.no === '台上2092'));
+      }
+      // 參見占位 103 則（notes 僅「參見本法第X條。」）：deduped 分流至【參見】交叉參照、
+      // 移出判解計數（見 deduped，僅債編範圍；§225／§327 參見憲法、§442 參見第227條之2 不動）。
       const e98 = d['98']; // 90台上683 闡明權移民事訴訟法§199（見下 civ_proc 注入），移出民法§98
       if (e98 && e98.fk) e98.fk = e98.fk.filter((x) => x.no !== '90年台上字第683號');
     }
@@ -122,11 +150,16 @@
   // within ▲判解 (111 cases). Dedupe at render time, merging source
   // labels, so the underlying data and its provenance stay intact.
   const normText = (s) => String(s || '').replace(/[\s，。、；：（）()「」『』]/g, '');
-  function deduped(e) {
+  function deduped(e, lawId, artId) {
     const seen = new Map();
     const notes = [];
+    const xref = [];
     let merged = 0;
+    // 債編參見占位（2027-01-01）：notes 僅「參見本法第X條。」103 則分流至 xref，
+    // 顯示為【參見】交叉參照、移出判解計數；僅民法 §153–756，其他範圍不動。
+    const zhaiXref = lawId === 'civil' && parseInt(artId, 10) >= 153 && parseInt(artId, 10) <= 756;
     for (const n of e.notes || []) {
+      if (zhaiXref && /^參見本法第\d+條。$/.test(n.t || '')) { xref.push(n); continue; }
       const k = normText(n.t);
       if (!k && !String(n.src || '').trim()) continue; // 空白判解（無字號無內文）不顯示、不計數
       if (k && seen.has(k)) {
@@ -150,14 +183,14 @@
       if (k) seen.set(k, x);
       fk.push(x);
     }
-    return { notes, fk, merged };
+    return { notes, fk, merged, xref };
   }
 
   function countFor(lawId, artId) {
     const e = entry(lawId, artId);
     const rc = refFor(lawId, artId).length;
     if (!e) return starRows(lawId, artId).length + rc;
-    const d = deduped(e);
+    const d = deduped(e, lawId, artId);
     return (e.ref || []).length + d.notes.length + d.fk.length + starRows(lawId, artId).length + rc;
   }
 
@@ -373,7 +406,7 @@
         `<li><span class="bk-read">對讀・${esc(x.t)}</span> <span class="bk-src">${x.c.map((c) => caseLink(lawId, c)).join('、')}</span><div class="bk-q">📖 ${esc(x.n)}</div>${gistHTML(x.c)}</li>`).join('') + '</ul>';
     }
     if (!e && !rcs.length) return h + '<div class="bk-foot">星等為使用者整理之「民法裁判重要性總表」所定閱讀優先序，不代表裁判拘束力。</div></div>';
-    const dd = deduped(e || {});
+    const dd = deduped(e || {}, lawId, artId);
     const totalItems = dd.notes.length + dd.fk.length;
     if (totalItems > 12) {
       h += `<div class="bk-toolbar"><input type="search" class="bk-filter" placeholder="🔎 在本條 ${totalItems} 則中篩選關鍵字或字號" aria-label="篩選本條資料"><span class="bk-filter-count"></span></div>`;
@@ -448,10 +481,15 @@
     const xianpan = groups.get('憲判');
     if (xianpan) xianpan.sort((a, b) => { const k = (x) => { const m = String((x.labels || []).join(' ')).match(/([零〇一二三四五六七八九\d]+)年憲判字第([零〇一二三四五六七八九\d]+)號/); return m ? cnNum(m[1]) * 1000 + cnNum(m[2]) : 0; }; return k(a) - k(b) || a.seq - b.seq; });
     const hasRef = !!(e && e.ref && e.ref.length);
-    const showNames = groups.size + (hasRef ? 1 : 0) > 1;
+    const showNames = groups.size + (hasRef ? 1 : 0) + (dd.xref.length ? 1 : 0) > 1;
     if (hasRef) {
       if (showNames) h += '<div class="fk-kind">【參照條文】</div>';
       h += '<ul class="bk-ref">' + e.ref.map((r) => `<li>${esc(r.replace('工作物所有人之責任）民19；','工作物所有人之責任）民191；'))}</li>`).join('') + '</ul>';
+    }
+    if (dd.xref.length) {
+      // 參見占位交叉參照：原判解僅「參見本法第X條。」，不計入判解，字號保留直連
+      if (showNames) h += '<div class="fk-kind">【參見】</div>';
+      h += '<ul class="bk-ref">' + dd.xref.map((n) => `<li>${esc(n.t)}${n.src ? `<span class="bk-src">（${caseLink(lawId, n.src)}）</span>` : ''}</li>`).join('') + '</ul>';
     }
     for (const kind of GROUP_ORDER) {
       const xs = groups.get(kind);

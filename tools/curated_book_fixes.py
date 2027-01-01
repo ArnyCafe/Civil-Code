@@ -10,6 +10,22 @@
 大法庭：112台上大1305 掛民法§125＋§197、110台上大1153 掛§125＋§767
 （stars 補另一處、grand arts 補掛；build_study.py 另有 GRAND_ARTS_ADD 防重建復活）。
 
+民法債編判決無爭議批（2027-01-01 債編掛載檢查 01-判決.md／01-無字號清單.csv）：
+§153–756 無字號 notes 19＋字號不完整 fk 2（§179「台上55」、§184「台上2092」）整類移除；
+確定誤掛 2（ref §227-2 之 115台上1333 只刪該處、§514 保留；notes §681 之
+18年上字第2264號第二則退夥表示刪、第一則合夥債務保留）；重複 1（notes §184 之
+58年台上字第1421號截斷首則刪，完整次則保留；rulings §184 之 70年台抗字第406號
+同字號同要旨重複由 build_study.py 整類去重防復活）；字號異常 5（§247-1 fk
+94年度台上字第0號→652號、§258 notes 43年台上太字第07號→43年台上字第607號、
+§709-1 notes 47年台上[字第808號→47年台上字第1808號、§700 notes
+18年上二太字第58號→18年上字第1722號、§440 notes 18年上二o字第051號與 fk
+18上2051 同案同要旨刪 notes 保留 fk 乾淨版）；參見占位 103（notes 僅
+「參見本法第X條。」）標 see=1，顯示層移出判解計數、另列【參見】交叉參照
+（js/book.js deduped 分流，僅債編範圍；§225／§327 參見憲法、§442 參見第227條之2
+不在 103 內、不動）；civil_zhaibian 壞鍵 487-11 改鍵 487-1。
+有爭議定性表格 21 例（判決 8、憲判 10、考題 3）不動；ref 無連結 18 則（除
+§227-2 確定誤掛外）、fk 無要旨 8 則、刪除條掛載不在本批。
+
 背景：data/book/civil.json（5,453,171 bytes）過大無法推送，線上以
 js/book.js 載入層 curated override 修正（與既有壞鍵併入 1211→12、
 CASE_FIX 字號對照、deduped 空殼濾除同一模式）。本腳本是同一清單的
@@ -48,6 +64,127 @@ def _in_zongze(aid):
     import re as _re
     m = _re.match(r"(\d+)", str(aid))
     return bool(m) and int(m.group(1)) <= 152
+
+
+def _in_zhai(aid):
+    import re as _re
+    m = _re.match(r"(\d+)", str(aid))
+    return bool(m) and 153 <= int(m.group(1)) <= 756
+
+
+# 債編字號異常更正（scoped，逐則查證：全國法規資料庫判例要旨／引用判決）：
+# §258 參見第249條者為 43年台上字第607號（相關法條民法第249、259條）；
+# §709-1 參見第71條者為 47年台上字第1808號（相關法條民法第71、206、709-1條）；
+# §700 隱名合夥要旨為 18年上字第1722號。
+ZHAI_SRC_FIX = {
+    ("258", "43年台上太字第07號"): "43年台上字第607號",
+    ("709-1", "47年台上[字第808號"): "47年台上字第1808號",
+    ("700", "18年上二太字第58號"): "18年上字第1722號",
+}
+ZHAI_FK_INCOMPLETE = {("179", "台上55"), ("184", "台上2092")}
+
+
+def fix_zhai_book(d):
+    """民法債編 §153–756 無爭議批（civil.json／civil_zhaibian.json 共用，冪等）。
+
+    回傳計數 dict；參見占位只標 see=1（顯示層分流移出判解計數），不刪資料。
+    """
+    import re as _re
+
+    n = {}
+    # 字號異常更正（notes src）＋ §440 同案同要旨 notes 刪（fk 18上2051 保留）
+    fixed = dropped440 = 0
+    for (aid, bad), good in ZHAI_SRC_FIX.items():
+        for x in (d.get(aid) or {}).get("notes") or []:
+            if x.get("src") == bad:
+                x["src"] = good
+                fixed += 1
+    e = d.get("440") or {}
+    notes = e.get("notes") or []
+    kept = [x for x in notes if x.get("src") != "18年上二o字第051號"]
+    dropped440 = len(notes) - len(kept)
+    if e:
+        e["notes"] = kept
+    n["債編字號更正notes"] = fixed
+    n["440同案notes刪"] = dropped440
+    # §247-1 fk 字號更正 94年度台上字第0號→652號，更正後同 k|no 去重
+    e = d.get("247-1") or {}
+    seen_k, kept_fk, fixed_fk, deduped_fk = set(), [], 0, 0
+    for x in e.get("fk") or []:
+        if x.get("no") == "94年度台上字第0號":
+            x = {**x, "no": "94年度台上字第652號"}
+            fixed_fk += 1
+        k = f"{x.get('k')}|{x.get('no')}"
+        if k in seen_k:
+            deduped_fk += 1
+            continue
+        seen_k.add(k)
+        kept_fk.append(x)
+    if e:
+        e["fk"] = kept_fk
+    n["247-1字號更正fk"] = fixed_fk
+    n["247-1更正後去重fk"] = deduped_fk
+    # 確定誤掛：§681 18年上字第2264號第二則（退夥表示）刪，第一則合夥債務保留
+    e = d.get("681") or {}
+    notes = e.get("notes") or []
+    kept = [x for x in notes
+            if not (x.get("src") == "18年上字第2264號"
+                    and str(x.get("t") or "").startswith("夥人之退夥"))]
+    n["681退夥誤掛刪"] = len(notes) - len(kept)
+    if e:
+        e["notes"] = kept
+    # 重複：§184 58年台上字第1421號截斷首則刪（完整次則保留）
+    e = d.get("184") or {}
+    notes = e.get("notes") or []
+    kept = [x for x in notes
+            if not (x.get("src") == "58年台上字第1421號"
+                    and (x.get("t") or "") == "侵權行為固以故意或過失侵害他人之權利為成立要件")]
+    n["184截斷重複刪"] = len(notes) - len(kept)
+    if e:
+        e["notes"] = kept
+    # 無字號整類：債編 notes 無 src 全移除（19 則）；fk 字號不完整 2 則移除
+    cn = cf = 0
+    for aid, e in d.items():
+        if not _in_zhai(aid) or not isinstance(e, dict):
+            continue
+        notes = e.get("notes") or []
+        kept = [x for x in notes if str(x.get("src") or "").strip()]
+        cn += len(notes) - len(kept)
+        if "notes" in e:
+            e["notes"] = kept
+        fk = e.get("fk") or []
+        kept_fk = [x for x in fk if (aid, x.get("no")) not in ZHAI_FK_INCOMPLETE]
+        cf += len(fk) - len(kept_fk)
+        if "fk" in e:
+            e["fk"] = kept_fk
+    n["債編無字號notes整類刪"] = cn
+    n["債編不完整字號fk刪"] = cf
+    # 參見占位 103：僅「參見本法第X條。」標 see=1（顯示層移出判解計數）
+    see = 0
+    for aid, e in d.items():
+        if not _in_zhai(aid) or not isinstance(e, dict):
+            continue
+        for x in e.get("notes") or []:
+            if _re.fullmatch(r"參見本法第\d+條。", x.get("t") or ""):
+                x["see"] = 1
+                see += 1
+    n["債編參見占位see標記"] = see
+    return n
+
+
+def fix_zhaibian(d):
+    """civil_zhaibian.json：壞鍵 487-11 改鍵 487-1（苗栗地院102勞訴5）＋債編批。"""
+    moved = 0
+    if "487-11" in d:
+        cur = d.setdefault("487-1", {})
+        for key in ("fk", "notes", "ref"):
+            if d["487-11"].get(key):
+                cur[key] = (cur.get(key) or []) + d["487-11"][key]
+                moved += len(d["487-11"][key])
+        del d["487-11"]
+    n = fix_zhai_book(d)
+    n["487-11改鍵487-1"] = moved
+    return n
 
 
 def fix_civil(d):
@@ -141,6 +278,8 @@ def fix_civil(d):
     n["98之90台上683移出(civil)"] = len(fk) - len(kept_fk)
     if e:
         e["fk"] = kept_fk
+    # 民法債編無爭議批（§153–756，見 fix_zhai_book）
+    n.update(fix_zhai_book(d))
     return n
 
 
@@ -170,7 +309,8 @@ def fix_civ_proc(d):
 
 
 def fix_ref_cases(d):
-    """ref-cases：民法總則 §1–152 無連結（srcMissing）整類移除（11 則）。"""
+    """ref-cases：民法總則 §1–152 無連結（srcMissing）整類移除（11 則）；
+    債編確定誤掛 §227-2 之 115台上1333（承攬瑕疵§514短期時效）只刪該處，§514 保留。"""
     removed = 0
     civil = d.get("civil") or {}
     for aid, rows in list(civil.items()):
@@ -179,7 +319,11 @@ def fix_ref_cases(d):
         kept = [r for r in rows if not r.get("srcMissing")]
         removed += len(rows) - len(kept)
         civil[aid] = kept
-    return {"ref總則srcMissing刪": removed}
+    rows = civil.get("227-2") or []
+    kept = [r for r in rows if "115年度台上字第1333號" not in str(r.get("no") or "")]
+    if "227-2" in civil:
+        civil["227-2"] = kept
+    return {"ref總則srcMissing刪": removed, "ref227-2誤掛1333刪": len(rows) - len(kept)}
 
 
 def fix_stars(d):
@@ -237,10 +381,7 @@ def _process(path, fixer, fmt, write, label):
     return counts, changed, orig, text
 
 
-def main():
-    write = "--write" in sys.argv
-    total = {}
-
+# 刑法無字號 fk（R9 批，crim-r9 疊加；原檔縮排誤置於 main 內使 jobs 不可達，本批修復）
 CRIM_NO_NUMBER=[("1","53台上"),("10","22上"),("10","28上"),("13","45台上"),("19","48台上"),("25","69台上"),("28","20非"),("29","55台上"),("38","78台非"),("50","71台上"),("55","79台上"),("80","70台上"),("121","74台上"),("131","31上"),("168","44台上"),("169","19上"),("171","29上"),("227","67台上"),("233","64台上")]
 def fix_crim(d):
     n=0
@@ -249,6 +390,10 @@ def fix_crim(d):
         if art in d: d[art]["fk"]=kept
     return {"刑法無字號fk移除":n}
 
+
+def main():
+    write = "--write" in sys.argv
+    total = {}
     jobs = [
         ("data/book/civil.json", fix_civil, "compact",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil"]=', False),
@@ -262,13 +407,16 @@ def fix_crim(d):
          "window.__BOOK_STARS__=", False),
         ("data/grand.json", fix_grand, "compact",
          "window.__GRAND__=", False),
+        ("data/book/civil_zhaibian.json", fix_zhaibian, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_zhaibian"]=', False),
         ("data/book/crim.json", fix_crim, "default",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim"]=', False),
     ]
     for rel, fixer, fmt, prefix, js_separate in jobs:
         path = ROOT / rel
         counts, changed, orig, text = _process(path, fixer, fmt, write, rel)
-        total.update(counts)
+        for k, v in counts.items():
+            total[k] = total.get(k, 0) + v
         if text is None:
             continue
         js_path = path.with_suffix(".js")
