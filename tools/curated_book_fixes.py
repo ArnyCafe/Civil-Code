@@ -401,6 +401,15 @@ def fix_const(d):
     return {"憲法無字號notes移除":n}
 
 
+# 刑訴無完整字號 fk（R16 批，2027-01-02 刑訴掛載檢查無爭議清單，Arny 批准）
+CRIM_PROC_NO_NUMBER=[("1","42台非"), ("31","20上"), ("37","76台上"), ("67","27抗"), ("88","72台上"), ("108","19抗"), ("155","75台上"), ("163","61台上"), ("184","26上"), ("220","26淪上"), ("233","70台上"), ("300","13上"), ("303","21非"), ("303","27上"), ("303","30上"), ("308","53台上"), ("309","28上"), ("323","25上"), ("323","45台上"), ("323","48台上"), ("323","49台上"), ("323","50台上"), ("331","29上"), ("331","321上"), ("334","38穂上"), ("354","46台上"), ("363","21上"), ("370","26偷上"), ("376","29抗"), ("395","37上"), ("405","73台抗")]
+def fix_crim_proc(d):
+    n=0
+    for art,no in CRIM_PROC_NO_NUMBER:
+        fk=d.get(art,{}).get("fk",[]); kept=[x for x in fk if x.get("no")!=no]; n+=len(fk)-len(kept)
+        if art in d: d[art]["fk"]=kept
+    return {"刑訴無字號fk移除":n}
+
 def main():
     write = "--write" in sys.argv
     total = {}
@@ -421,6 +430,8 @@ def main():
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_zhaibian"]=', False),
         ("data/book/crim.json", fix_crim, "default",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim"]=', False),
+        ("data/book/crim_proc.json", fix_crim_proc, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim_proc"]=', False),
         ("data/book/const.json", fix_const, "compact",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["const"]=', False),
     ]
