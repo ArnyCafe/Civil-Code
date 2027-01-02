@@ -391,6 +391,16 @@ def fix_crim(d):
     return {"刑法無字號fk移除":n}
 
 
+# 憲法無src／無字號 notes（R14 批，2027-01-02 憲法掛載檢查無爭議清單，Arny 批准）
+CONST_NO_SRC_ARTS=["15","22","26","64","133","172"]
+def fix_const(d):
+    n=0
+    for art in CONST_NO_SRC_ARTS:
+        notes=d.get(art,{}).get("notes",[]); kept=[x for x in notes if x.get("src")]; n+=len(notes)-len(kept)
+        if art in d: d[art]["notes"]=kept
+    return {"憲法無字號notes移除":n}
+
+
 def main():
     write = "--write" in sys.argv
     total = {}
@@ -411,6 +421,8 @@ def main():
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_zhaibian"]=', False),
         ("data/book/crim.json", fix_crim, "default",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim"]=', False),
+        ("data/book/const.json", fix_const, "compact",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["const"]=', False),
     ]
     for rel, fixer, fmt, prefix, js_separate in jobs:
         path = ROOT / rel
