@@ -3105,3 +3105,6 @@ body:not(.labor-l1) .art-btn{height:24px;min-width:26px;padding:0 4px;font-size:
 [data-theme="eink"] .btn-primary, [data-theme="eink"] .seg-btn.active {
   background: #000 !important; color: #fff !important; border-color: #000 !important;
 }
+
+.ip-abol-mark{color:#b00020;font-weight:700;margin-right:4px}.ip-abol-line{color:#b00020;font-weight:600;border:1px solid #b00020;padding:4px 8px;margin-bottom:6px}
+@media (prefers-color-scheme:dark){.ip-abol-mark,.ip-abol-line{color:#ff8a80;border-color:#ff8a80}}

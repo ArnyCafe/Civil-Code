@@ -2,7 +2,7 @@
  * entry: [type 0函釋/1判決/2解釋/3大法庭/4裁決/5考題, yearCE, date, no, title, lawIdx, art, panel, text]
  * 考題（v136）索引 data/exam-search.json，選「考題」類型時才載入，不併入「全部」，既有類型筆數不變。 */
 (function () {
-  const CHUNKS = 11;
+  const CHUNKS = 15;
   const DB = window.__DATA_BASE__ || './data/'; // 手機版 m/ 設為 '../data/'
   let cache = null;
 

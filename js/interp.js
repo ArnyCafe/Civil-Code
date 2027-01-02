@@ -232,13 +232,14 @@
     const items = ids.slice().sort((a, b) => (pinned.has(b) - pinned.has(a)) || (impOf(b).score - impOf(a).score) || String((d.docs[b]||{}).date||'').localeCompare(String((d.docs[a]||{}).date||''))).map((id) => {
       const x = d.docs[id] || {};
       const obs = isObsolete(x);
-      const body = esc(x.body ? joinPara(x.body) : '（無內容，請按原文連結）').replace(/\n/g, '<br>');
+      const abolLine = x.abolished ? `廢止時間：${x.abolitionDate || '官方未載'}｜廢止依據：${x.abolitionBasis || '官方未載'}${x.abolitionNotes ? '｜' + x.abolitionNotes : ''}` : '';
+      const body = (abolLine ? `<div class="ip-abol-line">${esc(abolLine)}</div>` : '') + esc(x.body ? joinPara(x.body) : '（無內容，請按原文連結）').replace(/\n/g, '<br>');
       const hay = esc(`${x.date || ''} ${x.no || ''} ${x.subject || ''} ${x.body || ''}`.toLowerCase());
       const pin = pinned.has(id);
       const imp = impOf(id);
       return `<details class="ip-item${pin ? ' pinned' : ''}${obs ? ' ip-obsolete' : ''}" data-ip-id="${esc(id)}" data-date="${esc(x.date || '')}" data-obsolete="${obs ? 1 : 0}" data-score="${imp.score}" data-hay="${hay}">
-        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span> <span class="ip-stars" title="重要性 ${starText(imp.stars)}（${imp.score}分）：越新越重要，另計掛載條數與被其他函釋引用；已不適用扣分">${starText(imp.stars)}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">已不適用</span>' : ''}
-          <div class="ip-subj">${esc(joinPara(x.subject || ''))}${IS_LABOR && /1010088029/.test(x.no || '') ? '<div class="ip-note">編註：要旨「勞動基本法」應為勞動基準法，內文正確。</div>' : ''}${IS_LABOR && /1080130246/.test(x.no || '') ? '<div class="ip-note">編註：要旨所載「第24-1條」應為勞動基準法第24條第1項（延長工作時間之工資）；勞動基準法無第24條之1，本函說明四亦明載「第24條第1項」。</div>' : ''}</div></summary>
+        <summary><button class="ip-pin" data-ip-pin="${esc(id)}" title="${pin ? '取消釘選' : '釘選到最前'}">${pin ? '📌' : '📍'}</button><span class="ip-date">${esc(x.date || '')}</span> <span class="ip-no">${esc(x.no || '')}</span> <span class="ip-stars" title="重要性 ${starText(imp.stars)}（${imp.score}分）：越新越重要，另計掛載條數與被其他函釋引用；已不適用扣分">${starText(imp.stars)}</span>${obs ? '<span class="ip-obs-badge" title="勞動部已標示停止適用／廢止">【廢止】</span>' : ''}
+          <div class="ip-subj">${x.abolished ? '<span class="ip-abol-mark">【廢止】</span>' : ''}${esc(joinPara(x.subject || ''))}${IS_LABOR && /1010088029/.test(x.no || '') ? '<div class="ip-note">編註：要旨「勞動基本法」應為勞動基準法，內文正確。</div>' : ''}${IS_LABOR && /1080130246/.test(x.no || '') ? '<div class="ip-note">編註：要旨所載「第24-1條」應為勞動基準法第24條第1項（延長工作時間之工資）；勞動基準法無第24條之1，本函說明四亦明載「第24條第1項」。</div>' : ''}</div></summary>
         <div class="ip-body">${body}</div>
         <div class="ip-foot">${esc(x.unit || '')}　${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">原文連結 ↗</a>` : ''}</div>
       </details>`;
@@ -246,11 +247,11 @@
     const tools = (ids.length > 3 || obsCount) ? `<div class="ip-tools">
         <input type="search" class="ip-q" placeholder="在 ${ids.length} 份函釋中篩選（多關鍵字用空白）">
         <select class="ip-sort"><option value="imp" selected>重要性 ★</option><option value="desc">新 → 舊</option><option value="asc">舊 → 新</option></select>
-        ${obsCount ? `<label class="ip-show-obs"><input type="checkbox" class="ip-obs-toggle" ${showObsolete() ? 'checked' : ''}> 顯示已不適用（${obsCount}）</label>` : ''}
+        ${obsCount ? `<label class="ip-show-obs"><input type="checkbox" class="ip-obs-toggle" ${showObsolete() ? 'checked' : ''}> 顯示廢止函釋（${obsCount}）</label>` : ''}
         <span class="ip-cnt"></span></div>` : '';
     const srcName = lid === 'copyright' ? '經濟部智慧財產局著作權解釋' : '勞動部行政函釋';
     const srcSys = lid === 'copyright' ? '智慧財產局著作權主題網解釋資料檢索' : '勞動部法令查詢系統';
-    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">${srcName}（有效 ${ids.length - obsCount} 份${obsCount ? `，已不適用 ${obsCount} 份` : ''}）。內容摘自${srcSys}；點開可看主旨與說明；★ 為重要性（越新越重要，另計掛載與被引用，已不適用扣分）；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
+    return `<div class="ip-wrap${showObsolete() ? '' : ' ip-hide-obs'}"><div class="ip-note">${srcName}（有效 ${ids.length - obsCount} 份${obsCount ? `，廢止 ${obsCount} 份` : ''}）。內容摘自${srcSys}；點開可看主旨與說明；★ 為重要性（越新越重要，另計掛載與被引用，已不適用扣分）；按 📍 可把核心函釋釘選到最前；選取文字可畫重點。</div>${tools}<div class="ip-list">${items}</div></div>`;
   }
 
   function arrange(wrap) {
