@@ -42,6 +42,7 @@ period 標點差異，本腳本對兩檔各自套用同一移除、保留各自�
 """
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -302,10 +303,13 @@ def fix_civ_proc(d):
     """civ_proc.json：§199 注入 90台上683（闡明權），已有則不重複。"""
     e = d.setdefault("199", {})
     fk = e.setdefault("fk", [])
+    out = fix_zihao_book(d)
     if any(x.get("no") == ENTRY_683["no"] for x in fk):
-        return {"民訴199注入90台上683": 0}
+        out["民訴199注入90台上683"] = 0
+        return out
     fk.insert(0, dict(ENTRY_683))
-    return {"民訴199注入90台上683": 1}
+    out["民訴199注入90台上683"] = 1
+    return out
 
 
 def fix_ref_cases(d):
@@ -323,7 +327,8 @@ def fix_ref_cases(d):
     kept = [r for r in rows if "115年度台上字第1333號" not in str(r.get("no") or "")]
     if "227-2" in civil:
         civil["227-2"] = kept
-    return {"ref總則srcMissing刪": removed, "ref227-2誤掛1333刪": len(rows) - len(kept)}
+    return {"ref總則srcMissing刪": removed, "ref227-2誤掛1333刪": len(rows) - len(kept),
+            "ref地院court修正": fix_zihao_ref_court(d)}
 
 
 def fix_stars(d):
@@ -469,6 +474,52 @@ def fix_emp_serv(d):
             x["no"]="台北高等行政98年度訴字第2803號"; n+=1
     return {"就服字誤修正":n}
 
+
+# 字號檢核 R20（2027-01-02 全站字號與法院對應檢核，Arny 指示確定錯誤直接修正）：
+# (1) ref-cases 地方法院判決（含簡上/勞簡上合議庭）court 誤登記高等法院 -> 地方法院（57處）。
+# (2) book fk k欄與字別不符：k=解釋但裁判字號 -> 判例/裁判；k=判例但判/裁字 -> 裁判；
+#     k=決議但單一裁判字號 -> 判例/裁判/解釋。OCR字別臺搞/台搞->臺抗/台抗等確定錯誤一併修正。
+_ZIHAO_OCR = [("臺搞", "臺抗"), ("台搞", "台抗"), ("臺上上", "臺上"),
+              ("名臺上", "臺上"), ("誰臺上", "臺上"), ("事臺上", "臺上")]
+_ZIHAO_SUP = {"台上", "臺上", "上", "台抗", "臺抗", "抗", "台再", "臺再", "再",
+              "台聲", "臺聲", "聲", "台非", "臺非", "非", "渝上", "渝抗", "滬上",
+              "永上", "鄂上", "台簡抗", "臺簡抗", "聲再"}
+def fix_zihao_book(d):
+    n = 0
+    for e in d.values():
+        if not isinstance(e, dict):
+            continue
+        for x in e.get("fk") or []:
+            no = str(x.get("no") or "")
+            for a, b in _ZIHAO_OCR:
+                if a in no:
+                    no = no.replace(a, b); x["no"] = no; n += 1
+            s = re.sub(r"\s", "", no)
+            m = re.search(r"年(?:度)?([^\d字，。、；：]{1,8}?)字第", s)
+            word = m.group(1) if m else None
+            if s.count("字第") == 1 and "、" not in s and word:
+                k = x.get("k")
+                if k == "解釋" and word not in ("釋字", "院解字", "院字"):
+                    x["k"] = "判例" if word in _ZIHAO_SUP else "裁判"; n += 1
+                elif k == "判例" and word in ("判", "裁"):
+                    x["k"] = "裁判"; n += 1
+                elif k == "決議" and word != "民議" and "決議" not in s and "會議" not in s:
+                    x["k"] = "解釋" if word in ("院字", "院解字", "釋字") else ("判例" if word in _ZIHAO_SUP else "裁判"); n += 1
+    return {"字號檢核k欄/OCR字別修正": n}
+
+def fix_zihao_ref_court(d):
+    n = 0
+    for dd in d.values():
+        if not isinstance(dd, dict):
+            continue
+        for rows in dd.values():
+            for r in rows or []:
+                if r.get("court") == "高等法院" and re.search(
+                        r"地方法院.*年度?(?:訴|簡|易|勞訴|重勞訴|原易|原訴|自|審易|虎簡|簡上|勞簡上)字",
+                        str(r.get("no") or "")):
+                    r["court"] = "地方法院"; n += 1
+    return n
+
 def main():
     write = "--write" in sys.argv
     total = {}
@@ -507,6 +558,22 @@ def main():
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["gender_work"]=', False),
         ("data/book/emp_serv.json", fix_emp_serv, "default",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["emp_serv"]=', False),
+        ("data/book/civil_appoint.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_appoint"]=', False),
+        ("data/book/civil_merit.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_merit"]=', False),
+        ("data/book/civil_pension_old.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_pension_old"]=', False),
+        ("data/book/civil_retirement_old.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_retirement_old"]=', False),
+        ("data/book/civil_service.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["civil_service"]=', False),
+        ("data/book/discipline.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["discipline"]=', False),
+        ("data/book/law_r0030001.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["law_r0030001"]=', False),
+        ("data/book/law_s0030001.json", fix_zihao_book, "auto",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["law_s0030001"]=', False),
         ("data/book/const.json", fix_const, "compact",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["const"]=', False),
     ]

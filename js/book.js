@@ -317,7 +317,9 @@
   // 分類直接以性質為名：釋字／憲判／大法庭／判例／判決／裁定／決議，不用籠統名稱。
   function natureOf(no, text, k) {
     const s = String(no || '');
-    if (k === '解釋' || /釋字|院解字|院字第/.test(s)) return '釋字';
+    if (/釋字|院解字|院字第/.test(s)) return '釋字';
+    if (k === '解釋' && /(判|裁)字第/.test(s)) return '判決'; // 字號檢核 R20：k欄與字別不符時以字號為準
+    if (k === '解釋') return '判例';
     if (/憲判/.test(s)) return '憲判';
     if (/台上大|臺上大|台抗大|臺抗大|大法庭/.test(s)) return '大法庭';
     if (k === '判例') return '判例';
@@ -463,13 +465,13 @@
     // 《值得參考》：最高法院具有參考價值裁判，去重（同案號已在判解者只加標籤不重複列）
     const seenCase = new Set([...dd.notes.map((n) => caseKey(n.src)), ...dd.fk.map((x) => caseKey(x.no))].filter(Boolean));
     for (const r of rcs) {
-      const badge = r.court === '高等法院' ? '<span class="bk-refcase bk-refcase-hc" title="高等法院具參考價值裁判">《高院值得參考》</span>' : '<span class="bk-refcase" title="最高法院／最高行政法院具有參考價值之裁判">《值得參考》</span>';
+      const badge = r.court === '地方法院' ? '<span class="bk-refcase bk-refcase-dc" title="地方法院具參考價值裁判">《地院值得參考》</span>' : r.court === '高等法院' ? '<span class="bk-refcase bk-refcase-hc" title="高等法院具參考價值裁判">《高院值得參考》</span>' : '<span class="bk-refcase" title="最高法院／最高行政法院具有參考價值之裁判">《值得參考》</span>';
       if (seenCase.has(caseKey(r.no))) continue;
       const kind = /抗字|聲字|偵抗|少抗|毒抗|侵聲|聲全|提字|台抗|台聲|台簡抗/.test(r.no) ? '裁定' : '判決';
       const noHtml = r.srcMissing ? `${esc(r.no)}<span class="bk-cause">（未能尋獲判決）</span>`
         : /^https?:/.test(r.src || '') ? `<a class="bk-case-link" href="${esc(r.src)}" target="_blank" rel="noopener" title="司法院裁判書系統・判決全文">${esc(r.no)}</a>`
         : caseLink(lawId, r.no + (r.date ? ' ' + r.date : ''));
-      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(cleanT(r.t || ''))}</div></li>`;
+      const html = `<li data-bk-text="${esc(((r.t || '') + ' ' + r.no + ' ' + (r.court === '地方法院' ? '地院值得參考' : r.court === '高等法院' ? '高院值得參考' : '值得參考')).toLowerCase())}">${badge}<span class="bk-src fk-no">${noHtml}</span>${r.cause ? `<span class="bk-cause">${esc(r.cause)}</span>` : ''}${r.period ? `<span class="bk-cause">${esc(r.period)}</span>` : ''}<div class="fk-t">${esc(cleanT(r.t || ''))}</div></li>`;
       addItem(kind, html, [r.no], false);
     }
     const byLevelDate = (a, b) => (a.meta.level - b.meta.level) || (b.meta.date - a.meta.date)
