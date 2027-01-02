@@ -410,6 +410,15 @@ def fix_crim_proc(d):
         if art in d: d[art]["fk"]=kept
     return {"刑訴無字號fk移除":n}
 
+# 勞資爭議處理法無字號 fk（R17 批，2027-01-02 勞資爭議處理法掛載檢查無爭議清單，Arny 批准）
+LABOR_DISP_NO_NUMBER=[("25","（裁判摘錄，字號未查得；原裁定為高雄高等行政八九停一一）")]
+def fix_labor_disp(d):
+    n=0
+    for art,no in LABOR_DISP_NO_NUMBER:
+        fk=d.get(art,{}).get("fk",[]); kept=[x for x in fk if x.get("no")!=no]; n+=len(fk)-len(kept)
+        if art in d: d[art]["fk"]=kept
+    return {"勞爭法無字號fk移除":n}
+
 def main():
     write = "--write" in sys.argv
     total = {}
@@ -432,6 +441,8 @@ def main():
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim"]=', False),
         ("data/book/crim_proc.json", fix_crim_proc, "default",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim_proc"]=', False),
+        ("data/book/labor_disp.json", fix_labor_disp, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["labor_disp"]=', False),
         ("data/book/const.json", fix_const, "compact",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["const"]=', False),
     ]
