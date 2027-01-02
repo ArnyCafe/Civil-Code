@@ -419,6 +419,56 @@ def fix_labor_disp(d):
         if art in d: d[art]["fk"]=kept
     return {"勞爭法無字號fk移除":n}
 
+# 勞動法23部無爭議批（R18，2027-01-02 工會/團協、勞動基準等、勞保就保勞退職災、性平就服職安等掛載檢查，Arny批准）
+def _rm_fk(d,pairs):
+    n=0
+    for art,no in pairs:
+        fk=d.get(art,{}).get("fk",[]); kept=[x for x in fk if x.get("no")!=no]; n+=len(fk)-len(kept)
+        if art in d: d[art]["fk"]=kept
+    return n
+def _merge_fk(d,groups):
+    n=0
+    for art,no1,no2 in groups:
+        fk=d.get(art,{}).get("fk",[])
+        i=[k for k,x in enumerate(fk) if x.get("no")==no1]
+        j=[k for k,x in enumerate(fk) if x.get("no")==no2]
+        if no1==no2:
+            if len(i)<2: continue
+            a,b=i[0],i[1]
+        else:
+            if len(i)!=1 or len(j)!=1: continue
+            a,b=i[0],j[0]
+        if fk[b].get("t") and fk[b]["t"] not in fk[a].get("t",""):
+            fk[a]["t"]=fk[a].get("t","")+"\n"+fk[b]["t"]
+        del fk[b]; n+=1
+    return n
+def fix_labor_union(d):
+    n=_rm_fk(d,[("9","（裁判摘錄，字號未查得）"),("11","最高行政法院97年度判字第636號")])
+    m=_merge_fk(d,[("34","高院一O五上七六","高院一O五上七六"),("35","台北高等行政一O二訴三四三","台北高等行政一O二訴三四三"),("35","一O二勞裁四","一o二勞裁四"),("35","一O四勞裁六","一O四勞裁六"),("35","台北高等行政一O二訴更㈠九四","台北高等行政102年度訴更一字第94號"),("35","台北高等行政一O四訴更㈠七九","台北高等行政104年度訴更一字第79號")])
+    return {"工會法無字號/誤掛fk移除":n,"工會法重複合併":m}
+def fix_labor_std(d):
+    n=_rm_fk(d,[("8","（文獻目錄）"),("71","（文獻目錄）"),("53","（裁判摘錄，字號未查得）")])
+    m=_merge_fk(d,[("2","高院九四重勞上二","高院九四重勞上二"),("2","台北地院九七勞訴一二O","台北地院九七勞訴一二O"),("10-1","台北地院九六勞訴二O六","台北地院九六勞訴二O六"),("10-1","桃園地院九八勞訴三","桃園地院九八勞訴三"),("12","高院九八重勞上一三","高院九八重勞上一三")])
+    moved=0
+    if "1211" in d and d["1211"].get("fk"):
+        d.setdefault("12",{"fk":[]}).setdefault("fk",[]).extend(d["1211"]["fk"]); del d["1211"]; moved=1
+    return {"勞基法無字號fk移除":n,"勞基法重複合併":m,"勞基法1211移12":moved}
+def fix_mass_layoff(d):
+    return {"大解法無字號fk移除":_rm_fk(d,[("4","（裁判摘錄，字號未查得）")])}
+def fix_labor_pen(d):
+    return {"勞退無字號fk移除":_rm_fk(d,[("11","（學說論述）"),("12","（裁判摘錄，字號未查得）")])}
+def fix_welfare_fund(d):
+    return {"福利金無字號fk移除":_rm_fk(d,[("5","（判決摘錄字號未查得；併合勞委會台勞福一字第36240號函）")])}
+def fix_gender_work(d):
+    pairs=[("7","台中高等行政九九簡二二二"),("11","台北高等行政九八簡四八"),("11","台北高等行政九九簡八六九"),("11","台北地院一O—簡一六四"),("12","台北高等行政九四簡六四"),("13","台北高等行政一O—簡一一二"),("35","台中高等行政九七簡六六"),("36","台中高等行政九八簡八第三"),("12","勞動部嗚勞動條⑷一O四O—三一一五八號")]
+    return {"性平重複/函釋誤標fk移除":_rm_fk(d,pairs)}
+def fix_emp_serv(d):
+    n=0
+    for x in d.get("5",{}).get("fk",[]):
+        if x.get("no")=="台北咼等行政九八訴二八O三":
+            x["no"]="台北高等行政98年度訴字第2803號"; n+=1
+    return {"就服字誤修正":n}
+
 def main():
     write = "--write" in sys.argv
     total = {}
@@ -443,6 +493,20 @@ def main():
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["crim_proc"]=', False),
         ("data/book/labor_disp.json", fix_labor_disp, "default",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["labor_disp"]=', False),
+        ("data/book/labor_union.json", fix_labor_union, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["labor_union"]=', False),
+        ("data/book/labor_std.json", fix_labor_std, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["labor_std"]=', False),
+        ("data/book/mass_layoff.json", fix_mass_layoff, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["mass_layoff"]=', False),
+        ("data/book/labor_pen.json", fix_labor_pen, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["labor_pen"]=', False),
+        ("data/book/welfare_fund.json", fix_welfare_fund, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["welfare_fund"]=', False),
+        ("data/book/gender_work.json", fix_gender_work, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["gender_work"]=', False),
+        ("data/book/emp_serv.json", fix_emp_serv, "default",
+         'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["emp_serv"]=', False),
         ("data/book/const.json", fix_const, "compact",
          'window.__BOOK__=window.__BOOK__||{};window.__BOOK__["const"]=', False),
     ]
