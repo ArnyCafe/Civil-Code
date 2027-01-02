@@ -94,6 +94,7 @@
   // 已不適用函釋：勞動部法令查詢系統以字號「廢」開頭標示，或內文註記「本筆資料…停止適用」
   function isObsolete(x) {
     if (!x) return false;
+    if (x.abolished) return true;
     if (/^廢/.test(x.no || '')) return true;
     return /本筆資料[^:]*停止適用/.test(x.body || '');
   }
